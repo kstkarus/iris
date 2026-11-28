@@ -66,6 +66,32 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: false
+      - name: Configure Gradle Maven mirror
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat <<'EOF' > "$HOME/.gradle/init.d/maven-mirror.gradle"
+          // Prefer Google's Maven Central mirror on shared CI runners where
+          // repo.maven.apache.org occasionally rate-limits with HTTP 429.
+          beforeSettings { settings ->
+              settings.pluginManagement {
+                  repositories {
+                      maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+                      google()
+                      gradlePluginPortal()
+                      mavenCentral()
+                  }
+              }
+              settings.dependencyResolutionManagement {
+                  repositories {
+                      maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+                  }
+              }
+          }
+          EOF
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -103,13 +129,30 @@ jobs:
                 --build-number="${{ github.run_number }}"
                 --dart-define-from-file=config/shikimori.json)
           mkdir -p dist
+          # Gradle does not retry HTTP 429 from Maven Central on its own.
+          run_with_retry() {
+            local attempt=1
+            local max_attempts=3
+            while true; do
+              if "$@"; then
+                return 0
+              fi
+              if [ "$attempt" -ge "$max_attempts" ]; then
+                return 1
+              fi
+              local delay=$((attempt * 20))
+              echo "::warning::Command failed (attempt $attempt/$max_attempts); retrying in ${delay}s..."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          }
           # An APK per ABI, so a device fetches only its own, and a universal
           # one for whoever does not know which they need. All four share a
           # version code, so any of them installs over another.
-          flutter build apk "${ARGS[@]}"
+          run_with_retry flutter build apk "${ARGS[@]}"
           cp build/app/outputs/flutter-apk/app-release.apk \
             "dist/iris-$VERSION-android-universal.apk"
-          flutter build apk "${ARGS[@]}" --split-per-abi \
+          run_with_retry flutter build apk "${ARGS[@]}" --split-per-abi \
             -P force-version-code-ignoring-abi=true
           for ABI in arm64-v8a armeabi-v7a x86_64; do
             cp "build/app/outputs/flutter-apk/app-$ABI-release.apk" \
