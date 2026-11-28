@@ -444,6 +444,9 @@ class _PlayerImmersiveControlsState extends State<PlayerImmersiveControls> {
       _showHud(
         _VolumeHud(key: const Key('player_volume_hud'), volume: clamped),
       );
+    } else if (_hud is _VolumeHud) {
+      _hudTimer?.cancel();
+      setState(() => _hud = null);
     }
   }
 
@@ -902,6 +905,7 @@ class _PlayerImmersiveControlsState extends State<PlayerImmersiveControls> {
                 onSeekActive: (active) => _setHold(#seek, active),
                 onToggleMute: _toggleMute,
                 onVolume: (volume) => _setVolume(volume, showHud: false),
+                onVolumeActive: (active) => _setHold(#volume, active),
                 openPanel: _openPanel,
                 onPictureInPicture: widget.onPictureInPicture,
                 onShowTracks: tracks.hasTrackChoice || _openPanel == #tracks

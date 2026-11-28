@@ -226,4 +226,27 @@ void main() {
       );
     },
   );
+
+  test('builds deband mpv properties without recreating the player', () {
+    const subtitles = SubtitlePreferences.defaults();
+    const decoding = PlayerDecodingPreferences.defaults();
+
+    expect(
+      requiresPlaybackRecreation(
+        previousSubtitlePreferences: subtitles,
+        nextSubtitlePreferences: subtitles,
+        previousDecodingPreferences: decoding,
+        nextDecodingPreferences: decoding.copyWith(debandEnabled: true),
+      ),
+      isFalse,
+    );
+
+    expect(buildDebandMpvProperties(enabled: false), const {'deband': 'no'});
+    final enabled = buildDebandMpvProperties(enabled: true);
+    expect(enabled['deband'], 'yes');
+    expect(enabled['deband-iterations'], '1');
+    expect(enabled['deband-threshold'], '48');
+    expect(enabled['deband-range'], '16');
+    expect(enabled['deband-grain'], '16');
+  });
 }

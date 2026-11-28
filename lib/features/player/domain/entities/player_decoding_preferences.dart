@@ -8,19 +8,30 @@ enum PlayerHwdecModePreset {
 }
 
 class PlayerDecodingPreferences {
-  const PlayerDecodingPreferences({required this.hwdecMode});
+  const PlayerDecodingPreferences({
+    required this.hwdecMode,
+    this.debandEnabled = false,
+  });
 
   const PlayerDecodingPreferences.defaults()
-    : hwdecMode = PlayerHwdecModePreset.autoSafe;
+    : hwdecMode = PlayerHwdecModePreset.autoSafe,
+      debandEnabled = false;
 
   final PlayerHwdecModePreset hwdecMode;
+  final bool debandEnabled;
 
-  PlayerDecodingPreferences copyWith({PlayerHwdecModePreset? hwdecMode}) {
-    return PlayerDecodingPreferences(hwdecMode: hwdecMode ?? this.hwdecMode);
+  PlayerDecodingPreferences copyWith({
+    PlayerHwdecModePreset? hwdecMode,
+    bool? debandEnabled,
+  }) {
+    return PlayerDecodingPreferences(
+      hwdecMode: hwdecMode ?? this.hwdecMode,
+      debandEnabled: debandEnabled ?? this.debandEnabled,
+    );
   }
 
   Map<String, Object?> toJson() {
-    return {'hwdecMode': hwdecMode.name};
+    return {'hwdecMode': hwdecMode.name, 'debandEnabled': debandEnabled};
   }
 
   factory PlayerDecodingPreferences.fromJson(Map<String, Object?> json) {
@@ -30,6 +41,9 @@ class PlayerDecodingPreferences {
         json['hwdecMode'],
         const PlayerDecodingPreferences.defaults().hwdecMode,
       ),
+      debandEnabled: json['debandEnabled'] is bool
+          ? json['debandEnabled']! as bool
+          : const PlayerDecodingPreferences.defaults().debandEnabled,
     );
   }
 
@@ -39,9 +53,11 @@ class PlayerDecodingPreferences {
       return true;
     }
 
-    return other is PlayerDecodingPreferences && other.hwdecMode == hwdecMode;
+    return other is PlayerDecodingPreferences &&
+        other.hwdecMode == hwdecMode &&
+        other.debandEnabled == debandEnabled;
   }
 
   @override
-  int get hashCode => hwdecMode.hashCode;
+  int get hashCode => Object.hash(hwdecMode, debandEnabled);
 }

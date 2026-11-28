@@ -20,6 +20,7 @@ class _BottomSection extends StatelessWidget {
     required this.onSeekActive,
     required this.onToggleMute,
     required this.onVolume,
+    required this.onVolumeActive,
     required this.openPanel,
     required this.onPictureInPicture,
     required this.onShowTracks,
@@ -62,6 +63,7 @@ class _BottomSection extends StatelessWidget {
   final ValueChanged<bool> onSeekActive;
   final VoidCallback onToggleMute;
   final ValueChanged<double> onVolume;
+  final ValueChanged<bool> onVolumeActive;
   final Object? openPanel;
   final VoidCallback? onPictureInPicture;
   final ValueChanged<BuildContext>? onShowTracks;
@@ -103,6 +105,7 @@ class _BottomSection extends StatelessWidget {
             fullscreen: fullscreen,
             onToggleMute: onToggleMute,
             onVolume: onVolume,
+            onVolumeActive: onVolumeActive,
             openPanel: openPanel,
             onPictureInPicture: onPictureInPicture,
             onShowTracks: onShowTracks,
@@ -419,6 +422,7 @@ class _BarButtons extends StatelessWidget {
     required this.fullscreen,
     required this.onToggleMute,
     required this.onVolume,
+    required this.onVolumeActive,
     required this.openPanel,
     required this.onPictureInPicture,
     required this.onShowTracks,
@@ -435,6 +439,7 @@ class _BarButtons extends StatelessWidget {
   final ValueListenable<bool> fullscreen;
   final VoidCallback onToggleMute;
   final ValueChanged<double> onVolume;
+  final ValueChanged<bool> onVolumeActive;
   final Object? openPanel;
   final VoidCallback? onPictureInPicture;
   final ValueChanged<BuildContext>? onShowTracks;
@@ -525,6 +530,7 @@ class _BarButtons extends StatelessWidget {
             metrics: metrics,
             onToggleMute: onToggleMute,
             onVolume: onVolume,
+            onActiveChanged: onVolumeActive,
           ),
         ],
       playback,
@@ -534,11 +540,15 @@ class _BarButtons extends StatelessWidget {
     // last ones to a second line, still ending at the right edge.
     return Wrap(
       alignment: WrapAlignment.end,
-      crossAxisAlignment: WrapCrossAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.end,
       spacing: _barGroupGap,
       children: [
         for (final group in groups)
-          Row(mainAxisSize: MainAxisSize.min, children: group),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: group,
+          ),
       ],
     );
   }
@@ -658,60 +668,68 @@ class _VolumeControl extends StatefulWidget {
     required this.metrics,
     required this.onToggleMute,
     required this.onVolume,
+    required this.onActiveChanged,
   });
 
   final ValueListenable<double> userVolume;
   final _ControlsMetrics metrics;
   final VoidCallback onToggleMute;
   final ValueChanged<double> onVolume;
+  final ValueChanged<bool> onActiveChanged;
 
   @override
   State<_VolumeControl> createState() => _VolumeControlState();
 }
 
 class _VolumeControlState extends State<_VolumeControl> {
-  bool _expanded = false;
+  bool _hovered = false;
+  bool _dragging = false;
+
+  bool get _expanded => _hovered || _dragging;
+
+  void _setDragging(bool dragging) {
+    if (!mounted || _dragging == dragging) return;
+    setState(() => _dragging = dragging);
+    widget.onActiveChanged(dragging);
+  }
+
+  @override
+  void dispose() {
+    if (_dragging) widget.onActiveChanged(false);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final accent = playerAccentColor(Theme.of(context).colorScheme);
     return MouseRegion(
-      onEnter: (_) => setState(() => _expanded = true),
-      onExit: (_) => setState(() => _expanded = false),
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
       child: ValueListenableBuilder<double>(
         valueListenable: widget.userVolume,
         builder: (context, volume, _) {
           final muted = volume <= 0;
           return Row(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               AnimatedSize(
                 duration: motionDuration(
                   context,
                   const Duration(milliseconds: 150),
                 ),
+                // Let the drag readout float above the bar without changing
+                // row height; clip only while expanding or collapsing on hover.
+                clipBehavior: _dragging ? Clip.none : Clip.hardEdge,
                 child: _expanded
-                    ? SizedBox(
-                        width: 104,
-                        child: SliderTheme(
-                          data: SliderThemeData(
-                            trackHeight: 3,
-                            activeTrackColor: accent,
-                            inactiveTrackColor: Colors.white30,
-                            thumbColor: accent,
-                            overlayShape: SliderComponentShape.noOverlay,
-                            thumbShape: const RoundSliderThumbShape(
-                              enabledThumbRadius: 6,
-                            ),
-                          ),
-                          child: Slider(
-                            key: const Key('player_volume_slider'),
-                            value: volume.clamp(0.0, 100.0),
-                            max: 100,
-                            onChanged: widget.onVolume,
-                          ),
-                        ),
+                    ? _SquareVolumeSlider(
+                        key: const Key('player_volume_slider'),
+                        value: volume.clamp(0.0, 100.0),
+                        barHeight: widget.metrics.barButton.height,
+                        color: accent,
+                        onChanged: widget.onVolume,
+                        onDragChanged: _setDragging,
                       )
                     : const SizedBox.shrink(),
               ),
@@ -732,4 +750,188 @@ class _VolumeControlState extends State<_VolumeControl> {
       ),
     );
   }
+}
+
+/// Square volume track and thumb matching [PlayerSeekBar] and [_BrightnessSlider].
+class _SquareVolumeSlider extends StatefulWidget {
+  const _SquareVolumeSlider({
+    required this.value,
+    required this.barHeight,
+    required this.color,
+    required this.onChanged,
+    required this.onDragChanged,
+    super.key,
+  });
+
+  static const _width = 104.0;
+  static const _thumbRest = 12.0;
+  static const _thumbActive = 14.0;
+  static const _horizontalInset = _thumbActive / 2;
+  static const _step = PlayerImmersiveControls.volumeStep;
+
+  final double value;
+  final double barHeight;
+  final Color color;
+  final ValueChanged<double> onChanged;
+  final ValueChanged<bool> onDragChanged;
+
+  @override
+  State<_SquareVolumeSlider> createState() => _SquareVolumeSliderState();
+}
+
+class _SquareVolumeSliderState extends State<_SquareVolumeSlider> {
+  bool _hovered = false;
+  bool _dragging = false;
+
+  bool get _active => _hovered || _dragging;
+
+  double _valueAt(double dx) {
+    final trackWidth =
+        _SquareVolumeSlider._width - _SquareVolumeSlider._horizontalInset * 2;
+    if (trackWidth <= 0) return 0;
+    final fraction = ((dx - _SquareVolumeSlider._horizontalInset) / trackWidth)
+        .clamp(0.0, 1.0);
+    return fraction * 100.0;
+  }
+
+  void _setDragging(bool dragging) {
+    if (_dragging == dragging) return;
+    setState(() => _dragging = dragging);
+    widget.onDragChanged(dragging);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final value = widget.value.clamp(0.0, 100.0);
+    final fraction = value / 100.0;
+    final trackHeight = _active ? 4.0 : 3.0;
+    final thumbSize = _active
+        ? _SquareVolumeSlider._thumbActive
+        : _SquareVolumeSlider._thumbRest;
+    final trackWidth =
+        _SquareVolumeSlider._width - _SquareVolumeSlider._horizontalInset * 2;
+    final thumbCenter =
+        _SquareVolumeSlider._horizontalInset + fraction * trackWidth;
+    final totalHeight = widget.barHeight;
+    final centerY = totalHeight / 2;
+    final increased = (value + _SquareVolumeSlider._step).clamp(0.0, 100.0);
+    final decreased = (value - _SquareVolumeSlider._step).clamp(0.0, 100.0);
+    final anim = motionDuration(context, const Duration(milliseconds: 120));
+
+    return Semantics(
+      slider: true,
+      label: l10n.playerVolume,
+      value: '${value.round()}%',
+      increasedValue: '${increased.round()}%',
+      decreasedValue: '${decreased.round()}%',
+      onIncrease: () => widget.onChanged(increased),
+      onDecrease: () => widget.onChanged(decreased),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTapUp: (details) =>
+              widget.onChanged(_valueAt(details.localPosition.dx)),
+          onPanStart: (details) {
+            _setDragging(true);
+            widget.onChanged(_valueAt(details.localPosition.dx));
+          },
+          onPanUpdate: (details) =>
+              widget.onChanged(_valueAt(details.localPosition.dx)),
+          onPanEnd: (_) => _setDragging(false),
+          onPanCancel: () => _setDragging(false),
+          child: SizedBox(
+            width: _SquareVolumeSlider._width,
+            height: totalHeight,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                if (_dragging)
+                  Positioned.fill(
+                    child: CustomSingleChildLayout(
+                      delegate: _VolumeReadoutPosition(
+                        anchorX: thumbCenter,
+                        thumbTop:
+                            centerY - _SquareVolumeSlider._thumbActive / 2,
+                      ),
+                      child: IgnorePointer(
+                        child: ExcludeSemantics(
+                          child: Text(
+                            '${value.round()}%',
+                            key: const Key('player_volume_slider_readout'),
+                            maxLines: 1,
+                            softWrap: false,
+                            textAlign: TextAlign.center,
+                            style: playerTimeStyle.copyWith(fontSize: 13),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: _SquareVolumeSlider._horizontalInset,
+                  right: _SquareVolumeSlider._horizontalInset,
+                  top: centerY - trackHeight / 2,
+                  height: trackHeight,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      const ColoredBox(color: Colors.white30),
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: fraction,
+                        child: ColoredBox(color: widget.color),
+                      ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  left: thumbCenter - thumbSize / 2,
+                  top: centerY - thumbSize / 2,
+                  child: AnimatedContainer(
+                    duration: anim,
+                    width: thumbSize,
+                    height: thumbSize,
+                    decoration: BoxDecoration(
+                      color: widget.color,
+                      boxShadow: const [
+                        BoxShadow(color: Colors.black45, blurRadius: 6),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VolumeReadoutPosition extends SingleChildLayoutDelegate {
+  const _VolumeReadoutPosition({required this.anchorX, required this.thumbTop});
+
+  final double anchorX;
+  final double thumbTop;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      const BoxConstraints();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final maxX = math.max(0.0, size.width - childSize.width);
+    final dx = (anchorX - childSize.width / 2).clamp(0.0, maxX);
+    final dy = thumbTop - childSize.height - 6;
+    return Offset(dx, dy);
+  }
+
+  @override
+  bool shouldRelayout(_VolumeReadoutPosition oldDelegate) =>
+      oldDelegate.anchorX != anchorX || oldDelegate.thumbTop != thumbTop;
 }

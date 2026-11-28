@@ -27,6 +27,10 @@ Future<T?> showPlayerAdaptiveSheet<T>({
   bool isScrollControlled = false,
   Color? barrierColor,
 }) {
+  final animationStyle = MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : null;
+
   if (_usesDialogPresentation(context)) {
     if (anchor != null && anchor.mounted) {
       return showPlayerPopover<T>(
@@ -40,6 +44,7 @@ Future<T?> showPlayerAdaptiveSheet<T>({
       context: context,
       useRootNavigator: true,
       barrierColor: barrierColor,
+      animationStyle: animationStyle,
       builder: (dialogContext) => Dialog(
         key: const Key('player_adaptive_sheet_dialog'),
         clipBehavior: Clip.antiAlias,
@@ -60,6 +65,7 @@ Future<T?> showPlayerAdaptiveSheet<T>({
     showDragHandle: true,
     isScrollControlled: isScrollControlled,
     barrierColor: barrierColor,
+    sheetAnimationStyle: animationStyle,
     builder: builder,
   );
 }

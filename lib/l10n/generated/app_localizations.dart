@@ -890,6 +890,12 @@ abstract class AppLocalizations {
   /// **'Brightness'**
   String get playerBrightness;
 
+  /// Label of the player slider that sets the playback volume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get playerVolume;
+
   /// No description provided for @playerDecoderSettingsTitle.
   ///
   /// In en, this message translates to:
@@ -925,6 +931,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Software only'**
   String get playerDecoderSoftwareOnly;
+
+  /// No description provided for @playerDebandTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Debanding'**
+  String get playerDebandTitle;
+
+  /// No description provided for @playerDebandDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooths color banding in dark scenes.'**
+  String get playerDebandDescription;
 
   /// No description provided for @playerPlaybackSectionTitle.
   ///

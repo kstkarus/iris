@@ -35,6 +35,7 @@ import 'package:iris/features/player/presentation/widgets/player_viewport_factor
 import 'package:iris/features/player/presentation/widgets/player_overlay_preferences.dart';
 import 'package:iris/features/player/presentation/widgets/player_track_selector_sheet.dart';
 import 'package:iris/features/player/presentation/widgets/player_wait_indicator.dart';
+import 'package:iris/shared/widgets/pixel_icon.dart';
 import 'package:iris/shared/widgets/segmented_choice.dart';
 import 'package:iris/shared/window/picture_in_picture.dart';
 import 'package:iris/shared/window/ios_picture_in_picture.dart';
@@ -805,8 +806,13 @@ void main() {
     await tester.tap(find.byKey(const Key('player_settings_button')));
     await tester.pumpAndSettle();
     expect(find.text('Quality'), findsOneWidget);
+    final qualityChoice = find.byKey(const Key('player_quality_choice'));
     for (final label in ['Auto', '1080p', '720p']) {
-      expect(find.text(label), findsOneWidget, reason: label);
+      expect(
+        find.descendant(of: qualityChoice, matching: find.text(label)),
+        findsOneWidget,
+        reason: label,
+      );
     }
     expect(
       tester
@@ -1035,6 +1041,51 @@ void main() {
     );
     expect(engine.quality.value?.selected, 480);
     expect(preferences.watching, 480);
+  });
+
+  testWidgets('toggles deband live without recreating the player', (
+    tester,
+  ) async {
+    final decoding = PlayerDecodingPreferencesCubit(
+      repository: MemoryDecodingPreferencesRepository(),
+    );
+    final players = <_FakePlatformPlayer>[];
+    late MediaKitPlayerEngine engine;
+
+    await tester.pumpWidget(
+      _wrapViewport(
+        decodingCubit: decoding,
+        onEngine: (value) => engine = value,
+        playerBuilder: (configuration) {
+          final player = _FakePlatformPlayer(configuration: configuration)
+            ..nativeProperties['hwdec-current'] = 'mediacodec-copy'
+            ..nativeProperties['current-vo'] = 'gpu';
+          players.add(player);
+          return Player(platformPlayer: player);
+        },
+      ),
+    );
+    await tester.pump();
+    await _deliverPlayerEvent(tester);
+
+    expect(players, hasLength(1));
+    expect(players.single.nativeProperties['deband'], 'no');
+    expect(engine.diagnostics.value?.deband, isNull);
+
+    await decoding.setDebandEnabled(true);
+    await _deliverPlayerEvent(tester);
+    expect(players, hasLength(1), reason: 'deband switches without restart');
+    expect(players.single.nativeProperties['deband'], 'yes');
+    expect(players.single.nativeProperties['deband-iterations'], '1');
+    expect(players.single.nativeProperties['deband-threshold'], '48');
+    expect(players.single.nativeProperties['deband-grain'], '16');
+    expect(engine.diagnostics.value?.deband, 'yes');
+
+    await decoding.setDebandEnabled(false);
+    await _deliverPlayerEvent(tester);
+    expect(players, hasLength(1));
+    expect(players.single.nativeProperties['deband'], 'no');
+    expect(engine.diagnostics.value?.deband, isNull);
   });
 
   testWidgets(
@@ -2823,7 +2874,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 30));
       expect(platform.state.volume, 32.5);
-      expect(tester.widget<Slider>(slider).value, 65);
+      expect(tester.getSemantics(slider).value, '65%');
       expect(find.text('65%'), findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 30));
@@ -2831,11 +2882,200 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
       await tester.pump();
       expect(platform.state.volume, 0);
-      expect(tester.widget<Slider>(slider).value, 65);
+      expect(tester.getSemantics(slider).value, '65%');
       expect(find.text('65%'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 60));
       expect(platform.state.volume, 65);
       await mouse.removePointer();
+    });
+
+    testWidgets(
+      'dragging the volume slider updates volume and shows a live readout',
+      (tester) async {
+        setTestWindowSize(tester, TestWindowSizes.landscape);
+        final platform = _FakePlatformPlayer(
+          configuration: const PlayerConfiguration(),
+        );
+        await tester.pumpWidget(_wrapViewport(platformPlayer: platform));
+        platform
+          ..emitDuration(const Duration(minutes: 24))
+          ..emitPlaying(true);
+        await _deliverPlayerEvent(tester);
+
+        final mute = find.byKey(const Key('player_mute_button'));
+        final slider = find.byKey(const Key('player_volume_slider'));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        expect(find.byKey(const Key('player_volume_hud')), findsOneWidget);
+
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: tester.getCenter(mute));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(slider, findsOneWidget);
+
+        final rect = tester.getRect(slider);
+        final drag = await tester.startGesture(rect.center);
+        await tester.pump();
+        // Dragging vertically off the row keeps the slider open while active
+        // and dismisses any stale volume HUD from an earlier key/wheel step.
+        await drag.moveTo(Offset(rect.left + rect.width * 0.3, rect.top - 40));
+        await tester.pump();
+        expect(
+          find.byKey(const Key('player_volume_slider_readout')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('player_volume_hud')), findsNothing);
+        expect(platform.volumes.last, inInclusiveRange(20, 35));
+
+        await drag.up();
+        await tester.pump();
+        expect(
+          find.byKey(const Key('player_volume_slider_readout')),
+          findsNothing,
+        );
+        await mouse.removePointer();
+      },
+    );
+
+    testWidgets(
+      'vertical volume drag holds controls visible and unmounting mid-drag does not throw',
+      (tester) async {
+        setTestWindowSize(tester, TestWindowSizes.landscape);
+        final platform = _FakePlatformPlayer(
+          configuration: const PlayerConfiguration(),
+        );
+        await tester.pumpWidget(_wrapViewport(platformPlayer: platform));
+        platform
+          ..emitDuration(const Duration(minutes: 24))
+          ..emitPlaying(true);
+        await _deliverPlayerEvent(tester);
+
+        final mute = find.byKey(const Key('player_mute_button'));
+        final slider = find.byKey(const Key('player_volume_slider'));
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        addTearDown(mouse.removePointer);
+        await mouse.addPointer(location: tester.getCenter(mute));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final semantics = tester.ensureSemantics();
+        try {
+          expect(tester.getSemantics(slider).label, 'Volume');
+        } finally {
+          semantics.dispose();
+        }
+
+        final rect = tester.getRect(slider);
+        final drag = await tester.startGesture(rect.center);
+        await drag.moveTo(Offset(rect.left + rect.width * 0.4, rect.top - 120));
+        await tester.pump();
+        await mouse.moveTo(const Offset(10, 10));
+        await tester.pump(PlayerImmersiveControls.hideAfter);
+        expect(
+          _controlsOpacity(tester),
+          1,
+          reason: 'active volume drag holds controls open',
+        );
+
+        // Unmounting mid-drag (e.g. entering PiP or popping player) must not
+        // call setState() during dispose().
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await drag.up();
+      },
+    );
+
+    testWidgets(
+      'narrow desktop Mute hover keeps bar height steady and 2x readout stays above thumb',
+      (tester) async {
+        setTestWindowSize(tester, const Size(640, 500));
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final platform = _FakePlatformPlayer(
+          configuration: const PlayerConfiguration(),
+        );
+        await tester.pumpWidget(_wrapViewport(platformPlayer: platform));
+        platform
+          ..emitDuration(const Duration(minutes: 24))
+          ..emitPlaying(false);
+        await _deliverPlayerEvent(tester);
+
+        final seekBarBefore = tester.getRect(
+          find.byKey(const Key('player_seek_bar')),
+        );
+        final mute = find.byKey(const Key('player_mute_button'));
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        addTearDown(mouse.removePointer);
+        await mouse.addPointer(location: tester.getCenter(mute));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final seekBarAfter = tester.getRect(
+          find.byKey(const Key('player_seek_bar')),
+        );
+        expect(
+          seekBarAfter.top,
+          seekBarBefore.top,
+          reason: 'expanding the volume slider must not jump the row height',
+        );
+
+        final slider = find.byKey(const Key('player_volume_slider'));
+        final rect = tester.getRect(slider);
+        final drag = await tester.startGesture(rect.center);
+        await drag.moveTo(Offset(rect.right - 2, rect.center.dy));
+        await tester.pump();
+
+        final readout = find.byKey(const Key('player_volume_slider_readout'));
+        expect(readout, findsOneWidget);
+        final readoutRect = tester.getRect(readout);
+        expect(
+          readoutRect.bottom,
+          lessThanOrEqualTo(rect.center.dy - 7),
+          reason: '2x readout must stay clear of the active volume thumb',
+        );
+        await drag.up();
+      },
+    );
+
+    testWidgets('volume HUD uses volumeDown below 50% and volumeUp at 50%+', (
+      tester,
+    ) async {
+      setTestWindowSize(tester, TestWindowSizes.landscape);
+      final platform = _FakePlatformPlayer(
+        configuration: const PlayerConfiguration(),
+      );
+      late MediaKitPlayerEngine engine;
+      await tester.pumpWidget(
+        _wrapViewport(
+          platformPlayer: platform,
+          onEngine: (value) => engine = value,
+        ),
+      );
+      await tester.pump();
+      await engine.setUserVolume(35);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+
+      final hud = find.byKey(const Key('player_volume_hud'));
+      expect(hud, findsOneWidget);
+      final lowGlyph = tester
+          .widget<PixelIcon>(
+            find.descendant(of: hud, matching: find.byType(PixelIcon)),
+          )
+          .glyph;
+      expect(lowGlyph, PixelGlyph.volumeDown);
+
+      await engine.setUserVolume(50);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      final highGlyph = tester
+          .widget<PixelIcon>(
+            find.descendant(of: hud, matching: find.byType(PixelIcon)),
+          )
+          .glyph;
+      expect(highGlyph, PixelGlyph.volumeUp);
     });
 
     testWidgets('leave the keys to the open episodes, but Escape', (

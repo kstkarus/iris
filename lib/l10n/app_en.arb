@@ -253,12 +253,18 @@
   "@playerBrightness": {
     "description": "Label of the player slider that sets the screen brightness."
   },
+  "playerVolume": "Volume",
+  "@playerVolume": {
+    "description": "Label of the player slider that sets the playback volume."
+  },
   "playerDecoderSettingsTitle": "Decoder",
   "playerDecoderSettingsDescription": "Only change if video stutters or glitches.",
   "playerDecoderAutoSafe": "Auto (recommended)",
   "playerDecoderMediacodec": "MediaCodec",
   "playerDecoderMediacodecCopy": "MediaCodec (copy-back)",
   "playerDecoderSoftwareOnly": "Software only",
+  "playerDebandTitle": "Debanding",
+  "playerDebandDescription": "Smooths color banding in dark scenes.",
   "playerPlaybackSectionTitle": "Playback",
   "playerPlaybackSpeedTitle": "Playback speed",
   "playerVideoFitTitle": "Video fit",

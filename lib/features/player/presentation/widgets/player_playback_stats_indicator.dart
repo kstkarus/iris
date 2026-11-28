@@ -210,6 +210,17 @@ class PlayerPlaybackStatsIndicator extends StatelessWidget {
       );
     }
 
+    if (_nonBlank(diagnostics?.deband) == 'yes') {
+      items.add(
+        const _PlayerOverlayMetricItem(
+          value: 'on',
+          label: 'deband',
+          kind: _Metric.deband,
+          tooltip: 'deband on',
+        ),
+      );
+    }
+
     final videoDecoder = _nonBlank(diagnostics?.videoDecoder);
     if (videoDecoder != null) {
       items.add(
@@ -334,6 +345,7 @@ enum _Metric {
   buffer(essential: true),
   hwdec,
   vo,
+  deband,
   decoder,
   videoCodec,
   audioCodec,

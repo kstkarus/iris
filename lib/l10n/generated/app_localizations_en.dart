@@ -452,6 +452,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerBrightness => 'Brightness';
 
   @override
+  String get playerVolume => 'Volume';
+
+  @override
   String get playerDecoderSettingsTitle => 'Decoder';
 
   @override
@@ -469,6 +472,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerDecoderSoftwareOnly => 'Software only';
+
+  @override
+  String get playerDebandTitle => 'Debanding';
+
+  @override
+  String get playerDebandDescription => 'Smooths color banding in dark scenes.';
 
   @override
   String get playerPlaybackSectionTitle => 'Playback';

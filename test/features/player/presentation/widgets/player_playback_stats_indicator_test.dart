@@ -281,6 +281,40 @@ void main() {
     expect(find.text('0'), findsOneWidget);
     expect(find.text('0%'), findsNothing);
   });
+
+  testWidgets('shows deband in detailed diagnostics only when mpv enables it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        child: const PlayerPlaybackStatsIndicator(
+          diagnostics: PlayerPlaybackDiagnostics(
+            hwdecCurrent: 'mediacodec-copy',
+            currentVo: 'gpu',
+            deband: 'yes',
+          ),
+          detailed: true,
+          immersive: true,
+        ),
+      ),
+    );
+    expect(find.text('deband'), findsOneWidget);
+    expect(find.text('on'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _wrap(
+        child: const PlayerPlaybackStatsIndicator(
+          diagnostics: PlayerPlaybackDiagnostics(
+            hwdecCurrent: 'mediacodec-copy',
+            currentVo: 'gpu',
+          ),
+          detailed: true,
+          immersive: true,
+        ),
+      ),
+    );
+    expect(find.text('deband'), findsNothing);
+  });
 }
 
 Widget _wrap({required Widget child}) {

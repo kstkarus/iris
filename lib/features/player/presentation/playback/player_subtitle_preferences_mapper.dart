@@ -120,6 +120,19 @@ const playbackMpvProperties = <String, String>{
   'vd-lavc-threads': '0',
 };
 
+/// mpv's GPU debanding options, balanced for 8-bit streams and 10-bit encodes
+/// without heavy mobile GPU load or visible synthetic grain.
+Map<String, String> buildDebandMpvProperties({required bool enabled}) {
+  if (!enabled) return const {'deband': 'no'};
+  return const {
+    'deband': 'yes',
+    'deband-iterations': '1',
+    'deband-threshold': '48',
+    'deband-range': '16',
+    'deband-grain': '16',
+  };
+}
+
 /// mpv's subtitle options for [preferences].
 Map<String, String> buildSubtitleMpvProperties(
   SubtitlePreferences preferences,

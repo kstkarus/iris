@@ -237,6 +237,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
   Timer? _startupTimeoutTimer;
   int _startupGeneration = 0;
   int _fileGeneration = 0;
+  int _diagnosticsGeneration = 0;
   int _qualityRequest = 0;
   int? _requestedQuality;
   bool _ignoreEofTrackReset = false;
@@ -934,7 +935,11 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
 
     // The Flutter subtitle view reads [subtitleViewConfiguration].
     if (subtitles != null) notifyListeners();
-    await _applyMpvProperties(_subtitleMpvProperties);
+    await _applyMpvProperties({
+      if (subtitles != null) ..._subtitleMpvProperties,
+      if (decoding != null) ..._debandMpvProperties,
+    });
+    if (decoding != null) unawaited(_refreshPlaybackDiagnostics());
   }
 
   void _createPlayer() {
@@ -986,6 +991,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     try {
       await _applyMpvProperties({
         ...playbackMpvProperties,
+        ..._debandMpvProperties,
         ..._subtitleMpvProperties,
       });
       await _applyPlaybackRate();
@@ -1060,6 +1066,9 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     return lifted.clamp(0, 150).toString();
   }
 
+  Map<String, String> get _debandMpvProperties =>
+      buildDebandMpvProperties(enabled: _decodingPreferences.debandEnabled);
+
   Map<String, String> get _subtitleMpvProperties => {
     ...buildSubtitleMpvProperties(_subtitlePreferences),
     if (_pictureInPictureSubtitles) ...{
@@ -1074,17 +1083,17 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     final platform = _player?.platform;
     if (platform == null) return;
 
-    try {
-      for (final entry in properties.entries) {
+    for (final entry in properties.entries) {
+      try {
         await _setMpvProperty(platform, entry.key, entry.value);
+      } catch (error, stackTrace) {
+        developer.log(
+          'Failed to apply native player property ${entry.key}.',
+          name: 'iris.player.media',
+          error: error,
+          stackTrace: stackTrace,
+        );
       }
-    } catch (error, stackTrace) {
-      developer.log(
-        'Failed to apply native player properties.',
-        name: 'iris.player.media',
-        error: error,
-        stackTrace: stackTrace,
-      );
     }
   }
 
@@ -1817,11 +1826,15 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
 
   Future<void> _refreshPlaybackDiagnostics() async {
     if (_closed) return;
-    if (_player?.platform == null) {
+    final player = _player;
+    if (player?.platform == null) {
+      _diagnosticsGeneration++;
       diagnostics.value = null;
       return;
     }
 
+    final generation = ++_diagnosticsGeneration;
+    final debandRaw = await _readNativeStringProperty('deband');
     final next = PlayerPlaybackDiagnostics(
       hwdecCurrent: await _readNativeStringProperty('hwdec-current'),
       currentVo: await _readNativeStringProperty('current-vo'),
@@ -1832,8 +1845,13 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       videoDecoderDescription: await _readNativeStringProperty(
         'current-tracks/video/decoder-desc',
       ),
+      deband: debandRaw == 'yes' ? 'yes' : null,
     );
-    if (_closed) return;
+    if (_closed ||
+        !identical(_player, player) ||
+        generation != _diagnosticsGeneration) {
+      return;
+    }
 
     final value = next.isEmpty ? null : next;
     if (diagnostics.value != value) diagnostics.value = value;
@@ -1860,6 +1878,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     _audioTransport = null;
     // The old controller stays until a new one replaces it.
     _player = null;
+    _diagnosticsGeneration++;
     _pictureInPictureSubtitles = false;
     _cancelStartupTimeout();
     final subscriptions = List.of(_playerSubscriptions);

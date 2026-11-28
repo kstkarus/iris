@@ -34,4 +34,25 @@ void main() {
       ),
     ]);
   });
+
+  test('persists deband updates and defaults legacy JSON to off', () async {
+    final legacy = PlayerDecodingPreferences.fromJson(const {
+      'hwdecMode': 'mediacodecCopy',
+    });
+    expect(legacy.hwdecMode, PlayerHwdecModePreset.mediacodecCopy);
+    expect(legacy.debandEnabled, isFalse);
+
+    final repository = MemoryDecodingPreferencesRepository(
+      const PlayerDecodingPreferences.defaults(),
+    );
+    final cubit = PlayerDecodingPreferencesCubit(repository: repository);
+
+    await cubit.setDebandEnabled(true);
+
+    expect(cubit.state.debandEnabled, isTrue);
+    expect(
+      PlayerDecodingPreferences.fromJson(cubit.state.toJson()),
+      cubit.state,
+    );
+  });
 }

@@ -201,11 +201,14 @@ class _Panel extends StatelessWidget {
     return ClipRect(
       clipBehavior: Clip.antiAlias,
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        filter: ImageFilter.blur(
+          sigmaX: playerOverlayBlurSigma,
+          sigmaY: playerOverlayBlurSigma,
+        ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: playerPlateBackground,
-            border: Border.all(color: Colors.white12),
+            border: Border.all(color: playerPlateBorder),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

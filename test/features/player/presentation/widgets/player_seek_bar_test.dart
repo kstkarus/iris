@@ -1,12 +1,15 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haptic_feedback/haptic_feedback.dart';
 
 import 'package:iris/features/player/domain/entities/player_skip_segment.dart';
 import 'package:iris/features/player/domain/player_timeline_parts.dart';
 import 'package:iris/features/player/presentation/widgets/player_seek_bar.dart';
 
+import '../../../../helpers/record_haptics.dart';
 import '../../../../helpers/test_app.dart';
 
 void main() {
@@ -237,7 +240,349 @@ void main() {
       expect(tester.hasRunningAnimations, isFalse);
     },
   );
+
+  testWidgets(
+    'touch vertical lift slows scrubbing without jumps, narrows thumb, and shows vernier',
+    (tester) async {
+      Duration? seeked;
+      await tester.pumpWidget(
+        _app(
+          _bar(position: const Duration(minutes: 5), onSeek: (d) => seeked = d),
+        ),
+      );
+
+      final bar = tester.getRect(find.byKey(const Key('player_seek_bar')));
+      // Track centre is 32 px from the top of the 52 px seek bar.
+      final trackY = bar.top + 32;
+      final start = Offset(bar.left + 200, trackY); // 50% = 10:00
+
+      final touch = await tester.startGesture(start);
+      // Cross touch slop horizontally to start at 1×: +20 px = +1:00 -> 11:00.
+      await touch.moveBy(const Offset(20, 0));
+      await tester.pumpAndSettle();
+      expect(_thumbSize(tester), const Size(18, 18));
+      expect(_vernierOpacity(tester), 0);
+
+      // Lift 60 px above track -> 0.5× half speed, thumb narrows, vernier appears.
+      await touch.moveBy(const Offset(0, -60));
+      await tester.pumpAndSettle();
+      expect(_thumbSize(tester), const Size(6, 18));
+      expect(_vernierOpacity(tester), 1);
+
+      // Hysteresis: dropping 18 px (still 42 px above track, > 36 exit threshold)
+      // stays in 0.5× without flickering back to 1×.
+      await touch.moveBy(const Offset(0, 18));
+      await tester.pumpAndSettle();
+      expect(_thumbSize(tester), const Size(6, 18));
+
+      // Move +40 px at 0.5× -> +20 px of timeline = +1:00 -> 12:00.
+      await touch.moveBy(const Offset(40, 0));
+      await tester.pump();
+
+      // Lift to 116 px above track -> 0.25× fine needle.
+      await touch.moveBy(const Offset(0, -74));
+      await tester.pumpAndSettle();
+      expect(_thumbSize(tester), const Size(3, 20));
+      expect(_vernierOpacity(tester), 1);
+
+      // Move +40 px at 0.25× -> +10 px of timeline = +0:30 -> 12:30.
+      await touch.moveBy(const Offset(40, 0));
+      await tester.pump();
+
+      // Lower back onto track -> returns to 1× without jumping back to raw dx.
+      await touch.moveBy(const Offset(0, 116));
+      await tester.pumpAndSettle();
+      expect(_thumbSize(tester), const Size(18, 18));
+      expect(_vernierOpacity(tester), 0);
+
+      await touch.up();
+      await tester.pumpAndSettle();
+      expect(seeked, const Duration(minutes: 12, seconds: 30));
+    },
+  );
+
+  testWidgets(
+    'mouse drag ignores vertical drift and uses Shift for fine scrubbing',
+    (tester) async {
+      Duration? seeked;
+      await tester.pumpWidget(
+        _app(
+          _bar(position: const Duration(minutes: 5), onSeek: (d) => seeked = d),
+        ),
+      );
+
+      final bar = tester.getRect(find.byKey(const Key('player_seek_bar')));
+      final trackY = bar.top + 32;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset(bar.left + 200, trackY));
+      await mouse.down(Offset(bar.left + 200, trackY));
+
+      // Vertical mouse drift upward must not trigger touch precision slowdown.
+      await mouse.moveBy(const Offset(40, -120));
+      await tester.pumpAndSettle();
+      expect(_thumbSize(tester), const Size(18, 18));
+      expect(_vernierOpacity(tester), 0);
+
+      // Holding Shift mid-drag engages 0.25× fine mode immediately.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(_thumbSize(tester), const Size(3, 20));
+      expect(_vernierOpacity(tester), 1);
+
+      // Move +40 px at 0.25× -> +10 px of timeline = +0:30 (from 12:00 to 12:30).
+      await mouse.moveBy(const Offset(40, 0));
+      await tester.pump();
+
+      // Releasing Shift returns to 1× without jumping.
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(_thumbSize(tester), const Size(18, 18));
+      expect(_vernierOpacity(tester), 0);
+
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(seeked, const Duration(minutes: 12, seconds: 30));
+    },
+  );
+
+  testWidgets(
+    'touch drag fires selection haptic on chapter cuts and light haptic on precision gear changes',
+    (tester) async {
+      final haptics = recordHaptics();
+      await tester.pumpWidget(
+        _app(
+          _bar(
+            position: const Duration(minutes: 1),
+            onSeek: (_) {},
+            parts: _parts,
+          ),
+        ),
+      );
+
+      final bar = tester.getRect(find.byKey(const Key('player_seek_bar')));
+      final trackY = bar.top + 32;
+      // Start in Opening (1:00 = 5% -> x = 20).
+      final touch = await tester.startGesture(Offset(bar.left + 20, trackY));
+
+      // Move inside Opening (still < 10% = x 40): ordinary drag stays silent.
+      await touch.moveBy(const Offset(10, 0));
+      await tester.pump();
+      expect(haptics, isEmpty);
+
+      // Cross cut at 2:00 (10% = x 40) into Part A -> selection haptic.
+      await touch.moveBy(const Offset(30, 0));
+      await tester.pump();
+      expect(haptics, [HapticsType.selection]);
+
+      // Move further inside Part A: stays silent.
+      await touch.moveBy(const Offset(40, 0));
+      await tester.pump();
+      expect(haptics, [HapticsType.selection]);
+
+      // Lift into 0.5× precision -> light haptic.
+      await touch.moveBy(const Offset(0, -60));
+      await tester.pump();
+      expect(haptics, [HapticsType.selection, HapticsType.light]);
+
+      // Lift into 0.25× precision -> another light haptic.
+      await touch.moveBy(const Offset(0, -60));
+      await tester.pump();
+      expect(haptics, [
+        HapticsType.selection,
+        HapticsType.light,
+        HapticsType.light,
+      ]);
+
+      await touch.up();
+      await tester.pumpAndSettle();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'raises only the active chapter segment and honours reduced motion',
+    (tester) async {
+      await tester.pumpWidget(
+        _app(
+          _bar(
+            position: const Duration(minutes: 1),
+            onSeek: (_) {},
+            parts: _parts,
+          ),
+          noMotion: true,
+        ),
+      );
+
+      final bar = tester.getRect(find.byKey(const Key('player_seek_bar')));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+
+      // Hover over Part A (segment index 2, 10:00 = middle).
+      await mouse.moveTo(Offset(bar.center.dx, bar.top + 32));
+      await tester.pump();
+
+      expect(tester.hasRunningAnimations, isFalse);
+      final clipper =
+          tester
+                  .widget<ClipPath>(
+                    find.byKey(const Key('player_seek_bar_track')),
+                  )
+                  .clipper!
+              as SeekBarCuts;
+      expect(clipper.activeSegment, 2);
+      expect(clipper.segmentHeightAt!(2, 7.0), 7.0);
+      expect(clipper.segmentHeightAt!(1, 7.0), 4.0);
+      expect(clipper.segmentHeightAt!(3, 7.0), 4.0);
+
+      // Leaving the bar restores rest track height immediately.
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(
+        tester.getRect(find.byKey(const Key('player_seek_bar_track'))).height,
+        4.0,
+      );
+    },
+  );
+
+  testWidgets(
+    'vernier zoom transitions smoothly between 0.5× and 0.25× and immediately with reduced motion',
+    (tester) async {
+      await tester.pumpWidget(
+        _app(
+          _bar(position: const Duration(minutes: 5), onSeek: (_) {}),
+          noMotion: true,
+        ),
+      );
+      final bar = tester.getRect(find.byKey(const Key('player_seek_bar')));
+      final trackY = bar.top + 32;
+      final touch = await tester.startGesture(Offset(bar.left + 200, trackY));
+      await touch.moveBy(const Offset(20, 0));
+      await touch.moveBy(const Offset(0, -60)); // 0.5×
+      await tester.pump();
+      expect(tester.hasRunningAnimations, isFalse);
+      await touch.moveBy(const Offset(0, -60)); // 0.25×
+      await tester.pump();
+      expect(tester.hasRunningAnimations, isFalse);
+      await touch.up();
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'mouse drag across chapters keeps hover preview at release point instead of snapping back',
+    (tester) async {
+      await tester.pumpWidget(
+        _app(
+          _bar(
+            position: const Duration(minutes: 1),
+            onSeek: (_) {},
+            parts: _parts,
+          ),
+          noMotion: true,
+        ),
+      );
+
+      final bar = tester.getRect(find.byKey(const Key('player_seek_bar')));
+      final trackY = bar.top + 32;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      // Hover inside Opening (5% = x 20 -> 1:00).
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(Offset(bar.left + 20, trackY));
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('player_seek_bar_time')),
+          matching: find.textContaining(
+            RegExp(r'Opening.*1:00'),
+            findRichText: true,
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      // Drag with mouse to Part A (50% = x 200 -> 10:00) and release without
+      // moving the cursor afterwards.
+      await mouse.down(Offset(bar.left + 20, trackY));
+      await mouse.moveTo(Offset(bar.left + 200, trackY));
+      await tester.pump();
+      await mouse.up();
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('player_seek_bar_time')),
+          matching: find.textContaining(
+            RegExp(r'Part A.*10:00'),
+            findRichText: true,
+          ),
+        ),
+        findsOneWidget,
+      );
+      final clipper =
+          tester
+                  .widget<ClipPath>(
+                    find.byKey(const Key('player_seek_bar_track')),
+                  )
+                  .clipper!
+              as SeekBarCuts;
+      expect(clipper.activeSegment, 2);
+    },
+  );
+
+  testWidgets(
+    'unmounting mid-drag releases active hold and detaches Shift keyboard listener',
+    (tester) async {
+      final activeEvents = <bool>[];
+      await tester.pumpWidget(
+        _app(
+          PlayerSeekBar(
+            position: const Duration(minutes: 5),
+            duration: const Duration(minutes: 20),
+            buffered: const Duration(minutes: 6),
+            color: Colors.blue,
+            onSeek: (_) {},
+            onActiveChanged: activeEvents.add,
+          ),
+        ),
+      );
+
+      final bar = tester.getRect(find.byKey(const Key('player_seek_bar')));
+      final trackY = bar.top + 32;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await mouse.addPointer(location: Offset(bar.left + 200, trackY));
+      await mouse.down(Offset(bar.left + 200, trackY));
+      await mouse.moveBy(const Offset(40, 0));
+      await tester.pumpAndSettle();
+
+      expect(activeEvents, [true]);
+      expect(_thumbSize(tester), const Size(3, 20));
+
+      // Unmount while dragging with Shift held.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(activeEvents, [true, false]);
+
+      // Releasing Shift after dispose must not throw.
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await mouse.up();
+    },
+  );
 }
+
+Size _thumbSize(WidgetTester tester) =>
+    tester.getSize(find.byKey(const Key('player_seek_bar_thumb')));
+
+double _vernierOpacity(WidgetTester tester) => tester
+    .widget<AnimatedOpacity>(find.byKey(const Key('player_seek_bar_vernier')))
+    .opacity;
 
 final _parts = [
   const PlayerTimelinePart(start: Duration.zero, end: Duration(seconds: 30)),

@@ -1,6 +1,9 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+
+import 'package:iris/features/player/presentation/widgets/player_colors.dart';
 
 /// Room between a popover and its button, and the window's edges.
 const _anchorGap = 12.0;
@@ -163,20 +166,26 @@ class _PopoverSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dialogTheme = theme.dialogTheme;
     return Semantics(
       scopesRoute: true,
       namesRoute: true,
       explicitChildNodes: true,
       label: semanticsLabel,
-      child: Material(
-        key: const Key('player_popover'),
-        color: dialogTheme.backgroundColor ?? theme.colorScheme.surface,
-        shape:
-            dialogTheme.shape ?? Border.all(color: theme.colorScheme.outline),
+      child: ClipRect(
         clipBehavior: Clip.antiAlias,
-        child: child,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: playerOverlayBlurSigma,
+            sigmaY: playerOverlayBlurSigma,
+          ),
+          child: Material(
+            key: const Key('player_popover'),
+            color: playerPlateBackground,
+            shape: Border.all(color: playerPlateBorder),
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          ),
+        ),
       ),
     );
   }

@@ -10,14 +10,17 @@ import 'package:iris/features/player/domain/entities/subtitle_preferences.dart';
 import 'package:iris/features/player/presentation/cubit/player_decoding_preferences_cubit.dart';
 import 'package:iris/features/player/presentation/cubit/player_subtitle_preferences_cubit.dart';
 import 'package:iris/features/player/presentation/widgets/player_adaptive_layout.dart';
-import 'package:iris/features/player/presentation/widgets/player_choice_row.dart';
+import 'package:iris/features/player/presentation/widgets/player_colors.dart';
 import 'package:iris/features/player/presentation/widgets/player_overlay_preferences.dart';
 import 'package:iris/features/player/presentation/widgets/player_panel.dart';
+import 'package:iris/features/player/presentation/widgets/player_switch_tile.dart';
 import 'package:iris/features/player/presentation/playback/player_subtitle_preferences_mapper.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/haptics/app_haptics.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
+import 'package:iris/shared/widgets/checked_menu_item.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
+import 'package:iris/shared/widgets/focusable_list_row.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
 import 'package:iris/shared/widgets/pixel_separated_text.dart';
 import 'package:iris/shared/widgets/section_label.dart';
@@ -636,6 +639,7 @@ class _AdvancedState extends State<_Advanced> {
             key: _contentKey,
             child: _AdvancedContent(
               decoder: decoder,
+              deband: decoding.debandEnabled,
               libass: libass,
               hasSubtitles: widget.hasSubtitles,
             ),
@@ -649,11 +653,13 @@ class _AdvancedState extends State<_Advanced> {
 class _AdvancedContent extends StatelessWidget {
   const _AdvancedContent({
     required this.decoder,
+    required this.deband,
     required this.libass,
     required this.hasSubtitles,
   });
 
   final PlayerHwdecModePreset decoder;
+  final bool deband;
   final bool libass;
   final bool hasSubtitles;
 
@@ -666,48 +672,37 @@ class _AdvancedContent extends StatelessWidget {
       fontSize: 12.5,
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final switchTitle = theme.textTheme.bodyLarge?.copyWith(
-      fontFamily: DetailLayout.sansFont,
-      fontSize: 15,
-    );
     final decodingCubit = context.read<PlayerDecodingPreferencesCubit>();
     final subtitleCubit = context.read<PlayerSubtitlePreferencesCubit>();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l10n.playerDecoderSettingsTitle,
-          style: muted?.copyWith(fontWeight: FontWeight.w500),
+        _DecoderMenuRow(
+          decoder: decoder,
+          onSelected: decodingCubit.setHwdecMode,
         ),
-        const SizedBox(height: 2),
-        Text(l10n.playerDecoderSettingsDescription, style: muted),
-        const SizedBox(height: 4),
-        for (final preset in supportedHwdecModes())
-          PlayerChoiceRow(
-            label: _decoderLabel(l10n, preset),
-            selected: decoder == preset,
-            onTap: () {
-              if (decoder != preset) AppHaptics.selection();
-              decodingCubit.setHwdecMode(preset);
-            },
-          ),
-        const SizedBox(height: 8),
+        PlayerSwitchTile(
+          key: const Key('player_deband_switch'),
+          title: l10n.playerDebandTitle,
+          subtitle: l10n.playerDebandDescription,
+          value: deband,
+          onChanged: decodingCubit.setDebandEnabled,
+        ),
         if (hasSubtitles)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(l10n.playerSubtitleLibassLabel, style: switchTitle),
-            subtitle: Text(l10n.playerSubtitleLibassDescription, style: muted),
+          PlayerSwitchTile(
+            key: const Key('player_libass_switch'),
+            title: l10n.playerSubtitleLibassLabel,
+            subtitle: l10n.playerSubtitleLibassDescription,
             value: libass,
             onChanged: subtitleCubit.setLibassEnabled,
           ),
         ValueListenableBuilder<bool>(
           valueListenable: playerDetailedStatsEnabled,
-          builder: (context, enabled, _) => SwitchListTile(
+          builder: (context, enabled, _) => PlayerSwitchTile(
             key: const Key('player_detailed_stats_switch'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(l10n.playerDetailedStats, style: switchTitle),
-            subtitle: Text(l10n.playerDetailedStatsHint, style: muted),
+            title: l10n.playerDetailedStats,
+            subtitle: l10n.playerDetailedStatsHint,
             value: enabled,
             onChanged: (value) => playerDetailedStatsEnabled.value = value,
           ),
@@ -719,6 +714,146 @@ class _AdvancedContent extends StatelessWidget {
         ),
         const SizedBox(height: 8),
       ],
+    );
+  }
+}
+
+/// Compact pop-up menu row matching [SettingsMenuChoice] in the over-video
+/// dark palette.
+class _DecoderMenuRow extends StatefulWidget {
+  const _DecoderMenuRow({required this.decoder, required this.onSelected});
+
+  final PlayerHwdecModePreset decoder;
+  final ValueChanged<PlayerHwdecModePreset> onSelected;
+
+  @override
+  State<_DecoderMenuRow> createState() => _DecoderMenuRowState();
+}
+
+class _DecoderMenuRowState extends State<_DecoderMenuRow> {
+  final _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final itemStyle = ButtonStyle(
+      mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.click),
+      foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
+      iconColor: WidgetStatePropertyAll(scheme.onSurface),
+      overlayColor: WidgetStatePropertyAll(
+        scheme.onSurface.withValues(alpha: 0.08),
+      ),
+    );
+    return MenuAnchor(
+      key: const Key('player_decoder_menu'),
+      childFocusNode: _focusNode,
+      style: MenuStyle(
+        alignment: AlignmentDirectional.bottomStart,
+        backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(0),
+        shape: const WidgetStatePropertyAll(
+          RoundedRectangleBorder(side: BorderSide(color: playerPlateBorder)),
+        ),
+      ),
+      alignmentOffset: const Offset(0, 2),
+      menuChildren: [
+        for (final preset in supportedHwdecModes())
+          MenuButtonTheme(
+            data: MenuButtonThemeData(style: itemStyle),
+            child: CheckedMenuItem(
+              checked: preset == widget.decoder,
+              onPressed: () {
+                if (preset != widget.decoder) AppHaptics.selection();
+                widget.onSelected(preset);
+              },
+              child: Text(
+                _decoderLabel(l10n, preset),
+                style: const TextStyle(fontFamily: DetailLayout.sansFont),
+              ),
+            ),
+          ),
+      ],
+      builder: (context, controller, child) => Semantics(
+        button: true,
+        expanded: controller.isOpen,
+        child: FocusableListRow(
+          focusNode: _focusNode,
+          onTap: controller.toggle,
+          child: child!,
+        ),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l10n.playerDecoderSettingsTitle,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontFamily: DetailLayout.sansFont,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.playerDecoderSettingsDescription,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontFamily: DetailLayout.sansFont,
+                        fontSize: 12.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _decoderShortLabel(l10n, widget.decoder),
+                        textAlign: TextAlign.end,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontFamily: DetailLayout.sansFont,
+                          fontSize: 14,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    PixelIcon(
+                      PixelGlyph.expand,
+                      size: 10,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

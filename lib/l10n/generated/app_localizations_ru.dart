@@ -459,6 +459,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get playerBrightness => 'Яркость';
 
   @override
+  String get playerVolume => 'Громкость';
+
+  @override
   String get playerDecoderSettingsTitle => 'Декодер';
 
   @override
@@ -476,6 +479,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get playerDecoderSoftwareOnly => 'Только программный';
+
+  @override
+  String get playerDebandTitle => 'Сглаживание градиентов';
+
+  @override
+  String get playerDebandDescription =>
+      'Убирает ступеньки на тёмных градиентах.';
 
   @override
   String get playerPlaybackSectionTitle => 'Воспроизведение';

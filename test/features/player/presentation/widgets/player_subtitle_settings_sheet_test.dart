@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haptic_feedback/haptic_feedback.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'package:iris/features/player/domain/entities/player_decoding_preferences.dart';
 import 'package:iris/features/player/domain/entities/subtitle_preferences.dart';
 import 'package:iris/features/player/presentation/cubit/player_decoding_preferences_cubit.dart';
 import 'package:iris/features/player/presentation/cubit/player_subtitle_preferences_cubit.dart';
-import 'package:iris/features/player/presentation/widgets/player_choice_row.dart';
 import 'package:iris/features/player/presentation/widgets/player_overlay_preferences.dart';
 import 'package:iris/features/player/presentation/widgets/player_subtitle_settings_sheet.dart';
+import 'package:iris/shared/widgets/checked_menu_item.dart';
 import 'package:iris/shared/widgets/segmented_choice.dart';
 
+import '../../../../helpers/record_haptics.dart';
 import '../../../../helpers/test_app.dart';
 import '../../../../helpers/test_window.dart';
 import '../../player_test_doubles.dart';
@@ -46,7 +48,14 @@ void main() {
     await tester.tap(find.text('Advanced'));
     await tester.pumpAndSettle();
     expect(find.textContaining('ASS'), findsNothing);
-    expect(find.text('Auto (recommended)').hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const Key('player_decoder_menu')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('player_deband_switch')).hitTestable(),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const Key('player_detailed_stats_switch')).hitTestable(),
       findsOneWidget,
@@ -276,8 +285,10 @@ void main() {
       findsNothing,
     );
 
+    await tester.tap(find.byKey(const Key('player_decoder_menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Software only'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(decodingCubit.state.hwdecMode, PlayerHwdecModePreset.softwareOnly);
     expect(
       decodingRepository.state.hwdecMode,
@@ -301,7 +312,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Software only').hitTestable(), findsNothing);
+    expect(
+      find.byKey(const Key('player_decoder_menu')).hitTestable(),
+      findsNothing,
+    );
   });
 
   testWidgets('scrolls Advanced into view once it has unfolded', (
@@ -365,6 +379,11 @@ void main() {
     await tester.pumpWidget(
       _wrap(child: const PlayerSubtitleSettingsSheet(tracks: _textTracks)),
     );
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('player_decoder_menu')));
+    await tester.tap(find.byKey(const Key('player_decoder_menu')));
+    await tester.pumpAndSettle();
 
     expect(find.text('Auto (recommended)'), findsOneWidget);
     expect(find.text('MediaCodec'), findsOneWidget);
@@ -376,6 +395,11 @@ void main() {
     await tester.pumpWidget(
       _wrap(child: const PlayerSubtitleSettingsSheet(tracks: _textTracks)),
     );
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('player_decoder_menu')));
+    await tester.tap(find.byKey(const Key('player_decoder_menu')));
+    await tester.pumpAndSettle();
 
     expect(find.text('Auto (recommended)'), findsOneWidget);
     expect(find.text('Software only'), findsOneWidget);
@@ -401,14 +425,6 @@ void main() {
           child: const PlayerSubtitleSettingsSheet(tracks: _textTracks),
         ),
       );
-
-      final autoRow = tester.widget<PlayerChoiceRow>(
-        find.ancestor(
-          of: find.text('Auto (recommended)'),
-          matching: find.byType(PlayerChoiceRow),
-        ),
-      );
-      expect(autoRow.selected, isTrue);
       expect(
         find.textContaining(
           RegExp(r'Decoder: Auto.*ASS rendering: on'),
@@ -416,9 +432,138 @@ void main() {
         ),
         findsOneWidget,
       );
+
+      await tester.tap(find.text('Advanced'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('player_decoder_menu')));
+      await tester.tap(find.byKey(const Key('player_decoder_menu')));
+      await tester.pumpAndSettle();
+
+      final autoItem = tester.widget<CheckedMenuItem>(
+        find.ancestor(
+          of: find.text('Auto (recommended)'),
+          matching: find.byType(CheckedMenuItem),
+        ),
+      );
+      expect(autoItem.checked, isTrue);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
+
+  testWidgets(
+    'toggling Advanced switches updates semantics and triggers haptics',
+    (tester) async {
+      final haptics = recordHaptics();
+      final handle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          _wrap(child: const PlayerSubtitleSettingsSheet(tracks: _textTracks)),
+        );
+        await tester.tap(find.text('Advanced'));
+        await tester.pumpAndSettle();
+
+        final statsSwitch = find.byKey(
+          const Key('player_detailed_stats_switch'),
+        );
+        await tester.ensureVisible(statsSwitch);
+        final switchSemantics = tester.getSemantics(statsSwitch);
+        expect(switchSemantics.childrenCount, 0);
+        expect(
+          switchSemantics,
+          matchesSemantics(
+            isToggled: false,
+            hasToggledState: true,
+            isEnabled: true,
+            hasEnabledState: true,
+            isFocusable: true,
+            hasFocusAction: true,
+            hasTapAction: true,
+            label: 'Technical details',
+            hint: 'Peers, decoder and codecs over the video',
+          ),
+        );
+
+        await tester.tap(statsSwitch);
+        await tester.pump();
+        expect(playerDetailedStatsEnabled.value, isTrue);
+        expect(haptics, contains(HapticsType.selection));
+        expect(
+          tester.getSemantics(statsSwitch),
+          matchesSemantics(
+            isToggled: true,
+            hasToggledState: true,
+            isEnabled: true,
+            hasEnabledState: true,
+            isFocusable: true,
+            hasFocusAction: true,
+            hasTapAction: true,
+            label: 'Technical details',
+            hint: 'Peers, decoder and codecs over the video',
+          ),
+        );
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'settings bottom sheet opens immediately when animations are disabled',
+    (tester) async {
+      setTestWindowSize(tester, TestWindowSizes.phone);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: TestWindowSizes.phone,
+            disableAnimations: true,
+          ),
+          child: _wrap(child: const _OpenSettingsButton()),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.byType(PlayerSubtitleSettingsSheet).hitTestable(),
+        findsOneWidget,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets('Advanced toggles debanding switch', (tester) async {
+    final decodingRepository = MemoryDecodingPreferencesRepository();
+    final decodingCubit = PlayerDecodingPreferencesCubit(
+      repository: decodingRepository,
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        decodingCubit: decodingCubit,
+        child: const PlayerSubtitleSettingsSheet(tracks: _textTracks),
+      ),
+    );
+
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+
+    final debandSwitch = find.byKey(const Key('player_deband_switch'));
+    await tester.ensureVisible(debandSwitch);
+    await tester.pumpAndSettle();
+
+    expect(decodingCubit.state.debandEnabled, isFalse);
+
+    await tester.tap(debandSwitch);
+    await tester.pump();
+    expect(decodingCubit.state.debandEnabled, isTrue);
+    expect(decodingRepository.state.debandEnabled, isTrue);
+
+    await tester.tap(debandSwitch);
+    await tester.pump();
+    expect(decodingCubit.state.debandEnabled, isFalse);
+  });
 }
 
 class _OpenSettingsButton extends StatelessWidget {

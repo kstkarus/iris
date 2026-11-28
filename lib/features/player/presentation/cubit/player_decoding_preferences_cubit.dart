@@ -20,6 +20,10 @@ class PlayerDecodingPreferencesCubit extends Cubit<PlayerDecodingPreferences> {
     return _save(state.copyWith(hwdecMode: preset));
   }
 
+  Future<void> setDebandEnabled(bool enabled) {
+    return _save(state.copyWith(debandEnabled: enabled));
+  }
+
   Future<void> _save(PlayerDecodingPreferences preferences) async {
     emit(preferences);
     await _repository.savePreferences(preferences);

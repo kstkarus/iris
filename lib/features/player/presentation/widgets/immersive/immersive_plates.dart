@@ -267,7 +267,11 @@ class _VolumeHud extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           PixelIcon(
-            volume <= 0 ? PixelGlyph.volumeOff : PixelGlyph.volumeUp,
+            volume <= 0
+                ? PixelGlyph.volumeOff
+                : volume < 50
+                ? PixelGlyph.volumeDown
+                : PixelGlyph.volumeUp,
             size: 21,
             color: playerPlateText,
           ),

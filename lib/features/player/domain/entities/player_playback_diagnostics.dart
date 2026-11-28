@@ -7,6 +7,7 @@ class PlayerPlaybackDiagnostics {
     this.videoCodec,
     this.videoDecoder,
     this.videoDecoderDescription,
+    this.deband,
   });
 
   final String? hwdecCurrent;
@@ -14,13 +15,15 @@ class PlayerPlaybackDiagnostics {
   final String? videoCodec;
   final String? videoDecoder;
   final String? videoDecoderDescription;
+  final String? deband;
 
   bool get isEmpty =>
       _nonBlank(hwdecCurrent) == null &&
       _nonBlank(currentVo) == null &&
       _nonBlank(videoCodec) == null &&
       _nonBlank(videoDecoder) == null &&
-      _nonBlank(videoDecoderDescription) == null;
+      _nonBlank(videoDecoderDescription) == null &&
+      _nonBlank(deband) == null;
 
   @override
   bool operator ==(Object other) {
@@ -33,7 +36,8 @@ class PlayerPlaybackDiagnostics {
         other.currentVo == currentVo &&
         other.videoCodec == videoCodec &&
         other.videoDecoder == videoDecoder &&
-        other.videoDecoderDescription == videoDecoderDescription;
+        other.videoDecoderDescription == videoDecoderDescription &&
+        other.deband == deband;
   }
 
   @override
@@ -43,6 +47,7 @@ class PlayerPlaybackDiagnostics {
     videoCodec,
     videoDecoder,
     videoDecoderDescription,
+    deband,
   );
 }
 
