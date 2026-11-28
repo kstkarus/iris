@@ -205,4 +205,31 @@ void main() {
     expect(barShare(tester), closeTo(0.75, 0.01));
     expect(elapsed, 0);
   });
+
+  testWidgets('restarts with the new duration when duration changes', (
+    tester,
+  ) async {
+    var elapsed = 0;
+    await pump(
+      tester,
+      duration: const Duration(seconds: 8),
+      onElapsed: () => elapsed++,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 4));
+    expect(barShare(tester), closeTo(0.5, 0.01));
+
+    await pump(
+      tester,
+      duration: const Duration(seconds: 4),
+      onElapsed: () => elapsed++,
+    );
+    await tester.pump();
+    expect(barShare(tester), 1);
+
+    await tester.pump(const Duration(seconds: 3));
+    expect(elapsed, 0);
+    await tester.pump(const Duration(seconds: 1));
+    expect(elapsed, 1);
+  });
 }

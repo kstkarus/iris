@@ -13,7 +13,7 @@ class WatchSourcesTabCubit extends Cubit<WatchSourcesTab> {
   final WatchSourcesTabRepository _repository;
 
   Future<void> select(WatchSourcesTab tab) async {
-    if (tab == state) return;
+    if (isClosed || tab == state) return;
     emit(tab);
     await _repository.saveTab(tab);
   }

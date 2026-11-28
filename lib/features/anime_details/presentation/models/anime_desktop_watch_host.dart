@@ -36,6 +36,7 @@ class AnimeDesktopWatchHost {
   final Widget Function(
     BuildContext context, {
     required AnimePlayerSourceArgs args,
+    required Object scopeKey,
     required bool active,
     required bool desktopSplit,
     required Widget backAction,

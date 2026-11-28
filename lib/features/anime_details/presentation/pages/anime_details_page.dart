@@ -51,6 +51,7 @@ class _AnimeDetailsPageState extends State<AnimeDetailsPage> {
   final List<_AnimeDesktopStep> _stack = [_AnimeDesktopStep.overview];
   AnimeWatchSourcesArgs? _sourcesArgs;
   AnimePlayerSourceArgs? _episodesArgs;
+  int _episodesGeneration = 0;
   int _mountedEpisodeSlots = 0;
 
   _AnimeDesktopStep get _currentStep => _stack.last;
@@ -94,6 +95,7 @@ class _AnimeDetailsPageState extends State<AnimeDetailsPage> {
 
   void _openEpisodesInline(AnimePlayerSourceArgs args) {
     setState(() {
+      _episodesGeneration++;
       _episodesArgs = args;
       if (_currentStep == _AnimeDesktopStep.episodes) {
         // Switching directly to another release replaces the current episode step.
@@ -127,7 +129,16 @@ class _AnimeDetailsPageState extends State<AnimeDetailsPage> {
         : watchAnimeTitleLabels(context, titles).primary;
     final host = widget.desktopWatchHost;
     final sizeClass = WindowSizeClass.of(context);
-    final desktopSplit = sizeClass.isAtLeast(WindowSizeClass.expanded);
+    // Match AnimeDetailsView's inner LayoutBuilder width so the two never
+    // disagree in the 840..887 dp band between outer and padded widths.
+    final innerWidth =
+        (MediaQuery.sizeOf(context).width - sizeClass.pageMargin * 2).clamp(
+          0.0,
+          double.infinity,
+        );
+    final desktopSplit = WindowSizeClass.fromWidth(
+      innerWidth,
+    ).isAtLeast(WindowSizeClass.expanded);
 
     Widget buildShell({
       PreferredSizeWidget? appBarOverride,
@@ -145,6 +156,11 @@ class _AnimeDetailsPageState extends State<AnimeDetailsPage> {
           _popStep();
         }
       }
+
+      // When narrowed below the split width with an inline step still open,
+      // WatchSourcesHost / PlayerSourceHost supply their own horizontal page
+      // margins so row highlights bleed edge-to-edge without double padding.
+      final useOuterPadding = rightStepOverride == null || desktopSplit;
 
       return PopScope(
         key: _shellKey,
@@ -169,11 +185,14 @@ class _AnimeDetailsPageState extends State<AnimeDetailsPage> {
               title: primaryTitle,
               appBarOverride: appBarOverride,
               body: Padding(
-                padding: EdgeInsets.symmetric(horizontal: sizeClass.pageMargin),
+                padding: EdgeInsets.symmetric(
+                  horizontal: useOuterPadding ? sizeClass.pageMargin : 0,
+                ),
                 child: MaxWidthBox(
                   maxWidth: AdaptiveContentWidth.page,
                   child: AnimeDetailsView(
                     preview: widget.preview,
+                    desktopSplit: desktopSplit,
                     onChooseSources: host != null && desktopSplit
                         ? _openSourcesInline
                         : null,
@@ -271,6 +290,7 @@ class _AnimeDetailsPageState extends State<AnimeDetailsPage> {
         return host.buildEpisodesScope(
           context,
           args: episodesArgs,
+          scopeKey: _episodesGeneration,
           active: episodesActive,
           desktopSplit: desktopSplit,
           backAction: backAction,
@@ -286,13 +306,21 @@ class _AnimeDetailsPageState extends State<AnimeDetailsPage> {
                 if (episodesActive) {
                   return buildShell(
                     appBarOverride: _TrackedPreferredSizeSlot(
-                      key: appBar.key,
+                      key: ValueKey((
+                        'episodes_bar',
+                        _episodesGeneration,
+                        appBar.key,
+                      )),
                       preferredSize: appBar.preferredSize,
                       onMount: _onEpisodeSlotMounted,
                       onDispose: _onEpisodeSlotDisposed,
                       child: appBar,
                     ),
-                    stepKey: ('episodes', episodesArgs.magnet),
+                    stepKey: (
+                      'episodes',
+                      _episodesGeneration,
+                      episodesArgs.magnet,
+                    ),
                     railStepOverride: _TrackedSlot(
                       onMount: _onEpisodeSlotMounted,
                       onDispose: _onEpisodeSlotDisposed,

@@ -34,6 +34,15 @@ class _PosterTapSurfaceState extends State<PosterTapSurface> {
   bool _focused = false;
 
   @override
+  void didUpdateWidget(covariant PosterTapSurface oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onTap == null && widget.onLongPress == null) {
+      _hovered = false;
+      _focused = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final interactive = widget.onTap != null || widget.onLongPress != null;
     return Material(
@@ -56,12 +65,17 @@ class _PosterTapSurfaceState extends State<PosterTapSurface> {
             : null,
         onFocusChange: (focused) {
           final showFocus =
+              interactive &&
               focused &&
               FocusManager.instance.highlightMode ==
                   FocusHighlightMode.traditional;
           if (_focused != showFocus) setState(() => _focused = showFocus);
         },
-        child: widget.builder(context, _hovered, _focused),
+        child: widget.builder(
+          context,
+          interactive && _hovered,
+          interactive && _focused,
+        ),
       ),
     );
   }

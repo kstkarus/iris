@@ -219,16 +219,14 @@ class _WatchSourcesHostState extends State<WatchSourcesHost> {
                         _TabPane(
                           active: tab == WatchSourcesTab.online,
                           child: hasOnline
-                              ? DitherScrollEdge(
-                                  child: OnlineReleasesList(
-                                    animeId: args.animeId,
-                                    animeTitles: args.animeTitles,
-                                    posterUrl: args.posterUrl,
-                                    downloadedCounts: downloadedCounts,
-                                    horizontalPadding: listHorizontalPadding,
-                                    tabular: tabular,
-                                    onOpenSource: widget.onOpenSource,
-                                  ),
+                              ? OnlineReleasesList(
+                                  animeId: args.animeId,
+                                  animeTitles: args.animeTitles,
+                                  posterUrl: args.posterUrl,
+                                  downloadedCounts: downloadedCounts,
+                                  horizontalPadding: listHorizontalPadding,
+                                  tabular: tabular,
+                                  onOpenSource: widget.onOpenSource,
                                 )
                               : const SizedBox.shrink(),
                         ),
@@ -288,11 +286,13 @@ class _WatchSourcesHostState extends State<WatchSourcesHost> {
       initialMagnet: initialMagnet,
       pickFile: widget.pickFile,
     );
+    if (!mounted) return;
     switch (result) {
       case SaveTorrentAdded():
         await tabs.select(WatchSourcesTab.mine);
       case SaveTorrentDuplicate(:final existing):
         await tabs.select(WatchSourcesTab.mine);
+        if (!mounted) return;
         messenger
           ..hideCurrentSnackBar()
           ..showSnackBar(

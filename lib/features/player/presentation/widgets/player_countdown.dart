@@ -76,10 +76,11 @@ class _PlayerCountdownState extends State<PlayerCountdown>
     }
     if (widget.duration == null) {
       _clock.stop();
+      _elapsed = false;
       _controller
         ..stop()
         ..value = 1;
-    } else if (oldWidget.duration == null ||
+    } else if (oldWidget.duration != widget.duration ||
         oldWidget.restartToken != widget.restartToken) {
       _clock.stop();
       _controller

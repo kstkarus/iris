@@ -935,10 +935,13 @@ double downloadTitleProgress(DownloadTitle title) {
   if (items.every((item) => item.totalBytes > 0)) {
     final total = items.fold<int>(0, (sum, item) => sum + item.totalBytes);
     if (total <= 0) return 0;
-    final downloaded = items.fold<int>(
-      0,
-      (sum, item) => sum + item.downloadedBytes.clamp(0, item.totalBytes),
-    );
+    final downloaded = items.fold<double>(0, (sum, item) {
+      if (item.status == DownloadStatus.completed) return sum + item.totalBytes;
+      if (item.isOnline) {
+        return sum + item.totalBytes * item.progressUntilCompleted;
+      }
+      return sum + item.downloadedBytes.clamp(0, item.totalBytes);
+    });
     return (downloaded / total).clamp(0.0, 1.0);
   }
   var completedFraction = 0.0;
@@ -946,10 +949,9 @@ double downloadTitleProgress(DownloadTitle title) {
     if (item.status == DownloadStatus.completed) {
       completedFraction += 1.0;
     } else if (item.totalBytes > 0) {
-      completedFraction += (item.downloadedBytes / item.totalBytes).clamp(
-        0.0,
-        1.0,
-      );
+      completedFraction += item.isOnline
+          ? item.progressUntilCompleted
+          : (item.downloadedBytes / item.totalBytes).clamp(0.0, 1.0);
     }
   }
   return (completedFraction / items.length).clamp(0.0, 1.0);

@@ -96,6 +96,58 @@ void main() {
       semantics.dispose();
     },
   );
+
+  testWidgets(
+    'tabular list falls back cleanly on narrow desktop split without overflow',
+    (tester) async {
+      final online = OnlineReleasesCubit(
+        shikimoriId: '52991',
+        titles: const ['Frieren'],
+        search: _StreamingOnlineSources()
+          ..answers.add(const [_anilibria])
+          ..answers.close(),
+      )..load();
+      final history = WatchProgressCubit(
+        repository: const FixedWatchProgressRepository(),
+      )..load();
+      addTearDown(online.close);
+      addTearDown(history.close);
+
+      await tester.pumpWidget(
+        testApp(
+          locale: const Locale('ru'),
+          MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: online),
+              BlocProvider.value(value: history),
+            ],
+            child: const MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(1.3)),
+              child: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 560,
+                    height: 300,
+                    child: OnlineReleasesList(
+                      animeId: '52991',
+                      animeTitles: AnimeTitles(name: 'Frieren'),
+                      downloadedCounts: {'anilibria:9542': 12},
+                      horizontalPadding: 12,
+                      tabular: true,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('AniLibria'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 Future<void> _pumpList(

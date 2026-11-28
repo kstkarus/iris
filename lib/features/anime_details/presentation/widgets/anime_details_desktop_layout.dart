@@ -72,7 +72,10 @@ class _AnimeDetailsDesktopLayoutState extends State<AnimeDetailsDesktopLayout> {
 
   void _forwardWheelToMain(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
-    if (!_railScroll.hasClients || !_mainScroll.hasClients) return;
+    if (widget.rightStepOverride != null) return;
+    if (_railScroll.positions.length != 1 || _mainScroll.positions.isEmpty) {
+      return;
+    }
     final rail = _railScroll.position;
     final railPixels = rail.pixels.clamp(
       rail.minScrollExtent,
@@ -91,7 +94,9 @@ class _AnimeDetailsDesktopLayoutState extends State<AnimeDetailsDesktopLayout> {
     final remainder = delta - railDelta;
     if (remainder == 0) return;
 
-    final main = _mainScroll.position;
+    // During a rapid Overview -> Step -> Overview switch, DitherSwitcher may
+    // briefly keep the outgoing overview mounted; target the newest position.
+    final main = _mainScroll.positions.last;
     final next = (main.pixels + remainder).clamp(
       main.minScrollExtent,
       main.maxScrollExtent,

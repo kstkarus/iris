@@ -44,4 +44,53 @@ void main() {
     await tester.pump();
     expect(edgeFinder, findsNothing);
   });
+
+  testWidgets('resets edge when child swaps to a non-scrollable widget', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: SizedBox(
+            height: 200,
+            child: DitherScrollEdge(
+              child: ListView.builder(
+                key: const ValueKey('list'),
+                controller: controller,
+                itemCount: 30,
+                itemExtent: 40,
+                itemBuilder: (_, index) => Text('Row $index'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final edgeFinder = find.descendant(
+      of: find.byType(DitherScrollEdge),
+      matching: find.byType(CustomPaint),
+    );
+    controller.jumpTo(60);
+    await tester.pump();
+    expect(edgeFinder, findsOneWidget);
+
+    await tester.pumpWidget(
+      testApp(
+        const Scaffold(
+          body: SizedBox(
+            height: 200,
+            child: DitherScrollEdge(
+              child: Center(key: ValueKey('empty'), child: Text('Empty')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(edgeFinder, findsNothing);
+  });
 }

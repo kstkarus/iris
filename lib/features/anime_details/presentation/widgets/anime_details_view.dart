@@ -30,6 +30,7 @@ import 'package:iris/shared/widgets/status_views.dart';
 class AnimeDetailsView extends StatelessWidget {
   const AnimeDetailsView({
     this.preview,
+    this.desktopSplit,
     this.onChooseSources,
     this.onOpenRecentSource,
     this.stepKey = 'overview',
@@ -39,6 +40,7 @@ class AnimeDetailsView extends StatelessWidget {
   });
 
   final AnimeDetailsPreview? preview;
+  final bool? desktopSplit;
   final ValueChanged<AnimeDetailsPreview>? onChooseSources;
   final ValueChanged<AnimePlayerSourceArgs>? onOpenRecentSource;
   final Object stepKey;
@@ -57,6 +59,7 @@ class AnimeDetailsView extends StatelessWidget {
             key: const ValueKey('content'),
             head: preview,
             loading: true,
+            desktopSplit: desktopSplit,
             onChooseSources: onChooseSources,
             onOpenRecentSource: onOpenRecentSource,
             stepKey: stepKey,
@@ -68,6 +71,7 @@ class AnimeDetailsView extends StatelessWidget {
             head: AnimeDetailsPreview.fromDetails(details),
             description: details.description,
             related: details.related,
+            desktopSplit: desktopSplit,
             onChooseSources: onChooseSources,
             onOpenRecentSource: onOpenRecentSource,
             stepKey: stepKey,
@@ -79,6 +83,7 @@ class AnimeDetailsView extends StatelessWidget {
             key: const ValueKey('content'),
             head: preview,
             onRetry: retry,
+            desktopSplit: desktopSplit,
             onChooseSources: onChooseSources,
             onOpenRecentSource: onOpenRecentSource,
             stepKey: stepKey,
@@ -126,6 +131,7 @@ class _Content extends StatelessWidget {
     this.description,
     this.related = const [],
     this.onRetry,
+    this.desktopSplit,
     this.onChooseSources,
     this.onOpenRecentSource,
     this.stepKey = 'overview',
@@ -139,6 +145,7 @@ class _Content extends StatelessWidget {
   final DetailsDescription? description;
   final VoidCallback? onRetry;
   final List<RelatedAnime> related;
+  final bool? desktopSplit;
   final ValueChanged<AnimeDetailsPreview>? onChooseSources;
   final ValueChanged<AnimePlayerSourceArgs>? onOpenRecentSource;
   final Object stepKey;
@@ -154,7 +161,9 @@ class _Content extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final sizeClass = WindowSizeClass.fromWidth(constraints.maxWidth);
-          if (sizeClass.isAtLeast(WindowSizeClass.expanded)) {
+          final split =
+              desktopSplit ?? sizeClass.isAtLeast(WindowSizeClass.expanded);
+          if (split) {
             return AnimeDetailsDesktopLayout(
               head: head,
               loading: loading,

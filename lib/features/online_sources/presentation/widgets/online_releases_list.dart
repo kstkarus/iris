@@ -17,6 +17,7 @@ import 'package:iris/shared/utils/watched_first.dart';
 import 'package:iris/shared/widgets/app_skeleton.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/dither_list.dart';
+import 'package:iris/shared/widgets/dither_scroll_edge.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
 import 'package:iris/shared/widgets/quality_badge.dart';
@@ -44,6 +45,10 @@ class OnlineReleasesList extends StatelessWidget {
 
   /// Noise rows while nothing is found yet: a few dubs is the usual case.
   static const _standInRows = 3;
+
+  /// Minimum column width for the single-line desktop table; narrower split
+  /// windows fall back to the two-line row so long dub names never crowd out.
+  static const _tabularMinWidth = 640.0;
 
   final String animeId;
   final AnimeTitles animeTitles;
@@ -119,7 +124,7 @@ class OnlineReleasesList extends StatelessWidget {
         _StandInItem(key: ('stand_in', index)),
     ];
 
-    Widget cell(_OnlineRowItem item) => Semantics(
+    Widget cell(_OnlineRowItem item, bool effectiveTabular) => Semantics(
       container: true,
       child: switch (item) {
         _ReleaseItem(:final release, :final watched) => _ReleaseRow(
@@ -128,42 +133,50 @@ class OnlineReleasesList extends StatelessWidget {
           downloadedCount:
               downloadedCounts[downloadSourceKey(_link(release))] ?? 0,
           horizontalPadding: horizontalPadding,
-          tabular: tabular,
+          tabular: effectiveTabular,
           onTap: () => _open(context, release),
         ),
         _StandInItem() => _StandInRow(
           horizontalPadding: horizontalPadding,
-          tabular: tabular,
+          tabular: effectiveTabular,
         ),
       },
     );
 
-    final list = DitherList<_OnlineRowItem>(
-      padding: const EdgeInsets.only(bottom: 24),
-      items: items,
-      keyOf: (item) => item.key,
-      removalDuration: const Duration(milliseconds: 240),
-      separator: Divider(
-        height: 1,
-        thickness: 1,
-        indent: tabular ? 0 : horizontalPadding,
-        endIndent: tabular ? 0 : horizontalPadding,
-        color: dividerColor,
-      ),
-      itemBuilder: (context, item) => cell(item),
-    );
-    if (!tabular) return list;
-    return FocusTraversalGroup(
-      policy: OrderedTraversalPolicy(),
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-              FocusScope.of(context).nextFocus(),
-          const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-              FocusScope.of(context).previousFocus(),
-        },
-        child: list,
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final effectiveTabular =
+            tabular && constraints.maxWidth >= _tabularMinWidth;
+        final list = DitherScrollEdge(
+          child: DitherList<_OnlineRowItem>(
+            padding: const EdgeInsets.only(bottom: 24),
+            items: items,
+            keyOf: (item) => item.key,
+            removalDuration: const Duration(milliseconds: 240),
+            separator: Divider(
+              height: 1,
+              thickness: 1,
+              indent: effectiveTabular ? 0 : horizontalPadding,
+              endIndent: effectiveTabular ? 0 : horizontalPadding,
+              color: dividerColor,
+            ),
+            itemBuilder: (context, item) => cell(item, effectiveTabular),
+          ),
+        );
+        if (!effectiveTabular) return list;
+        return FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  FocusScope.of(context).nextFocus(),
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  FocusScope.of(context).previousFocus(),
+            },
+            child: list,
+          ),
+        );
+      },
     );
   }
 

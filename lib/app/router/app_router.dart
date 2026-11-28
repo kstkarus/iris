@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
@@ -780,59 +781,144 @@ AnimeDesktopWatchHost _desktopWatchHost() {
         (
           context, {
           required args,
+          required scopeKey,
           required active,
           required desktopSplit,
           required backAction,
           required onBackStep,
           required builder,
         }) {
-          return MultiBlocProvider(
-            key: ValueKey('inline_episodes_${args.magnet}'),
-            providers: [
-              BlocProvider(
-                create: (_) => PlayerSourceCubit(
-                  args: args,
-                  playerRepository: serviceLocator<PlayerRepository>(),
-                  downloadsRepository: serviceLocator<DownloadsRepository>(),
-                  qualityPreferences:
-                      serviceLocator<OnlineQualityPreferences>(),
-                )..loadSource(),
-              ),
-              if (args.animeId.isNotEmpty)
-                BlocProvider(
-                  create: (_) => EpisodeMetadataCubit(
-                    animeId: args.animeId,
-                    repository: serviceLocator<EpisodeMetadataRepository>(),
-                  )..load(),
-                ),
-            ],
-            child: PlayerSourceHost(
-              args: args,
-              active: active,
-              embeddedDesktop: desktopSplit,
-              backAction: backAction,
-              onBackStep: onBackStep,
-              builder:
-                  (
-                    context, {
-                    required appBar,
-                    required railDetails,
-                    required pane,
-                    required canCancelSelection,
-                    required cancelSelection,
-                    required selectAll,
-                    required onEscape,
-                  }) => builder(
-                    context,
-                    appBar: appBar,
-                    railDetails: railDetails,
-                    pane: pane,
-                    onEscape: onEscape,
-                  ),
-            ),
+          return _ManagedEpisodesScope(
+            args: args,
+            scopeKey: scopeKey,
+            active: active,
+            desktopSplit: desktopSplit,
+            backAction: backAction,
+            onBackStep: onBackStep,
+            builder: builder,
           );
         },
   );
+}
+
+/// Owns the inline desktop episode cubits in a stable tree slot so switching
+/// releases or re-opening a source mid-dissolve recreates the cubits without
+/// reparenting `AnimeDetailsPage`'s shell `GlobalKey`.
+class _ManagedEpisodesScope extends StatefulWidget {
+  const _ManagedEpisodesScope({
+    required this.args,
+    required this.scopeKey,
+    required this.active,
+    required this.desktopSplit,
+    required this.backAction,
+    required this.onBackStep,
+    required this.builder,
+  });
+
+  final AnimePlayerSourceArgs args;
+  final Object scopeKey;
+  final bool active;
+  final bool desktopSplit;
+  final Widget backAction;
+  final VoidCallback onBackStep;
+  final Widget Function(
+    BuildContext context, {
+    required PreferredSizeWidget appBar,
+    required Widget railDetails,
+    required Widget pane,
+    required VoidCallback onEscape,
+  })
+  builder;
+
+  @override
+  State<_ManagedEpisodesScope> createState() => _ManagedEpisodesScopeState();
+}
+
+class _ManagedEpisodesScopeState extends State<_ManagedEpisodesScope> {
+  late PlayerSourceCubit _sourceCubit;
+  EpisodeMetadataCubit? _metadataCubit;
+
+  PlayerSourceCubit _createSourceCubit(AnimePlayerSourceArgs args) =>
+      PlayerSourceCubit(
+        args: args,
+        playerRepository: serviceLocator<PlayerRepository>(),
+        downloadsRepository: serviceLocator<DownloadsRepository>(),
+        qualityPreferences: serviceLocator<OnlineQualityPreferences>(),
+      )..loadSource();
+
+  EpisodeMetadataCubit? _createMetadataCubit(String animeId) => animeId.isEmpty
+      ? null
+      : (EpisodeMetadataCubit(
+          animeId: animeId,
+          repository: serviceLocator<EpisodeMetadataRepository>(),
+        )..load());
+
+  @override
+  void initState() {
+    super.initState();
+    _sourceCubit = _createSourceCubit(widget.args);
+    _metadataCubit = _createMetadataCubit(widget.args.animeId);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ManagedEpisodesScope oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scopeKey != widget.scopeKey ||
+        oldWidget.args.magnet != widget.args.magnet) {
+      final oldSource = _sourceCubit;
+      _sourceCubit = _createSourceCubit(widget.args);
+      unawaited(oldSource.close());
+    }
+    if (oldWidget.args.animeId != widget.args.animeId) {
+      final oldMetadata = _metadataCubit;
+      _metadataCubit = _createMetadataCubit(widget.args.animeId);
+      if (oldMetadata != null) unawaited(oldMetadata.close());
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_sourceCubit.close());
+    final metadata = _metadataCubit;
+    if (metadata != null) unawaited(metadata.close());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final metadata = _metadataCubit;
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<PlayerSourceCubit>.value(value: _sourceCubit),
+        if (metadata != null)
+          BlocProvider<EpisodeMetadataCubit>.value(value: metadata),
+      ],
+      child: PlayerSourceHost(
+        args: widget.args,
+        active: widget.active,
+        embeddedDesktop: widget.desktopSplit,
+        backAction: widget.backAction,
+        onBackStep: widget.onBackStep,
+        builder:
+            (
+              context, {
+              required appBar,
+              required railDetails,
+              required pane,
+              required canCancelSelection,
+              required cancelSelection,
+              required selectAll,
+              required onEscape,
+            }) => widget.builder(
+              context,
+              appBar: appBar,
+              railDetails: railDetails,
+              pane: pane,
+              onEscape: onEscape,
+            ),
+      ),
+    );
+  }
 }
 
 void _reportInvalidRouteArgs({

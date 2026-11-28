@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -157,6 +160,7 @@ void main() {
             (
               context, {
               required args,
+              required scopeKey,
               required active,
               required desktopSplit,
               required backAction,
@@ -164,7 +168,7 @@ void main() {
               required builder,
             }) {
               return BlocProvider<PlayerSourceCubit>(
-                key: ValueKey('episodes_${args.magnet}'),
+                key: ValueKey(('episodes', scopeKey, args.magnet)),
                 create: (_) => _ReadyPlayerSourceCubit(args),
                 child: PlayerSourceHost(
                   args: args,
@@ -389,6 +393,7 @@ void main() {
             (
               context, {
               required args,
+              required scopeKey,
               required active,
               required desktopSplit,
               required backAction,
@@ -396,7 +401,7 @@ void main() {
               required builder,
             }) {
               return BlocProvider<PlayerSourceCubit>(
-                key: ValueKey('episodes_${args.magnet}'),
+                key: ValueKey(('episodes', scopeKey, args.magnet)),
                 create: (_) {
                   episodesCubit = _ReadyPlayerSourceCubit(args);
                   return episodesCubit!;
@@ -474,6 +479,291 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'wheel scroll over rail during rapid Overview -> Sources -> Overview switch does not throw',
+    (tester) async {
+      setTestWindowSize(tester, TestWindowSizes.desktop);
+
+      final detailsCubit = AnimeDetailsCubit(
+        animeId: _anime.id,
+        repository: _FixedDetailsRepo(),
+      )..loadAnime();
+      final charactersCubit = AnimeCharactersCubit(
+        animeId: _anime.id,
+        repository: _EmptyCharactersRepo(),
+      )..load();
+      final userRateCubit = UserRateCubit(
+        animeId: _anime.id,
+        repository: _StubUserRateRepo(),
+      );
+      final friendsCubit = FriendRatesCubit(
+        animeId: _anime.id,
+        repository: _EmptyFriendsRepo(),
+      );
+      final progressCubit = WatchProgressCubit(
+        repository: const FixedWatchProgressRepository(),
+      )..load();
+      addTearDown(detailsCubit.close);
+      addTearDown(charactersCubit.close);
+      addTearDown(userRateCubit.close);
+      addTearDown(friendsCubit.close);
+      addTearDown(progressCubit.close);
+
+      final host = AnimeDesktopWatchHost(
+        buildSourcesScope:
+            (
+              context, {
+              required args,
+              required active,
+              required desktopSplit,
+              required onOpenSource,
+              required builder,
+            }) {
+              return MultiBlocProvider(
+                key: ValueKey('sources_${args.animeId}'),
+                providers: [
+                  BlocProvider(
+                    create: (_) => WatchSourcesCubit(
+                      animeId: args.animeId,
+                      animeTitles: args.animeTitles,
+                      searchTitles: args.searchTitles,
+                      repository: FixedWatchSourcesRepository(),
+                    )..loadSources(),
+                  ),
+                  BlocProvider(
+                    create: (_) => OnlineReleasesCubit(
+                      shikimoriId: args.animeId,
+                      titles: args.searchTitles,
+                      search: _FixedOnlineSearch(),
+                    )..load(),
+                  ),
+                  BlocProvider(
+                    create: (_) => WatchSourcesTabCubit(
+                      repository: MemoryWatchSourcesTabRepository(),
+                    ),
+                  ),
+                  BlocProvider(
+                    create: (_) => SavedTorrentsCubit(
+                      animeId: args.animeId,
+                      repository: MemorySavedTorrentsRepository(),
+                    )..load(),
+                  ),
+                ],
+                child: WatchSourcesHost(
+                  args: args,
+                  active: active,
+                  desktopSplit: desktopSplit,
+                  onOpenSource: onOpenSource,
+                  builder: builder,
+                ),
+              );
+            },
+        buildEpisodesScope:
+            (
+              context, {
+              required args,
+              required scopeKey,
+              required active,
+              required desktopSplit,
+              required backAction,
+              required onBackStep,
+              required builder,
+            }) => const SizedBox.shrink(),
+      );
+
+      await tester.pumpWidget(
+        testApp(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: detailsCubit),
+              BlocProvider.value(value: charactersCubit),
+              BlocProvider.value(value: userRateCubit),
+              BlocProvider.value(value: friendsCubit),
+              BlocProvider.value(value: progressCubit),
+            ],
+            child: AnimeDetailsPage(
+              preview: const AnimeDetailsPreview.fromSummary(_anime),
+              desktopWatchHost: host,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Switch Overview -> Sources -> Overview mid-transition so both overview
+      // ScrollViews briefly coexist inside DitherSwitcher.
+      await tester.tap(find.text('Choose source'));
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 60));
+
+      final posterCenter = tester.getCenter(
+        find.byType(AnimeDetailsFramedPoster),
+      );
+      tester.binding.handlePointerEvent(
+        PointerScrollEvent(
+          position: posterCenter,
+          scrollDelta: const Offset(0, 120),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'resizing desktop window to 860 dp with inline Episodes open keeps title and single margin',
+    (tester) async {
+      setTestWindowSize(tester, TestWindowSizes.desktop);
+
+      final detailsCubit = AnimeDetailsCubit(
+        animeId: _anime.id,
+        repository: _FixedDetailsRepo(),
+      )..loadAnime();
+      final charactersCubit = AnimeCharactersCubit(
+        animeId: _anime.id,
+        repository: _EmptyCharactersRepo(),
+      )..load();
+      final userRateCubit = UserRateCubit(
+        animeId: _anime.id,
+        repository: _StubUserRateRepo(),
+      );
+      final friendsCubit = FriendRatesCubit(
+        animeId: _anime.id,
+        repository: _EmptyFriendsRepo(),
+      );
+      final progressCubit = WatchProgressCubit(
+        repository: const FixedWatchProgressRepository(),
+      )..load();
+      addTearDown(detailsCubit.close);
+      addTearDown(charactersCubit.close);
+      addTearDown(userRateCubit.close);
+      addTearDown(friendsCubit.close);
+      addTearDown(progressCubit.close);
+
+      var episodeCreates = 0;
+
+      final host = AnimeDesktopWatchHost(
+        buildSourcesScope:
+            (
+              context, {
+              required args,
+              required active,
+              required desktopSplit,
+              required onOpenSource,
+              required builder,
+            }) {
+              return MultiBlocProvider(
+                key: ValueKey('sources_${args.animeId}'),
+                providers: [
+                  BlocProvider(
+                    create: (_) => WatchSourcesCubit(
+                      animeId: args.animeId,
+                      animeTitles: args.animeTitles,
+                      searchTitles: args.searchTitles,
+                      repository: FixedWatchSourcesRepository(),
+                    )..loadSources(),
+                  ),
+                  BlocProvider(
+                    create: (_) => OnlineReleasesCubit(
+                      shikimoriId: args.animeId,
+                      titles: args.searchTitles,
+                      search: _FixedOnlineSearch(),
+                    )..load(),
+                  ),
+                  BlocProvider(
+                    create: (_) => WatchSourcesTabCubit(
+                      repository: MemoryWatchSourcesTabRepository(),
+                    ),
+                  ),
+                  BlocProvider(
+                    create: (_) => SavedTorrentsCubit(
+                      animeId: args.animeId,
+                      repository: MemorySavedTorrentsRepository(),
+                    )..load(),
+                  ),
+                ],
+                child: WatchSourcesHost(
+                  args: args,
+                  active: active,
+                  desktopSplit: desktopSplit,
+                  onOpenSource: onOpenSource,
+                  builder: builder,
+                ),
+              );
+            },
+        buildEpisodesScope:
+            (
+              context, {
+              required args,
+              required scopeKey,
+              required active,
+              required desktopSplit,
+              required backAction,
+              required onBackStep,
+              required builder,
+            }) {
+              return _TestEpisodesScope(
+                args: args,
+                scopeKey: scopeKey,
+                active: active,
+                desktopSplit: desktopSplit,
+                backAction: backAction,
+                onBackStep: onBackStep,
+                onCreated: (_) => episodeCreates++,
+                builder: builder,
+              );
+            },
+      );
+
+      await tester.pumpWidget(
+        testApp(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: detailsCubit),
+              BlocProvider.value(value: charactersCubit),
+              BlocProvider.value(value: userRateCubit),
+              BlocProvider.value(value: friendsCubit),
+              BlocProvider.value(value: progressCubit),
+            ],
+            child: AnimeDetailsPage(
+              preview: const AnimeDetailsPreview.fromSummary(_anime),
+              desktopWatchHost: host,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Choose source'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('AniLibria'));
+      await tester.pumpAndSettle();
+      expect(episodeCreates, 1);
+
+      // Resize into the 840..887 dp band: Page and View agree on non-split, so
+      // AppBar shows the release subtitle instead of dropping it with the rail.
+      setTestWindowSize(tester, const Size(860, 800));
+      await tester.pumpAndSettle();
+      expect(find.byType(AnimeDetailsDesktopLayout), findsNothing);
+      expect(find.text('AniLibria'), findsOneWidget);
+      expect(find.text('The Journey Begins'), findsOneWidget);
+
+      // Pop and immediately re-open the same source mid-dissolve: gets a fresh
+      // episodes scope rather than reusing the dying one.
+      setTestWindowSize(tester, TestWindowSizes.desktop);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(
+        find.byKey(const ValueKey('online_release_anilibria_9542')),
+      );
+      await tester.pumpAndSettle();
+      expect(episodeCreates, 2);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 class _FixedDetailsRepo implements AnimeDetailsRepository {
@@ -512,6 +802,98 @@ class _FixedOnlineSearch implements OnlineReleasesSearch {
     required String shikimoriId,
     required List<String> titles,
   }) => Stream.value(const [_dub]);
+}
+
+class _TestEpisodesScope extends StatefulWidget {
+  const _TestEpisodesScope({
+    required this.args,
+    required this.scopeKey,
+    required this.active,
+    required this.desktopSplit,
+    required this.backAction,
+    required this.onBackStep,
+    required this.onCreated,
+    required this.builder,
+  });
+
+  final AnimePlayerSourceArgs args;
+  final Object scopeKey;
+  final bool active;
+  final bool desktopSplit;
+  final Widget backAction;
+  final VoidCallback onBackStep;
+  final ValueChanged<_ReadyPlayerSourceCubit> onCreated;
+  final Widget Function(
+    BuildContext context, {
+    required PreferredSizeWidget appBar,
+    required Widget railDetails,
+    required Widget pane,
+    required VoidCallback onEscape,
+  })
+  builder;
+
+  @override
+  State<_TestEpisodesScope> createState() => _TestEpisodesScopeState();
+}
+
+class _TestEpisodesScopeState extends State<_TestEpisodesScope> {
+  late _ReadyPlayerSourceCubit _cubit;
+
+  @override
+  void initState() {
+    super.initState();
+    _cubit = _ReadyPlayerSourceCubit(widget.args);
+    widget.onCreated(_cubit);
+  }
+
+  @override
+  void didUpdateWidget(covariant _TestEpisodesScope oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scopeKey != widget.scopeKey ||
+        oldWidget.args.magnet != widget.args.magnet) {
+      final old = _cubit;
+      _cubit = _ReadyPlayerSourceCubit(widget.args);
+      widget.onCreated(_cubit);
+      unawaited(old.close());
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_cubit.close());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider<PlayerSourceCubit>.value(
+      value: _cubit,
+      child: PlayerSourceHost(
+        args: widget.args,
+        active: widget.active,
+        embeddedDesktop: widget.desktopSplit,
+        backAction: widget.backAction,
+        onBackStep: widget.onBackStep,
+        builder:
+            (
+              context, {
+              required appBar,
+              required railDetails,
+              required pane,
+              required canCancelSelection,
+              required cancelSelection,
+              required selectAll,
+              required onEscape,
+            }) => widget.builder(
+              context,
+              appBar: appBar,
+              railDetails: railDetails,
+              pane: pane,
+              onEscape: onEscape,
+            ),
+      ),
+    );
+  }
 }
 
 class _ReadyPlayerSourceCubit extends Cubit<PlayerSourceState>

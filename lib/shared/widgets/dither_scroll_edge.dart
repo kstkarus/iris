@@ -32,8 +32,17 @@ class DitherScrollEdge extends StatefulWidget {
 class _DitherScrollEdgeState extends State<DitherScrollEdge> {
   double _extent = 0;
 
+  @override
+  void didUpdateWidget(covariant DitherScrollEdge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.child.key != widget.child.key ||
+        oldWidget.child.runtimeType != widget.child.runtimeType) {
+      _extent = 0;
+    }
+  }
+
   void _updateFromMetrics(ScrollMetrics metrics) {
-    if (metrics.axis != Axis.vertical) return;
+    if (metrics.axis != Axis.vertical || widget.height <= 0) return;
     final next = (metrics.pixels / widget.height).clamp(0.0, 1.0);
     if ((next - _extent).abs() > 0.01 ||
         (next == 0 && _extent != 0) ||

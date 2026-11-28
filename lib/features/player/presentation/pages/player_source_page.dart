@@ -262,7 +262,7 @@ class PlayerSourceHost extends StatelessWidget {
     );
 
     void handleEscape() {
-      if (canCancelSelection) {
+      if (selecting) {
         cancel?.call();
       } else {
         onBackStep?.call();
