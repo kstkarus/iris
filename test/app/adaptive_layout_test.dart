@@ -12,6 +12,7 @@ import 'package:iris/app/router/app_shell_page.dart';
 import 'package:iris/app/di/service_locator.dart';
 import 'package:iris/entities/watch_progress/domain/watch_progress.dart';
 import 'package:iris/entities/watch_progress/domain/watch_progress_repository.dart';
+import 'package:iris/features/anime_details/presentation/pages/anime_details_page.dart';
 import 'package:iris/features/downloads/domain/repositories/downloads_repository.dart';
 import 'package:iris/features/player/presentation/pages/player_page.dart';
 import 'package:iris/features/player/presentation/pages/player_source_page.dart';
@@ -523,14 +524,42 @@ void main() {
       await tester.pumpAndSettle();
       expect(rail, findsOneWidget);
 
-      // Direct switch from an anime page into Downloads via the persistent rail.
+      // Direct switch from an anime page into Downloads via the persistent rail,
+      // then back into Catalog: the anime details page stays preserved in the
+      // Catalog branch stack until Catalog is re-tapped or the iris mark is
+      // clicked.
       await tester.tap(
         find.descendant(of: rail, matching: find.byTooltip('Downloads')),
       );
       await tester.pumpAndSettle();
       expect(GoRouter.of(tester.element(rail)).state.uri.path, '/downloads');
 
-      // Clicking the iris mark returns to the Catalog root.
+      await tester.tap(
+        find.descendant(of: rail, matching: find.byTooltip('Catalog')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        GoRouter.of(tester.element(rail)).state.uri.path,
+        startsWith('/anime/'),
+      );
+
+      // Re-tapping the active section resets that branch back to its root.
+      await tester.tap(
+        find.descendant(of: rail, matching: find.byTooltip('Catalog')),
+      );
+      await tester.pumpAndSettle();
+      expect(GoRouter.of(tester.element(rail)).state.uri.path, '/');
+
+      // Re-open anime details, switch to Profile, then click the iris mark:
+      // the mark always returns directly to the Catalog root.
+      await _tapAndSettle(tester, find.text(_firstTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: rail, matching: find.byTooltip('Profile')),
+      );
+      await tester.pumpAndSettle();
+      expect(GoRouter.of(tester.element(rail)).state.uri.path, '/profile');
+
       await tester.tap(find.byKey(AppShellPage.wordmarkKey));
       await tester.pumpAndSettle();
       expect(GoRouter.of(tester.element(rail)).state.uri.path, '/');
@@ -584,6 +613,119 @@ void main() {
       expect(rail.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
+  );
+
+  testWidgets(
+    'mobile bottom navigation hides on anime details and returns on back',
+    (tester) async {
+      await pumpMockApp(tester, size: TestWindowSizes.phone);
+      final navBar = find.byKey(AppShellPage.navigationBarKey);
+      expect(navBar, findsOneWidget);
+
+      await _tapAndSettle(tester, find.text(_firstTitle));
+      await tester.pumpAndSettle();
+      expect(navBar, findsNothing);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(navBar, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Escape works in anime episodes after switching tabs and does not leak '
+    'while offstage',
+    (tester) async {
+      await pumpMockApp(tester, size: TestWindowSizes.desktop);
+      final rail = find.byKey(AppShellPage.sideRailKey);
+
+      await _tapAndSettle(tester, find.text(_firstTitle));
+      await tester.pumpAndSettle();
+      await _openWatchSources(tester);
+      await _tapAndSettle(tester, find.byKey(_sourceWatchButton).first);
+      await pumpUntilVisible(tester, find.byKey(_firstPlayerEpisode));
+      await tester.pumpAndSettle();
+      expect(find.byKey(AnimeDetailsPage.backFromEpisodesKey), findsOneWidget);
+
+      // Switch to Profile via the rail: Escape while on Profile must NOT leak
+      // into the offstage Catalog episodes step.
+      await tester.tap(
+        find.descendant(of: rail, matching: find.byTooltip('Profile')),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      // Return to Catalog via the rail: episodes are still open, and Escape
+      // immediately steps back to Sources without clicking inside the page.
+      await tester.tap(
+        find.descendant(of: rail, matching: find.byTooltip('Catalog')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(AnimeDetailsPage.backFromEpisodesKey), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(AnimeDetailsPage.backFromEpisodesKey), findsNothing);
+      expect(find.byKey(AnimeDetailsPage.backToDescriptionKey), findsOneWidget);
+
+      // Switch to Profile via Ctrl+3 (already mounted branch): Escape still
+      // must NOT leak into the offstage Sources step.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      // Return to Catalog via Ctrl+1: Sources are still open and Escape steps
+      // back to Overview.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byKey(AnimeDetailsPage.backToDescriptionKey), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(AnimeDetailsPage.backToDescriptionKey), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'mobile tab switch does not refocus catalog search field on return',
+    (tester) async {
+      await pumpMockApp(tester, size: TestWindowSizes.phone);
+      final searchField = find.byType(TextField).first;
+      await tester.tap(searchField);
+      await tester.pumpAndSettle();
+      final searchFocus = tester
+          .widget<EditableText>(
+            find.descendant(
+              of: searchField,
+              matching: find.byType(EditableText),
+            ),
+          )
+          .focusNode;
+      expect(searchFocus.hasFocus, isTrue);
+
+      final navBar = find.byKey(AppShellPage.navigationBarKey);
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Downloads')),
+      );
+      await tester.pumpAndSettle();
+      expect(searchFocus.hasFocus, isFalse);
+
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Catalog')),
+      );
+      await tester.pumpAndSettle();
+      expect(searchFocus.hasFocus, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
   testWidgets(

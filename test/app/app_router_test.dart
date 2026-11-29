@@ -94,7 +94,7 @@ void main() {
       await tester.tap(find.byKey(const Key('download_title_open_anime')));
       await tester.pumpAndSettle();
 
-      expect(router.state.uri.path, '/anime/5114');
+      expect(router.state.uri.path, '/downloads/anime/5114');
       expect(find.text('Fullmetal Alchemist: Brotherhood'), findsOneWidget);
 
       router.pop();

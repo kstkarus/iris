@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:iris/shared/navigation/branch_navigation.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import 'package:iris/features/anime_details/presentation/models/anime_details_preview.dart';
@@ -101,7 +101,7 @@ class AnimeDetailsWatchSourcesButton extends StatelessWidget {
       child: FilledButton(
         onPressed:
             onPressed ??
-            () => context.pushNamed(
+            () => context.pushInCurrentBranch(
               'anime-watch-sources',
               pathParameters: {'id': head.anime.id},
               extra: AnimeWatchSourcesArgs.forAnime(

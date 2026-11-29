@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:iris/shared/navigation/branch_navigation.dart';
 
 import 'package:iris/shared/models/details_description.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
@@ -32,7 +32,7 @@ class DetailsDescriptionText extends StatelessWidget {
           child: Semantics(
             link: true,
             child: TapRow(
-              onTap: () => context.pushNamed(
+              onTap: () => context.pushInCurrentBranch(
                 'character',
                 pathParameters: {'id': characterId},
               ),

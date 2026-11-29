@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:iris/shared/navigation/branch_navigation.dart';
 
 import 'package:iris/entities/anime/domain/anime_kind.dart';
 import 'package:iris/features/anime_details/domain/entities/related_anime.dart';
@@ -155,7 +155,7 @@ class _RelatedRow extends StatelessWidget {
     final titles = watchAnimeTitleLabels(context, anime.titles);
     return TapRow(
       inkKey: ValueKey('related_anime_${anime.id}'),
-      onTap: () => context.pushNamed(
+      onTap: () => context.pushInCurrentBranch(
         'anime-details',
         pathParameters: {'id': anime.id},
         extra: AnimeDetailsPreview.fromSummary(anime),

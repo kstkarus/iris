@@ -16,6 +16,7 @@ import 'package:iris/features/settings/presentation/widgets/settings_dialog.dart
 import 'package:iris/features/settings/presentation/widgets/settings_icon_button.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/haptics/app_haptics.dart';
+import 'package:iris/shared/utils/desktop_platform.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/active_layer.dart';
 import 'package:iris/shared/widgets/adaptive/desktop_rail_scope.dart';
@@ -83,6 +84,17 @@ class _DesktopRailShellState extends State<DesktopRailShell> {
     GoRouter.of(context).go(_branchPaths[index]);
   }
 
+  void _goHome() {
+    setState(() => _selectedIndex = 0);
+    final shell = widget.branchShell?.call();
+    final hasPushedSubpage = widget.shellNavigatorKey?.currentState?.canPop();
+    if (shell != null && hasPushedSubpage != true) {
+      shell.goBranch(0, initialLocation: true);
+      return;
+    }
+    GoRouter.of(context).go(_branchPaths[0]);
+  }
+
   void _handleBack() {
     if (ModalRoute.of(context)?.isCurrent != true) return;
     final focusContext = FocusManager.instance.primaryFocus?.context;
@@ -104,7 +116,7 @@ class _DesktopRailShellState extends State<DesktopRailShell> {
     return _DesktopRailFrame(
       selectedIndex: _selectedIndex,
       onSelected: _selectBranch,
-      onHome: () => _selectBranch(0),
+      onHome: _goHome,
       onBack: _handleBack,
       canOpenSettingsDialog: widget.location != '/settings',
       detailsRepository: widget.detailsRepository,
@@ -116,10 +128,153 @@ class _DesktopRailShellState extends State<DesktopRailShell> {
 const _branchPaths = ['/', '/downloads', '/profile'];
 
 int? _branchIndexForLocation(String location) {
-  if (location == '/') return 0;
   if (location == '/downloads' || location.startsWith('/downloads/')) return 1;
-  if (location == '/profile' || location.startsWith('/user/')) return 2;
+  if (location == '/profile' ||
+      location.startsWith('/profile/') ||
+      location.startsWith('/user/')) {
+    return 2;
+  }
+  if (location == '/' ||
+      location.startsWith('/anime/') ||
+      location.startsWith('/character/') ||
+      location.startsWith('/torrent/')) {
+    return 0;
+  }
   return null;
+}
+
+bool _showsMobileBottomTabs(String? path) =>
+    path == null ||
+    path == '/' ||
+    path == '/downloads' ||
+    path == '/downloads/title' ||
+    path == '/profile';
+
+bool _isEditableTextContext(BuildContext? context) {
+  if (context == null) return false;
+  if (context.widget is EditableText) return true;
+  return context.findAncestorWidgetOfExactType<EditableText>() != null;
+}
+
+/// Keeps each shell branch mounted in an [IndexedStack] while isolating
+/// offstage branches from focus/shortcuts and restoring the active branch's
+/// focus scope when switching tabs.
+class BranchFocusStack extends StatefulWidget {
+  const BranchFocusStack({
+    required this.currentIndex,
+    required this.children,
+    super.key,
+  });
+
+  final int currentIndex;
+  final List<Widget> children;
+
+  @override
+  State<BranchFocusStack> createState() => _BranchFocusStackState();
+}
+
+class _BranchFocusStackState extends State<BranchFocusStack> {
+  late final List<FocusScopeNode> _scopes = [
+    for (var i = 0; i < widget.children.length; i++)
+      FocusScopeNode(debugLabel: 'shellBranch_$i'),
+  ];
+  bool _focusRestoreScheduled = false;
+
+  @override
+  void didUpdateWidget(covariant BranchFocusStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    while (_scopes.length < widget.children.length) {
+      _scopes.add(FocusScopeNode(debugLabel: 'shellBranch_${_scopes.length}'));
+    }
+    while (_scopes.length > widget.children.length) {
+      _scopes.removeLast().dispose();
+    }
+    if (oldWidget.currentIndex != widget.currentIndex) {
+      _scheduleFocusRestore();
+    }
+  }
+
+  void _scheduleFocusRestore() {
+    if (_focusRestoreScheduled) return;
+    _focusRestoreScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _restoreActiveBranchFocus();
+    });
+  }
+
+  void _restoreActiveBranchFocus() {
+    _focusRestoreScheduled = false;
+    if (!mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final index = widget.currentIndex;
+    if (index < 0 || index >= _scopes.length) return;
+    final scope = _scopes[index];
+    if (!scope.canRequestFocus) return;
+    if (!isDesktopPlatformFor(Theme.of(context).platform)) {
+      FocusNode leaf = scope;
+      while (leaf is FocusScopeNode && leaf.focusedChild != null) {
+        leaf = leaf.focusedChild!;
+      }
+      if (_isEditableTextContext(leaf.context)) {
+        (leaf.enclosingScope ?? scope).requestScopeFocus();
+        return;
+      }
+    }
+    scope.requestFocus();
+  }
+
+  @override
+  void dispose() {
+    for (final scope in _scopes) {
+      scope.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IndexedStack(
+      index: widget.currentIndex,
+      children: [
+        for (var i = 0; i < widget.children.length; i++)
+          _BranchScopeSlot(
+            isActive: i == widget.currentIndex,
+            scope: _scopes[i],
+            child: widget.children[i],
+          ),
+      ],
+    );
+  }
+}
+
+class _BranchScopeSlot extends StatelessWidget {
+  const _BranchScopeSlot({
+    required this.isActive,
+    required this.scope,
+    required this.child,
+  });
+
+  final bool isActive;
+  final FocusScopeNode scope;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Offstage(
+      offstage: !isActive,
+      child: TickerMode(
+        enabled: isActive,
+        child: FocusScope(
+          node: scope,
+          canRequestFocus: isActive,
+          skipTraversal: !isActive,
+          descendantsAreFocusable: isActive,
+          descendantsAreTraversable: isActive,
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 /// Top-level shell with adaptive navigation.
@@ -130,7 +285,7 @@ int? _branchIndexForLocation(String location) {
 ///   Settings (`Ctrl+,`). When hosted inside [DesktopRailShell], the rail is
 ///   already rendered above this shell so subpages keep it mounted.
 class AppShellPage extends StatefulWidget {
-  const AppShellPage({required this.navigationShell, super.key});
+  const AppShellPage({required this.navigationShell, this.location, super.key});
 
   static const navigationBarKey = Key('app_shell_navigation_bar');
   static const sideRailKey = Key('app_shell_side_rail');
@@ -139,6 +294,7 @@ class AppShellPage extends StatefulWidget {
   static const downloadsSignalKey = Key('app_shell_downloads_signal');
 
   final StatefulNavigationShell navigationShell;
+  final String? location;
 
   @override
   State<AppShellPage> createState() => _AppShellPageState();
@@ -168,6 +324,8 @@ class _AppShellPageState extends State<AppShellPage> {
       );
     }
 
+    final showBottomTabs = _showsMobileBottomTabs(widget.location);
+
     final l10n = AppLocalizations.of(context);
     final labels = [
       l10n.navigationCatalog,
@@ -186,14 +344,16 @@ class _AppShellPageState extends State<AppShellPage> {
       body: UpdateNotice(child: navigationShell),
       // The tabs at the bottom on phones: the top belongs to the status
       // bar and each page's own heading, and the thumb is down here.
-      bottomNavigationBar: _BottomTabs(
-        key: AppShellPage.navigationBarKey,
-        labels: labels,
-        selectedIndex: navigationShell.currentIndex,
-        showDownloadsSignal: showDownloadsSignal,
-        downloadsSignalLabel: l10n.navigationDownloadsActive,
-        onSelected: _select,
-      ),
+      bottomNavigationBar: showBottomTabs
+          ? _BottomTabs(
+              key: AppShellPage.navigationBarKey,
+              labels: labels,
+              selectedIndex: navigationShell.currentIndex,
+              showDownloadsSignal: showDownloadsSignal,
+              downloadsSignalLabel: l10n.navigationDownloadsActive,
+              onSelected: _select,
+            )
+          : null,
     );
   }
 }
@@ -234,12 +394,8 @@ class _DesktopRailFrameState extends State<_DesktopRailFrame> {
     }
   }
 
-  bool _isTextEditingFocused() {
-    final focusContext = FocusManager.instance.primaryFocus?.context;
-    if (focusContext == null) return false;
-    if (focusContext.widget is EditableText) return true;
-    return focusContext.findAncestorWidgetOfExactType<EditableText>() != null;
-  }
+  bool _isTextEditingFocused() =>
+      _isEditableTextContext(FocusManager.instance.primaryFocus?.context);
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     final onBack = widget.onBack;

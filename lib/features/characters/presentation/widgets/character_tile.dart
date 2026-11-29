@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:iris/shared/navigation/branch_navigation.dart';
 
 import 'package:iris/features/characters/domain/entities/character_summary.dart';
 import 'package:iris/features/characters/presentation/character_names.dart';
@@ -30,7 +30,7 @@ class CharacterTile extends StatelessWidget {
       excludeSemantics: true,
       child: PosterTapSurface(
         inkKey: ValueKey('character_${character.id}'),
-        onTap: () => context.pushNamed(
+        onTap: () => context.pushInCurrentBranch(
           'character',
           pathParameters: {'id': character.id},
           extra: character,

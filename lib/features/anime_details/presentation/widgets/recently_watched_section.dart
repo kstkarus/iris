@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:iris/shared/navigation/branch_navigation.dart';
 
 import 'package:iris/entities/watch_progress/domain/watch_progress.dart';
 import 'package:iris/entities/watch_progress/presentation/watch_progress_cubit.dart';
@@ -83,7 +83,7 @@ class _RecentSource extends StatelessWidget {
       handler(args);
       return;
     }
-    context.pushNamed('torrent-stream-files', extra: args);
+    context.pushInCurrentBranch('torrent-stream-files', extra: args);
   }
 
   /// Says what the button will do: a file only looked at starts from the

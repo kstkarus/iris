@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
+import 'package:iris/shared/navigation/branch_navigation.dart';
 
 import 'package:iris/entities/anime/domain/anime_titles.dart';
 import 'package:iris/features/downloads/domain/entities/download_status.dart';
@@ -319,7 +319,7 @@ class _WatchSourcesHostState extends State<WatchSourcesHost> {
       handler(sourceArgs);
       return;
     }
-    context.pushNamed('torrent-stream-files', extra: sourceArgs);
+    context.pushInCurrentBranch('torrent-stream-files', extra: sourceArgs);
   }
 }
 

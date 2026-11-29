@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:iris/shared/navigation/branch_navigation.dart';
 
 import 'package:iris/entities/anime/domain/anime_summary.dart';
 import 'package:iris/features/anime_details/presentation/models/anime_details_preview.dart';
@@ -153,7 +153,7 @@ class _AnimeGridState extends State<AnimeGrid> {
                           item: item,
                           onTap: () {
                             widget.onOpenAnime?.call();
-                            context.pushNamed(
+                            context.pushInCurrentBranch(
                               'anime-details',
                               pathParameters: {'id': item.anime.id},
                               extra: AnimeDetailsPreview.fromSummary(

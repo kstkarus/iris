@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
+import 'package:iris/shared/navigation/branch_navigation.dart';
 
 import 'package:iris/entities/watch_progress/domain/watch_progress.dart';
 import 'package:iris/entities/watch_progress/presentation/watch_progress_cubit.dart';
@@ -94,14 +94,14 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
         onEmpty: close,
         onOpen: (progress) {
           close();
-          context.pushNamed(
+          context.pushInCurrentBranch(
             'torrent-stream-files',
             extra: AnimePlayerSourceArgs.resume(progress),
           );
         },
         onOpenAnime: (progress) {
           close();
-          context.pushNamed(
+          context.pushInCurrentBranch(
             'anime-details',
             pathParameters: {'id': progress.animeId},
           );

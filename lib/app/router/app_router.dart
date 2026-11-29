@@ -91,13 +91,14 @@ import 'package:iris/features/watch_sources/presentation/cubit/watch_sources_tab
 import 'package:iris/features/watch_sources/presentation/models/anime_watch_sources_args.dart';
 import 'package:iris/features/watch_sources/presentation/pages/watch_sources_page.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/navigation/branch_navigation.dart';
 import 'package:iris/shared/online/online_source_link.dart';
 import 'package:iris/shared/storage/shikimori_session_store.dart';
 import 'package:iris/shared/window/player_screen_mode.dart';
 
 /// Opens a list row's anime with what the row knows of it.
 void _openListed(BuildContext context, UserListEntry entry) =>
-    context.pushNamed(
+    context.pushInCurrentBranch(
       'anime-details',
       pathParameters: {'id': entry.anime.id},
       extra: AnimeDetailsPreview.fromSummary(entry.anime),
@@ -106,11 +107,14 @@ void _openListed(BuildContext context, UserListEntry entry) =>
 void _openDownloaded(BuildContext context, DownloadTitle title) {
   final item = title.items.where((item) => item.animeId.isNotEmpty).firstOrNull;
   if (item == null) return;
-  context.pushNamed('anime-details', pathParameters: {'id': item.animeId});
+  context.pushInCurrentBranch(
+    'anime-details',
+    pathParameters: {'id': item.animeId},
+  );
 }
 
 void _downloadMore(BuildContext context, DownloadItem item) {
-  context.pushNamed(
+  context.pushInCurrentBranch(
     'torrent-stream-files',
     extra: AnimePlayerSourceArgs(
       animeId: item.animeId,
@@ -204,10 +208,18 @@ abstract final class AppRouter {
             child: child,
           ),
           routes: [
-            StatefulShellRoute.indexedStack(
+            StatefulShellRoute(
+              navigatorContainerBuilder: (context, navigationShell, children) =>
+                  BranchFocusStack(
+                    currentIndex: navigationShell.currentIndex,
+                    children: children,
+                  ),
               builder: (context, state, navigationShell) {
                 activeBranchShell = navigationShell;
-                return AppShellPage(navigationShell: navigationShell);
+                return AppShellPage(
+                  navigationShell: navigationShell,
+                  location: state.uri.path,
+                );
               },
               branches: [
                 StatefulShellBranch(
@@ -284,6 +296,7 @@ abstract final class AppRouter {
                           ),
                         );
                       },
+                      routes: _detailRoutes(),
                     ),
                   ],
                 ),
@@ -338,6 +351,24 @@ abstract final class AppRouter {
                             );
                           },
                         ),
+                        GoRoute(
+                          path: 'queue',
+                          name: 'download-queue',
+                          builder: (context, state) => BlocProvider(
+                            create: (_) => DownloadManagerCubit(
+                              repository: serviceLocator<DownloadsRepository>(),
+                            )..load(),
+                            child: DownloadQueuePage(
+                              onOpenTitle: (title) => context.goNamed(
+                                'download-title',
+                                extra: title,
+                              ),
+                            ),
+                          ),
+                        ),
+                        ..._detailRoutes(
+                          namePrefix: downloadsBranchRoutePrefix,
+                        ),
                       ],
                     ),
                   ],
@@ -376,11 +407,12 @@ abstract final class AppRouter {
                             child: ProfilePage(
                               onOpenAnime: (entry) =>
                                   _openListed(context, entry),
-                              onOpenFriend: (friend) => context.pushNamed(
-                                'user-profile',
-                                pathParameters: {'id': friend.id},
-                                extra: friend,
-                              ),
+                              onOpenFriend: (friend) =>
+                                  context.pushInCurrentBranch(
+                                    'user-profile',
+                                    pathParameters: {'id': friend.id},
+                                    extra: friend,
+                                  ),
                               onBrowseCatalog: () =>
                                   context.goNamed('anime-list'),
                               onOpenSettings: () =>
@@ -389,6 +421,13 @@ abstract final class AppRouter {
                           ),
                         );
                       },
+                      routes: [
+                        _userProfileRoute(
+                          path: 'user/:id',
+                          name: '${profileBranchRoutePrefix}user-profile',
+                        ),
+                        ..._detailRoutes(namePrefix: profileBranchRoutePrefix),
+                      ],
                     ),
                   ],
                 ),
@@ -399,245 +438,7 @@ abstract final class AppRouter {
               name: 'settings',
               builder: (context, state) => const SettingsPage(),
             ),
-            GoRoute(
-              path: '/downloads/queue',
-              name: 'download-queue',
-              builder: (context, state) => BlocProvider(
-                create: (_) => DownloadManagerCubit(
-                  repository: serviceLocator<DownloadsRepository>(),
-                )..load(),
-                child: DownloadQueuePage(
-                  onOpenTitle: (title) =>
-                      context.goNamed('download-title', extra: title),
-                ),
-              ),
-            ),
-            GoRoute(
-              path: '/user/:id',
-              name: 'user-profile',
-              builder: (context, state) {
-                final userId = state.pathParameters['id'] ?? '';
-                // A deep link knows only the id.
-                final friend = switch (state.extra) {
-                  final Friend friend when friend.id == userId => friend,
-                  _ => Friend(id: userId, nickname: '', avatarUrl: ''),
-                };
-                return BlocProvider(
-                  create: (_) => UserListCubit(
-                    repository: serviceLocator<UserListRepository>(),
-                  )..show(userId),
-                  child: UserProfilePage(
-                    friend: friend,
-                    onOpenAnime: (entry) => _openListed(context, entry),
-                  ),
-                );
-              },
-            ),
-            GoRoute(
-              path: '/anime/:id',
-              name: 'anime-details',
-              builder: (context, state) {
-                final animeId = state.pathParameters['id'] ?? '';
-                // Optional: a deep link opens the page without a preview.
-                final preview = switch (state.extra) {
-                  final AnimeDetailsPreview preview
-                      when preview.anime.id == animeId =>
-                    preview,
-                  _ => null,
-                };
-
-                return MultiBlocProvider(
-                  providers: [
-                    BlocProvider(
-                      create: (_) => AnimeDetailsCubit(
-                        animeId: animeId,
-                        repository: serviceLocator<AnimeDetailsRepository>(),
-                      )..loadAnime(),
-                    ),
-                    BlocProvider(
-                      create: (context) =>
-                          UserRateCubit(
-                            animeId: animeId,
-                            repository: serviceLocator<UserRateRepository>(),
-                          )..accountChanged(
-                            accountIdOf(context.read<AuthCubit>().state),
-                          ),
-                    ),
-                    BlocProvider(
-                      create: (_) => AnimeCharactersCubit(
-                        animeId: animeId,
-                        repository: serviceLocator<CharactersRepository>(),
-                      )..load(),
-                    ),
-                    BlocProvider(
-                      create: (context) => FriendRatesCubit(
-                        animeId: animeId,
-                        repository: serviceLocator<FriendsRepository>(),
-                      )..show(accountIdOf(context.read<AuthCubit>().state)),
-                    ),
-                  ],
-                  // The list follows the session: signing in or out elsewhere
-                  // shows or hides it here.
-                  child: AccountListener(
-                    onChanged: (context, accountId) {
-                      context.read<UserRateCubit>().accountChanged(accountId);
-                      context.read<FriendRatesCubit>().show(accountId);
-                    },
-                    child: AnimeDetailsPage(
-                      preview: preview,
-                      desktopWatchHost: _desktopWatchHost(),
-                    ),
-                  ),
-                );
-              },
-            ),
-            GoRoute(
-              path: '/anime/:id/download',
-              name: 'anime-watch-sources',
-              builder: (context, state) {
-                final args = state.extra;
-                if (args is! AnimeWatchSourcesArgs ||
-                    args.animeId.trim().isEmpty ||
-                    state.pathParameters['id']?.trim().isEmpty != false) {
-                  _reportInvalidRouteArgs(
-                    routeName: 'anime-watch-sources',
-                    extra: state.extra,
-                  );
-                  return const _InvalidRoutePage();
-                }
-
-                return MultiBlocProvider(
-                  providers: [
-                    BlocProvider(
-                      create: (_) => WatchSourcesCubit(
-                        animeId: args.animeId,
-                        animeTitles: args.animeTitles,
-                        searchTitles: args.searchTitles,
-                        repository: serviceLocator<WatchSourcesRepository>(),
-                      )..loadSources(),
-                    ),
-                    // Catalog ids are Shikimori's, which online releases name.
-                    BlocProvider(
-                      create: (_) => OnlineReleasesCubit(
-                        shikimoriId: args.animeId,
-                        titles: args.searchTitles,
-                        search: serviceLocator<OnlineReleasesSearch>(),
-                      )..load(),
-                    ),
-                    BlocProvider(
-                      create: (_) => WatchSourcesTabCubit(
-                        repository: serviceLocator<WatchSourcesTabRepository>(),
-                      ),
-                    ),
-                    BlocProvider(
-                      create: (_) => SavedTorrentsCubit(
-                        animeId: args.animeId,
-                        repository: serviceLocator<SavedTorrentsRepository>(),
-                      )..load(),
-                    ),
-                  ],
-                  child: WatchSourcesPage(
-                    args: args,
-                    downloadsRepository: serviceLocator<DownloadsRepository>(),
-                  ),
-                );
-              },
-            ),
-            GoRoute(
-              path: '/anime/:id/characters',
-              name: 'anime-characters',
-              builder: (context, state) => BlocProvider(
-                create: (_) => AnimeCharactersCubit(
-                  animeId: state.pathParameters['id'] ?? '',
-                  repository: serviceLocator<CharactersRepository>(),
-                )..load(),
-                // A link knows only the id.
-                child: AnimeCharactersPage(
-                  animeTitles: switch (state.extra) {
-                    final AnimeTitles titles => titles,
-                    final String name => AnimeTitles(name: name),
-                    _ => null,
-                  },
-                ),
-              ),
-            ),
-            GoRoute(
-              path: '/character/:id',
-              name: 'character',
-              builder: (context, state) {
-                final characterId = state.pathParameters['id'] ?? '';
-                return BlocProvider(
-                  create: (_) => CharacterCubit(
-                    characterId: characterId,
-                    repository: serviceLocator<CharactersRepository>(),
-                  )..load(),
-                  child: CharacterPage(
-                    preview: switch (state.extra) {
-                      final CharacterSummary preview
-                          when preview.id == characterId =>
-                        preview,
-                      _ => null,
-                    },
-                    onOpenAnime: (anime) => context.pushNamed(
-                      'anime-details',
-                      pathParameters: {'id': anime.id},
-                      extra: AnimeDetailsPreview.fromSummary(anime),
-                    ),
-                  ),
-                );
-              },
-            ),
-            // The release link identifies an online source or a torrent, including
-            // the user's saved torrents without a catalog title.
-            GoRoute(
-              path: '/torrent/watch',
-              name: 'torrent-stream-files',
-              builder: (context, state) {
-                final args = state.extra;
-                if (args is! AnimePlayerSourceArgs ||
-                    args.magnet.trim().isEmpty) {
-                  _reportInvalidRouteArgs(
-                    routeName: 'torrent-stream-files',
-                    extra: state.extra,
-                  );
-                  return const _InvalidRoutePage();
-                }
-
-                final page = BlocProvider(
-                  create: (_) => PlayerSourceCubit(
-                    args: args,
-                    playerRepository: serviceLocator<PlayerRepository>(),
-                    downloadsRepository: serviceLocator<DownloadsRepository>(),
-                    qualityPreferences:
-                        serviceLocator<OnlineQualityPreferences>(),
-                  )..loadSource(),
-                  child: PlayerSourcePage(args: args),
-                );
-                // Episodes the list counts as watched, and optional episode
-                // titles / filler flags, for a title's sources.
-                if (args.animeId.isEmpty) return page;
-                return MultiBlocProvider(
-                  providers: [
-                    BlocProvider(
-                      create: (context) =>
-                          UserRateCubit(
-                            animeId: args.animeId,
-                            repository: serviceLocator<UserRateRepository>(),
-                          )..accountChanged(
-                            accountIdOf(context.read<AuthCubit>().state),
-                          ),
-                    ),
-                    BlocProvider(
-                      create: (_) => EpisodeMetadataCubit(
-                        animeId: args.animeId,
-                        repository: serviceLocator<EpisodeMetadataRepository>(),
-                      )..load(),
-                    ),
-                  ],
-                  child: page,
-                );
-              },
-            ),
+            _userProfileRoute(path: '/user/:id', name: 'user-profile'),
           ],
         ),
         GoRoute(
@@ -736,6 +537,230 @@ abstract final class AppRouter {
       ],
     );
   }
+}
+
+GoRoute _userProfileRoute({required String path, required String name}) {
+  return GoRoute(
+    path: path,
+    name: name,
+    builder: (context, state) {
+      final userId = state.pathParameters['id'] ?? '';
+      // A deep link knows only the id.
+      final friend = switch (state.extra) {
+        final Friend friend when friend.id == userId => friend,
+        _ => Friend(id: userId, nickname: '', avatarUrl: ''),
+      };
+      return BlocProvider(
+        create: (_) =>
+            UserListCubit(repository: serviceLocator<UserListRepository>())
+              ..show(userId),
+        child: UserProfilePage(
+          friend: friend,
+          onOpenAnime: (entry) => _openListed(context, entry),
+        ),
+      );
+    },
+  );
+}
+
+List<RouteBase> _detailRoutes({String namePrefix = ''}) {
+  return [
+    GoRoute(
+      path: 'anime/:id',
+      name: '${namePrefix}anime-details',
+      builder: (context, state) {
+        final animeId = state.pathParameters['id'] ?? '';
+        // Optional: a deep link opens the page without a preview.
+        final preview = switch (state.extra) {
+          final AnimeDetailsPreview preview when preview.anime.id == animeId =>
+            preview,
+          _ => null,
+        };
+
+        return MultiBlocProvider(
+          providers: [
+            BlocProvider(
+              create: (_) => AnimeDetailsCubit(
+                animeId: animeId,
+                repository: serviceLocator<AnimeDetailsRepository>(),
+              )..loadAnime(),
+            ),
+            BlocProvider(
+              create: (context) => UserRateCubit(
+                animeId: animeId,
+                repository: serviceLocator<UserRateRepository>(),
+              )..accountChanged(accountIdOf(context.read<AuthCubit>().state)),
+            ),
+            BlocProvider(
+              create: (_) => AnimeCharactersCubit(
+                animeId: animeId,
+                repository: serviceLocator<CharactersRepository>(),
+              )..load(),
+            ),
+            BlocProvider(
+              create: (context) => FriendRatesCubit(
+                animeId: animeId,
+                repository: serviceLocator<FriendsRepository>(),
+              )..show(accountIdOf(context.read<AuthCubit>().state)),
+            ),
+          ],
+          // The list follows the session: signing in or out elsewhere
+          // shows or hides it here.
+          child: AccountListener(
+            onChanged: (context, accountId) {
+              context.read<UserRateCubit>().accountChanged(accountId);
+              context.read<FriendRatesCubit>().show(accountId);
+            },
+            child: AnimeDetailsPage(
+              preview: preview,
+              desktopWatchHost: _desktopWatchHost(),
+            ),
+          ),
+        );
+      },
+    ),
+    GoRoute(
+      path: 'anime/:id/download',
+      name: '${namePrefix}anime-watch-sources',
+      builder: (context, state) {
+        final args = state.extra;
+        if (args is! AnimeWatchSourcesArgs ||
+            args.animeId.trim().isEmpty ||
+            state.pathParameters['id']?.trim().isEmpty != false) {
+          _reportInvalidRouteArgs(
+            routeName: '${namePrefix}anime-watch-sources',
+            extra: state.extra,
+          );
+          return const _InvalidRoutePage();
+        }
+
+        return MultiBlocProvider(
+          providers: [
+            BlocProvider(
+              create: (_) => WatchSourcesCubit(
+                animeId: args.animeId,
+                animeTitles: args.animeTitles,
+                searchTitles: args.searchTitles,
+                repository: serviceLocator<WatchSourcesRepository>(),
+              )..loadSources(),
+            ),
+            // Catalog ids are Shikimori's, which online releases name.
+            BlocProvider(
+              create: (_) => OnlineReleasesCubit(
+                shikimoriId: args.animeId,
+                titles: args.searchTitles,
+                search: serviceLocator<OnlineReleasesSearch>(),
+              )..load(),
+            ),
+            BlocProvider(
+              create: (_) => WatchSourcesTabCubit(
+                repository: serviceLocator<WatchSourcesTabRepository>(),
+              ),
+            ),
+            BlocProvider(
+              create: (_) => SavedTorrentsCubit(
+                animeId: args.animeId,
+                repository: serviceLocator<SavedTorrentsRepository>(),
+              )..load(),
+            ),
+          ],
+          child: WatchSourcesPage(
+            args: args,
+            downloadsRepository: serviceLocator<DownloadsRepository>(),
+          ),
+        );
+      },
+    ),
+    GoRoute(
+      path: 'anime/:id/characters',
+      name: '${namePrefix}anime-characters',
+      builder: (context, state) => BlocProvider(
+        create: (_) => AnimeCharactersCubit(
+          animeId: state.pathParameters['id'] ?? '',
+          repository: serviceLocator<CharactersRepository>(),
+        )..load(),
+        // A link knows only the id.
+        child: AnimeCharactersPage(
+          animeTitles: switch (state.extra) {
+            final AnimeTitles titles => titles,
+            final String name => AnimeTitles(name: name),
+            _ => null,
+          },
+        ),
+      ),
+    ),
+    GoRoute(
+      path: 'character/:id',
+      name: '${namePrefix}character',
+      builder: (context, state) {
+        final characterId = state.pathParameters['id'] ?? '';
+        return BlocProvider(
+          create: (_) => CharacterCubit(
+            characterId: characterId,
+            repository: serviceLocator<CharactersRepository>(),
+          )..load(),
+          child: CharacterPage(
+            preview: switch (state.extra) {
+              final CharacterSummary preview when preview.id == characterId =>
+                preview,
+              _ => null,
+            },
+            onOpenAnime: (anime) => context.pushInCurrentBranch(
+              'anime-details',
+              pathParameters: {'id': anime.id},
+              extra: AnimeDetailsPreview.fromSummary(anime),
+            ),
+          ),
+        );
+      },
+    ),
+    // The release link identifies an online source or a torrent, including
+    // the user's saved torrents without a catalog title.
+    GoRoute(
+      path: 'torrent/watch',
+      name: '${namePrefix}torrent-stream-files',
+      builder: (context, state) {
+        final args = state.extra;
+        if (args is! AnimePlayerSourceArgs || args.magnet.trim().isEmpty) {
+          _reportInvalidRouteArgs(
+            routeName: '${namePrefix}torrent-stream-files',
+            extra: state.extra,
+          );
+          return const _InvalidRoutePage();
+        }
+
+        final page = BlocProvider(
+          create: (_) => PlayerSourceCubit(
+            args: args,
+            playerRepository: serviceLocator<PlayerRepository>(),
+            downloadsRepository: serviceLocator<DownloadsRepository>(),
+            qualityPreferences: serviceLocator<OnlineQualityPreferences>(),
+          )..loadSource(),
+          child: PlayerSourcePage(args: args),
+        );
+        // Episodes the list counts as watched, and optional episode
+        // titles / filler flags, for a title's sources.
+        if (args.animeId.isEmpty) return page;
+        return MultiBlocProvider(
+          providers: [
+            BlocProvider(
+              create: (context) => UserRateCubit(
+                animeId: args.animeId,
+                repository: serviceLocator<UserRateRepository>(),
+              )..accountChanged(accountIdOf(context.read<AuthCubit>().state)),
+            ),
+            BlocProvider(
+              create: (_) => EpisodeMetadataCubit(
+                animeId: args.animeId,
+                repository: serviceLocator<EpisodeMetadataRepository>(),
+              )..load(),
+            ),
+          ],
+          child: page,
+        );
+      },
+    ),
+  ];
 }
 
 PlayerTrackPreferences? _defaultTorrentTracks(
