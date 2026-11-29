@@ -273,7 +273,9 @@ ThemeData buildAppTheme({
       color: menuScheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: square,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: menuScheme.outline),
+      ),
       textStyle: text.bodyMedium?.copyWith(color: menuScheme.onSurface),
       labelTextStyle: WidgetStatePropertyAll(
         text.bodyMedium?.copyWith(color: menuScheme.onSurface),

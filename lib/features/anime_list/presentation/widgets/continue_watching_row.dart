@@ -168,19 +168,39 @@ class _ProgressEntryRow extends StatelessWidget {
               ),
               PopupMenuButton<void>(
                 tooltip: l10n.commonMoreActions,
-                constraints: const BoxConstraints(minWidth: 160),
-                icon: const PixelIcon(PixelGlyph.more, size: 16),
-                itemBuilder: (_) => [
-                  if (progress.hasAnime)
-                    PopupMenuItem(
-                      onTap: () => onOpenAnime(progress),
-                      child: Text(l10n.downloadOpenAnime),
+                constraints: const BoxConstraints(minWidth: 200),
+                position: PopupMenuPosition.under,
+                offset: const Offset(-156, 4),
+                popUpAnimationStyle: AnimationStyle.noAnimation,
+                color: theme.colorScheme.inverseSurface,
+                shape: RoundedRectangleBorder(
+                  side: BorderSide(
+                    color: theme.colorScheme.onInverseSurface.withValues(
+                      alpha: 0.22,
                     ),
-                  PopupMenuItem(
-                    onTap: () => onRemove(progress),
-                    child: Text(l10n.continueWatchingRemove),
                   ),
-                ],
+                ),
+                icon: const PixelIcon(PixelGlyph.more, size: 16),
+                itemBuilder: (_) {
+                  final itemStyle = WidgetStatePropertyAll(
+                    theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onInverseSurface,
+                    ),
+                  );
+                  return [
+                    if (progress.hasAnime)
+                      PopupMenuItem(
+                        labelTextStyle: itemStyle,
+                        onTap: () => onOpenAnime(progress),
+                        child: Text(l10n.downloadOpenAnime),
+                      ),
+                    PopupMenuItem(
+                      labelTextStyle: itemStyle,
+                      onTap: () => onRemove(progress),
+                      child: Text(l10n.continueWatchingRemove),
+                    ),
+                  ];
+                },
               ),
             ],
           ),
