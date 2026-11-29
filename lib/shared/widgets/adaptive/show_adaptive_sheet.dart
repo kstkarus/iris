@@ -4,6 +4,7 @@ import 'package:iris/shared/theme/inverse_theme.dart';
 import 'package:iris/shared/widgets/adaptive/show_app_dialog.dart';
 import 'package:iris/shared/widgets/adaptive/adaptive_content_width.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
+import 'package:iris/shared/widgets/modal_escape_guard.dart';
 
 /// Shows [builder] as a modal bottom sheet on compact windows and as a
 /// centered dialog on medium and wider windows, as recommended by Material 3.
@@ -36,11 +37,13 @@ Future<T?> showAdaptiveSheet<T>({
       builder: (sheetContext) {
         return Theme(
           data: inverse,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.9,
+          child: ModalEscapeGuard(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.9,
+              ),
+              child: Builder(builder: builder),
             ),
-            child: Builder(builder: builder),
           ),
         );
       },

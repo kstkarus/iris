@@ -37,7 +37,7 @@ class RowMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MenuAnchor(
+    return AppMenuAnchor(
       controller: controller,
       childFocusNode: focusNode,
       onOpen: () => onOpenChanged?.call(true),

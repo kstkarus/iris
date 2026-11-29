@@ -22,6 +22,7 @@ import 'package:iris/shared/widgets/active_layer.dart';
 import 'package:iris/shared/widgets/adaptive/desktop_rail_scope.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 import 'package:iris/shared/widgets/dither_transition.dart';
+import 'package:iris/shared/widgets/modal_escape_guard.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
 import 'package:iris/shared/widgets/search_field.dart';
 import 'package:iris/shared/widgets/signal_badge.dart';
@@ -53,6 +54,7 @@ class DesktopRailShell extends StatefulWidget {
 
 class _DesktopRailShellState extends State<DesktopRailShell> {
   int _selectedIndex = 0;
+  bool _settingsOpen = false;
 
   @override
   void initState() {
@@ -95,6 +97,16 @@ class _DesktopRailShellState extends State<DesktopRailShell> {
     GoRouter.of(context).go(_branchPaths[0]);
   }
 
+  Future<void> _openSettings() async {
+    if (_settingsOpen || widget.location == '/settings') return;
+    _settingsOpen = true;
+    try {
+      await showSettingsDialog(context);
+    } finally {
+      _settingsOpen = false;
+    }
+  }
+
   void _handleBack() {
     if (ModalRoute.of(context)?.isCurrent != true) return;
     final focusContext = FocusManager.instance.primaryFocus?.context;
@@ -105,22 +117,49 @@ class _DesktopRailShellState extends State<DesktopRailShell> {
       openMenu.close();
       return;
     }
-    unawaited(Router.of(context).routerDelegate.popRoute());
+    unawaited(
+      Router.of(context).routerDelegate.popRoute().then((handled) {
+        if (!handled) Tooltip.dismissAllToolTips();
+      }),
+    );
   }
+
+  bool _isRouteCurrent() => ModalRoute.of(context)?.isCurrent == true;
 
   @override
   Widget build(BuildContext context) {
-    if (WindowSizeClass.of(context).isCompact) {
-      return widget.child;
-    }
-    return _DesktopRailFrame(
-      selectedIndex: _selectedIndex,
-      onSelected: _selectBranch,
-      onHome: _goHome,
-      onBack: _handleBack,
-      canOpenSettingsDialog: widget.location != '/settings',
-      detailsRepository: widget.detailsRepository,
-      child: widget.child,
+    final compact = WindowSizeClass.of(context).isCompact;
+    return CallbackShortcuts(
+      bindings: compact
+          ? const {}
+          : {
+              for (final (index, key) in _sectionKeys.indexed)
+                SingleActivator(
+                  key,
+                  control: true,
+                  includeRepeats: false,
+                ): () =>
+                    _selectBranch(index),
+              const SingleActivator(
+                LogicalKeyboardKey.comma,
+                control: true,
+                includeRepeats: false,
+              ): _openSettings,
+            },
+      child: _ShellBackScope(
+        isRouteCurrent: _isRouteCurrent,
+        onBack: _handleBack,
+        child: compact
+            ? widget.child
+            : _DesktopRailFrame(
+                selectedIndex: _selectedIndex,
+                onSelected: _selectBranch,
+                onHome: _goHome,
+                onOpenSettings: _openSettings,
+                detailsRepository: widget.detailsRepository,
+                child: widget.child,
+              ),
+      ),
     );
   }
 }
@@ -154,6 +193,80 @@ bool _isEditableTextContext(BuildContext? context) {
   if (context == null) return false;
   if (context.widget is EditableText) return true;
   return context.findAncestorWidgetOfExactType<EditableText>() != null;
+}
+
+/// Handles shell-level back navigation (`Alt+Left`, `Escape`, and `Mouse4`)
+/// without intercepting key repeats, active IME/text editing, or overlays above
+/// the shell route.
+class _ShellBackScope extends StatelessWidget {
+  const _ShellBackScope({
+    required this.child,
+    this.onBack,
+    this.isRouteCurrent,
+  });
+
+  final Widget child;
+  final VoidCallback? onBack;
+  final bool Function()? isRouteCurrent;
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    final back = onBack;
+    if (back == null || event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (isRouteCurrent != null && !isRouteCurrent!()) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft &&
+        keyboard.isAltPressed &&
+        !keyboard.isControlPressed &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isShiftPressed &&
+        !_isEditableTextContext(FocusManager.instance.primaryFocus?.context)) {
+      back();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape &&
+        !keyboard.isAltPressed &&
+        !keyboard.isControlPressed &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isShiftPressed) {
+      final editable = focusedEditableTextState();
+      if (editable != null) {
+        if (editable.currentTextEditingValue.composing.isValid) {
+          return KeyEventResult.skipRemainingHandlers;
+        }
+        FocusManager.instance.primaryFocus?.unfocus();
+        return KeyEventResult.handled;
+      }
+      back();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final back = onBack;
+    return FocusScope(
+      autofocus: true,
+      onKeyEvent: _handleKeyEvent,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: back == null
+            ? null
+            : (event) {
+                if (event.kind == PointerDeviceKind.mouse &&
+                    (event.buttons & kBackMouseButton) != 0) {
+                  back();
+                }
+              },
+        child: child,
+      ),
+    );
+  }
 }
 
 /// Keeps each shell branch mounted in an [IndexedStack] while isolating
@@ -364,16 +477,14 @@ class _DesktopRailFrame extends StatefulWidget {
     required this.onSelected,
     required this.onHome,
     required this.child,
-    this.onBack,
-    this.canOpenSettingsDialog = true,
+    this.onOpenSettings,
     this.detailsRepository,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final VoidCallback onHome;
-  final VoidCallback? onBack;
-  final bool canOpenSettingsDialog;
+  final VoidCallback? onOpenSettings;
   final AnimeDetailsRepository? detailsRepository;
   final Widget child;
 
@@ -385,33 +496,13 @@ class _DesktopRailFrameState extends State<_DesktopRailFrame> {
   bool _settingsOpen = false;
 
   Future<void> _openSettings() async {
-    if (_settingsOpen || !widget.canOpenSettingsDialog) return;
+    if (_settingsOpen) return;
     _settingsOpen = true;
     try {
       await showSettingsDialog(context);
     } finally {
       _settingsOpen = false;
     }
-  }
-
-  bool _isTextEditingFocused() =>
-      _isEditableTextContext(FocusManager.instance.primaryFocus?.context);
-
-  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    final onBack = widget.onBack;
-    if (onBack == null || event is! KeyDownEvent) {
-      return KeyEventResult.ignored;
-    }
-    if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
-        HardwareKeyboard.instance.isAltPressed &&
-        !HardwareKeyboard.instance.isControlPressed &&
-        !HardwareKeyboard.instance.isMetaPressed &&
-        !HardwareKeyboard.instance.isShiftPressed &&
-        !_isTextEditingFocused()) {
-      onBack();
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
   }
 
   @override
@@ -431,8 +522,40 @@ class _DesktopRailFrameState extends State<_DesktopRailFrame> {
     final hasHistory =
         watchProgressCubit != null &&
         continueWatchingItems(watchProgressCubit.state).isNotEmpty;
-    final onBack = widget.onBack;
+    final openSettings = widget.onOpenSettings ?? _openSettings;
 
+    final content = DesktopRailScope(
+      hostsContinueWatching: watchProgressCubit != null,
+      railWidth: _SideRail.width,
+      child: Scaffold(
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SideRail(
+              key: AppShellPage.sideRailKey,
+              appName: l10n.appName,
+              labels: labels,
+              selectedIndex: widget.selectedIndex,
+              showDownloadsSignal: showDownloadsSignal,
+              downloadsSignalLabel: l10n.navigationDownloadsActive,
+              showContinueWatching: hasHistory,
+              detailsRepository: widget.detailsRepository,
+              onHome: widget.onHome,
+              onSelected: widget.onSelected,
+              onOpenSettings: openSettings,
+            ),
+            Expanded(
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                child: UpdateNotice(child: widget.child),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (widget.onOpenSettings != null) return content;
     return CallbackShortcuts(
       bindings: {
         for (final (index, key) in _sectionKeys.take(labels.length).indexed)
@@ -442,54 +565,9 @@ class _DesktopRailFrameState extends State<_DesktopRailFrame> {
           LogicalKeyboardKey.comma,
           control: true,
           includeRepeats: false,
-        ): _openSettings,
+        ): openSettings,
       },
-      child: FocusScope(
-        autofocus: true,
-        onKeyEvent: _handleKeyEvent,
-        child: Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerDown: onBack == null
-              ? null
-              : (event) {
-                  if (event.kind == PointerDeviceKind.mouse &&
-                      (event.buttons & kBackMouseButton) != 0) {
-                    onBack();
-                  }
-                },
-          child: DesktopRailScope(
-            hostsContinueWatching: watchProgressCubit != null,
-            railWidth: _SideRail.width,
-            child: Scaffold(
-              body: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _SideRail(
-                    key: AppShellPage.sideRailKey,
-                    appName: l10n.appName,
-                    labels: labels,
-                    selectedIndex: widget.selectedIndex,
-                    showDownloadsSignal: showDownloadsSignal,
-                    downloadsSignalLabel: l10n.navigationDownloadsActive,
-                    showContinueWatching: hasHistory,
-                    detailsRepository: widget.detailsRepository,
-                    onHome: widget.onHome,
-                    onSelected: widget.onSelected,
-                    onOpenSettings: _openSettings,
-                  ),
-                  Expanded(
-                    child: Semantics(
-                      container: true,
-                      explicitChildNodes: true,
-                      child: UpdateNotice(child: widget.child),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      child: FocusScope(autofocus: true, child: content),
     );
   }
 }

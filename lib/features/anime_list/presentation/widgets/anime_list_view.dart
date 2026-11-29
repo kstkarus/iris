@@ -163,6 +163,26 @@ class _AnimeListViewState extends State<AnimeListView>
     if (_resultsScroll.hasClients) _resultsScroll.jumpTo(0);
   }
 
+  KeyEventResult _handleSearchKeyEvent(FocusNode node, KeyEvent event) {
+    if (!_searching ||
+        event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isAltPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (_searchFocus.hasFocus && _searchController.value.composing.isValid) {
+      return KeyEventResult.skipRemainingHandlers;
+    }
+    _exitSearch();
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -208,11 +228,10 @@ class _AnimeListViewState extends State<AnimeListView>
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CallbackShortcuts(
-                  bindings: {
-                    const SingleActivator(LogicalKeyboardKey.escape):
-                        _exitSearch,
-                  },
+                Focus(
+                  skipTraversal: true,
+                  canRequestFocus: false,
+                  onKeyEvent: _handleSearchKeyEvent,
                   child: Padding(
                     padding: contentPadding,
                     child: _SearchControls(

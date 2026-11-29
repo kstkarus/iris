@@ -290,11 +290,39 @@ class _SearchControlsState extends State<_SearchControls> {
   // Owned here: recreating it on every rebuild would move the caret to the
   // end while people edit the middle of the query.
   late final _controller = TextEditingController(text: widget.initialQuery);
+  final _focusNode = FocusNode();
 
   @override
   void dispose() {
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isAltPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (!_focusNode.hasFocus) {
+      return KeyEventResult.ignored;
+    }
+    if (_controller.value.composing.isValid) {
+      return KeyEventResult.skipRemainingHandlers;
+    }
+    if (_controller.text.isNotEmpty) {
+      _controller.clear();
+      context.read<WatchSourcesCubit>().updateSearchQuery('');
+    }
+    _focusNode.unfocus();
+    return KeyEventResult.handled;
   }
 
   @override
@@ -302,27 +330,33 @@ class _SearchControlsState extends State<_SearchControls> {
     final l10n = AppLocalizations.of(context);
     final field = SearchField(
       controller: _controller,
+      focusNode: _focusNode,
       hintText: l10n.watchSourcesSearchHint,
       onChanged: context.read<WatchSourcesCubit>().updateSearchQuery,
     );
-    if (!widget.showSortAction) {
-      return Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AdaptiveContentWidth.form,
-          ),
-          child: field,
-        ),
-      );
-    }
-    return SearchToolbar(
-      searchField: field,
-      actionIcon: PixelGlyph.sort,
-      actionLabel: l10n.watchSourcesSortButton,
-      actionActive: widget.sorted,
-      onAction: widget.onSort,
-      isWide: widget.isWide,
+    final child = !widget.showSortAction
+        ? Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AdaptiveContentWidth.form,
+              ),
+              child: field,
+            ),
+          )
+        : SearchToolbar(
+            searchField: field,
+            actionIcon: PixelGlyph.sort,
+            actionLabel: l10n.watchSourcesSortButton,
+            actionActive: widget.sorted,
+            onAction: widget.onSort,
+            isWide: widget.isWide,
+          );
+    return Focus(
+      skipTraversal: true,
+      canRequestFocus: false,
+      onKeyEvent: _handleKeyEvent,
+      child: child,
     );
   }
 }

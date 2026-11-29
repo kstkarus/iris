@@ -774,7 +774,10 @@ class _EpisodesState extends State<_Episodes> {
       child: CallbackShortcuts(
         bindings: {
           if (_selecting) ...{
-            const SingleActivator(LogicalKeyboardKey.escape): _cancelSelection,
+            const SingleActivator(
+              LogicalKeyboardKey.escape,
+              includeRepeats: false,
+            ): _cancelSelection,
             const SingleActivator(LogicalKeyboardKey.delete): _deleteSelected,
           },
         },

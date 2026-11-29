@@ -102,7 +102,7 @@ class DownloadPresetsMenu extends StatelessWidget {
             },
       child: Text(label),
     );
-    return MenuAnchor(
+    return AppMenuAnchor(
       style: MenuStyle(
         alignment: outlined
             ? AlignmentDirectional.bottomStart
@@ -175,7 +175,7 @@ class DownloadQualityMenu extends StatelessWidget {
     String label(int? height) => height == null
         ? l10n.onlineQualityAuto
         : l10n.onlineQualityHeight(height);
-    return MenuAnchor(
+    return AppMenuAnchor(
       alignmentOffset: const Offset(0, 2),
       menuChildren: [
         Padding(

@@ -690,6 +690,230 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byKey(AnimeDetailsPage.backToDescriptionKey), findsNothing);
+
+      // A further Escape from Overview returns to the Catalog root, and
+      // pressing Escape on the root does nothing.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(GoRouter.of(tester.element(rail)).state.uri.path, '/');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(GoRouter.of(tester.element(rail)).state.uri.path, '/');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Escape respects torrent search focus, ignores key repeats, closes menus '
+    'first, exits unfocused catalog search, and never closes the player',
+    (tester) async {
+      await pumpMockApp(tester, size: TestWindowSizes.desktop);
+      final rail = find.byKey(AppShellPage.sideRailKey);
+
+      await serviceLocator<WatchProgressRepository>().save(
+        WatchProgress(
+          torrentKey: 'magnet-5114',
+          fileIndex: 0,
+          fileName: 'FMA - 01.mkv',
+          magnet:
+              'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567',
+          sourceTitle: 'Subs',
+          position: const Duration(minutes: 5),
+          duration: const Duration(minutes: 24),
+          updatedAt: DateTime(2026),
+          animeId: '5114',
+          animeTitle: _firstTitle,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Catalog search with active IME composition: Escape must NOT exit search
+      // or clear the text.
+      final catalogSearch = find.byType(TextField).first;
+      await tester.tap(catalogSearch);
+      await tester.pumpAndSettle();
+      final catalogEditable = tester.widget<EditableText>(
+        find.descendant(of: catalogSearch, matching: find.byType(EditableText)),
+      );
+      catalogEditable.controller.value = const TextEditingValue(
+        text: 'fma',
+        selection: TextSelection.collapsed(offset: 3),
+        composing: TextRange(start: 0, end: 3),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('search_toolbar_cancel_button')),
+        findsOneWidget,
+      );
+      expect(catalogEditable.controller.text, 'fma');
+
+      // Submitting search clears focus from the field; Escape still exits
+      // search via the shell -> PopScope path.
+      catalogEditable.controller.value = const TextEditingValue(
+        text: 'fma',
+        selection: TextSelection.collapsed(offset: 3),
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(catalogEditable.focusNode.hasFocus, isFalse);
+      expect(
+        find.byKey(const Key('search_toolbar_cancel_button')),
+        findsOneWidget,
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('search_toolbar_cancel_button')),
+        findsNothing,
+      );
+      expect(GoRouter.of(tester.element(rail)).state.uri.path, '/');
+
+      // Open AnimeDetails -> Sources, focus the torrent search field and type.
+      await _tapAndSettle(tester, find.text(_firstTitle));
+      await tester.pumpAndSettle();
+      await _openWatchSources(tester);
+      final torrentSearch = find.widgetWithText(TextField, 'Search sources');
+      expect(torrentSearch, findsOneWidget);
+      await tester.tap(torrentSearch);
+      await tester.enterText(torrentSearch, '1080p');
+      await tester.pumpAndSettle();
+      final torrentEditable = tester.widget<EditableText>(
+        find.descendant(of: torrentSearch, matching: find.byType(EditableText)),
+      );
+
+      // Active IME composition in torrent search: Escape keeps text & focus.
+      torrentEditable.controller.value = const TextEditingValue(
+        text: '1080p',
+        selection: TextSelection.collapsed(offset: 5),
+        composing: TextRange(start: 0, end: 5),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(AnimeDetailsPage.backToDescriptionKey), findsOneWidget);
+      expect(torrentEditable.controller.text, '1080p');
+      expect(torrentEditable.focusNode.hasFocus, isTrue);
+
+      // After composition finishes, Escape clears the torrent filter and
+      // unfocuses without leaving Sources.
+      torrentEditable.controller.value = const TextEditingValue(
+        text: '1080p',
+        selection: TextSelection.collapsed(offset: 5),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(AnimeDetailsPage.backToDescriptionKey), findsOneWidget);
+      expect(torrentEditable.controller.text, isEmpty);
+      expect(torrentEditable.focusNode.hasFocus, isFalse);
+
+      // Open Episodes, enter download selection, and open a mouse-clicked
+      // MenuAnchor (`Select` presets): Escape closes ONLY the menu, keeping
+      // selection active instead of cancelling selection or stepping back.
+      await _tapAndSettle(tester, find.byKey(_sourceWatchButton).first);
+      await pumpUntilVisible(tester, find.byKey(_firstPlayerEpisode));
+      await tester.pumpAndSettle();
+      expect(find.byKey(AnimeDetailsPage.backFromEpisodesKey), findsOneWidget);
+
+      await tester.longPress(find.byKey(_firstPlayerEpisode));
+      await tester.pumpAndSettle();
+      final selectButton = find.widgetWithText(OutlinedButton, 'Select');
+      expect(selectButton, findsOneWidget);
+      await tester.tap(selectButton);
+      await tester.pumpAndSettle();
+      final selectAllItem = find.widgetWithText(MenuItemButton, 'Select all');
+      expect(selectAllItem, findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(selectAllItem, findsNothing);
+      expect(selectButton, findsOneWidget);
+      expect(find.byKey(AnimeDetailsPage.backFromEpisodesKey), findsOneWidget);
+
+      // Next Escape exits download selection (still inside Episodes).
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(selectButton, findsNothing);
+      expect(find.byKey(AnimeDetailsPage.backFromEpisodesKey), findsOneWidget);
+
+      // Hold Escape (KeyDown + pump + KeyRepeat): must step back only ONE
+      // level (to Sources), never cascading to Overview or Catalog even after
+      // the Sources step rebuilds.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(AnimeDetailsPage.backFromEpisodesKey), findsNothing);
+      expect(find.byKey(AnimeDetailsPage.backToDescriptionKey), findsOneWidget);
+
+      // Open Continue Watching menu on the rail while on Sources: Escape closes
+      // the menu first without stepping back.
+      await tester.tap(find.byKey(ContinueWatchingButton.buttonKey));
+      await tester.pumpAndSettle();
+      expect(find.text('FMA - 01'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('FMA - 01'), findsNothing);
+      expect(find.byKey(AnimeDetailsPage.backToDescriptionKey), findsOneWidget);
+
+      // Enter the player: Escape when windowed with no drawer open must NOT
+      // close the player.
+      await _tapAndSettle(tester, find.byKey(_sourceWatchButton).first);
+      await pumpUntilVisible(tester, find.byKey(_firstPlayerEpisode));
+      await _tapAndSettle(tester, find.byKey(_firstPlayerEpisode));
+      final playerSurface = find.byKey(const Key('mock_player_surface'));
+      await pumpUntilVisible(tester, playerSurface);
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(playerSurface, findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('player_back_button')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Escape steps back one pushed route at a time on compact widths',
+    (tester) async {
+      await pumpMockApp(tester, size: const Size(500, 800));
+      final router = GoRouter.of(tester.element(find.byType(AppShellPage)));
+
+      await _tapAndSettle(tester, find.text(_firstTitle));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, startsWith('/anime/'));
+
+      await _openWatchSources(tester);
+      expect(router.state.uri.path, endsWith('/download'));
+
+      await _tapAndSettle(tester, find.byKey(_sourceWatchButton).first);
+      await pumpUntilVisible(tester, find.byKey(_firstPlayerEpisode));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/torrent/watch');
+
+      // Episodes -> Sources.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, endsWith('/download'));
+
+      // Sources -> AnimeDetails.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, matches(RegExp(r'^/anime/\d+$')));
+
+      // AnimeDetails -> Catalog.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/');
       expect(tester.takeException(), isNull);
     },
   );

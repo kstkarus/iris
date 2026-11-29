@@ -385,8 +385,10 @@ class PlayerSourcePage extends StatelessWidget {
               },
               child: CallbackShortcuts(
                 bindings: {
-                  const SingleActivator(LogicalKeyboardKey.escape):
-                      ?cancelSelection,
+                  const SingleActivator(
+                    LogicalKeyboardKey.escape,
+                    includeRepeats: false,
+                  ): ?cancelSelection,
                 },
                 child: FocusScope(
                   autofocus: true,

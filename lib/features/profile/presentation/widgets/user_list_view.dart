@@ -913,7 +913,7 @@ class _StatusMenu extends StatelessWidget {
       fontFamily: DetailLayout.sansFont,
       fontWeight: FontWeight.w500,
     );
-    return MenuAnchor(
+    return AppMenuAnchor(
       alignmentOffset: const Offset(0, 2),
       menuChildren: [
         for (final option in _userListStatuses)

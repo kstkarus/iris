@@ -883,6 +883,83 @@ void main() {
     expect(find.text('Unknown'), findsOneWidget);
     expect(find.text('Couldn’t check'), findsOneWidget);
   });
+
+  testWidgets(
+    'Escape and barrier tap step back from AnimeJoy sign-in without repeating '
+    'or interrupting IME, while Close dismisses immediately',
+    (tester) async {
+      await pumpSettings(tester, size: const Size(1280, 800), asDialog: true);
+      final signIn = find.byKey(AnimejoyAccountSection.signInButtonKey);
+      final loginField = find.byKey(AnimejoyAccountSection.loginFieldKey);
+
+      Future<void> openSignIn() async {
+        await tester.ensureVisible(signIn);
+        await tester.pumpAndSettle();
+        await tester.tap(signIn);
+        await tester.pumpAndSettle();
+        expect(loginField, findsOneWidget);
+      }
+
+      await openSignIn();
+
+      // Active IME composition in login field: Escape keeps the sign-in form.
+      final editable = tester.widget<EditableText>(
+        find.descendant(of: loginField, matching: find.byType(EditableText)),
+      );
+      editable.controller.value = const TextEditingValue(
+        text: 'user',
+        selection: TextSelection.collapsed(offset: 4),
+        composing: TextRange(start: 0, end: 4),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(loginField, findsOneWidget);
+
+      // Clear composing and hold Escape (KeyDown + pump + KeyRepeat): must step
+      // back to the Settings list without cascading into closing the dialog.
+      editable.controller.value = const TextEditingValue(
+        text: 'user',
+        selection: TextSelection.collapsed(offset: 4),
+      );
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(loginField, findsNothing);
+      expect(find.byType(Dialog), findsOneWidget);
+
+      // Second Escape closes the Settings dialog.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+
+      // Barrier tap from sign-in returns to Settings; a second barrier tap
+      // closes the dialog.
+      await tester.tap(find.text('Open settings'));
+      await tester.pumpAndSettle();
+      await openSignIn();
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
+      expect(loginField, findsNothing);
+      expect(find.byType(Dialog), findsOneWidget);
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+
+      // CloseButton dismisses the whole dialog at once even from sign-in.
+      await tester.tap(find.text('Open settings'));
+      await tester.pumpAndSettle();
+      await openSignIn();
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 class _UpdateDownloads extends Fake implements AppUpdateDownloadRepository {

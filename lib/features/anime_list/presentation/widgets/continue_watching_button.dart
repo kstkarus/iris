@@ -188,7 +188,7 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
     if (compact) return button(_showSheet);
     final inverse = InverseTheme.of(Theme.of(context));
     const width = 360.0;
-    return MenuAnchor(
+    return AppMenuAnchor(
       controller: _menu,
       onOpen: _loadPosters,
       alignmentOffset: inRail

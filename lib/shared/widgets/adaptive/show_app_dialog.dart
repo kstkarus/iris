@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:iris/shared/theme/inverse_theme.dart';
+import 'package:iris/shared/widgets/modal_escape_guard.dart';
 
 /// App dialogs use the same inverse theme as adaptive sheets.
 Future<T?> showAppDialog<T>({
@@ -15,7 +16,7 @@ Future<T?> showAppDialog<T>({
         : null,
     builder: (_) => Theme(
       data: theme,
-      child: Builder(builder: builder),
+      child: ModalEscapeGuard(child: Builder(builder: builder)),
     ),
   );
 }

@@ -45,7 +45,7 @@ class _SettingsMenuChoiceState<T> extends State<SettingsMenuChoice<T>> {
     final selected = widget.options.firstWhere(
       (option) => option.value == widget.selected,
     );
-    return MenuAnchor(
+    return AppMenuAnchor(
       childFocusNode: _focusNode,
       style: const MenuStyle(alignment: AlignmentDirectional.bottomEnd),
       alignmentOffset: const Offset(0, 2),

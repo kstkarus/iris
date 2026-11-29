@@ -314,7 +314,7 @@ class _StatusMenu extends StatelessWidget {
         rate?.status == UserRateStatus.watching ||
         rate?.status == UserRateStatus.rewatching;
 
-    return MenuAnchor(
+    return AppMenuAnchor(
       menuChildren: [
         for (final status in UserRateStatus.values)
           CheckedMenuItem(
@@ -364,7 +364,7 @@ class _ScoreMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final cubit = context.read<UserRateCubit>();
-    return MenuAnchor(
+    return AppMenuAnchor(
       menuChildren: [
         for (var value = UserRate.maxScore; value >= 1; value--)
           CheckedMenuItem(

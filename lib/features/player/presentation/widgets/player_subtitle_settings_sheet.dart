@@ -752,7 +752,7 @@ class _DecoderMenuRowState extends State<_DecoderMenuRow> {
         scheme.onSurface.withValues(alpha: 0.08),
       ),
     );
-    return MenuAnchor(
+    return AppMenuAnchor(
       key: const Key('player_decoder_menu'),
       childFocusNode: _focusNode,
       style: MenuStyle(

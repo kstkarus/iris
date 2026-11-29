@@ -182,7 +182,10 @@ class _AnimeDetailsPageState extends State<AnimeDetailsPage> {
         child: CallbackShortcuts(
           bindings: {
             if (!canPopRoute)
-              const SingleActivator(LogicalKeyboardKey.escape): handleEscape,
+              const SingleActivator(
+                LogicalKeyboardKey.escape,
+                includeRepeats: false,
+              ): handleEscape,
           },
           child: FocusScope(
             autofocus: true,
