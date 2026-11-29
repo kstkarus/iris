@@ -108,7 +108,7 @@ void main() {
       expect(calls.last.arguments['dark'], dark);
       expect(
         calls.last.arguments['captionColor'],
-        dark ? 0xff141414 : 0xfff1edeb,
+        dark ? 0xff000000 : 0xfff1edeb,
       );
     }
 
