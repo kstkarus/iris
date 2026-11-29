@@ -45,6 +45,27 @@ abstract final class DitherTransition {
     );
   }
 
+  /// Vertical counterpart of [horizontalReveal] for items entering or leaving
+  /// a vertical rail.
+  static Widget verticalReveal(
+    Widget? child,
+    double progress, {
+    AlignmentGeometry alignment = Alignment.topCenter,
+  }) {
+    final revealed = progress.clamp(0.0, 1.0);
+    return ClipRect(
+      child: Align(
+        alignment: alignment,
+        heightFactor: revealed,
+        child: BayerMasked(
+          open: (revealed * BayerMask.steps).round(),
+          cell: 1,
+          child: child,
+        ),
+      ),
+    );
+  }
+
   /// Stacked children; the tallest sets the height.
   static Widget layout(
     Widget? current,

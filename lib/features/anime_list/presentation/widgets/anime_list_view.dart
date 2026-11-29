@@ -24,6 +24,7 @@ import 'package:iris/shared/utils/bayer_mask.dart';
 import 'package:iris/shared/widgets/active_layer.dart';
 import 'package:iris/shared/widgets/adaptive/adaptive_grid_row.dart';
 import 'package:iris/shared/widgets/adaptive/adaptive_content_width.dart';
+import 'package:iris/shared/widgets/adaptive/desktop_rail_scope.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 import 'package:iris/shared/widgets/display_title.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
@@ -328,10 +329,12 @@ class _SearchControlsState extends State<_SearchControls>
     final count = context.select<AnimeListBloc, int>(
       (bloc) => bloc.state.filters.activeCount,
     );
+    final hostedInRail = DesktopRailScope.hasContinueWatching(context);
     return AnimatedBuilder(
       animation: _historyController,
       builder: (context, _) {
-        final showHistory = _hasHistory || !_historyController.isDismissed;
+        final showHistory =
+            !hostedInRail && (_hasHistory || !_historyController.isDismissed);
         final history = !showHistory
             ? null
             : DitherTransition.horizontalReveal(

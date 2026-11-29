@@ -44,6 +44,28 @@ class PixelGlyph {
     '.########.....',
   ]);
 
+  /// A 2×2 grid of framed tiles: the anime catalog.
+  static const catalog = PixelGlyph._([
+    '###.###',
+    '#.#.#.#',
+    '###.###',
+    '.......',
+    '###.###',
+    '#.#.#.#',
+    '###.###',
+  ]);
+
+  /// A silhouette: the user's Shikimori profile and lists.
+  static const profile = PixelGlyph._([
+    '..###..',
+    '..###..',
+    '..###..',
+    '.......',
+    '.#####.',
+    '#######',
+    '#######',
+  ]);
+
   static const arrowLeft = PixelGlyph._([
     '...#...',
     '..#....',

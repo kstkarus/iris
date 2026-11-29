@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kBackMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -9,12 +10,16 @@ import 'package:haptic_feedback/haptic_feedback.dart';
 
 import 'package:iris/app/router/app_shell_page.dart';
 import 'package:iris/app/di/service_locator.dart';
+import 'package:iris/entities/watch_progress/domain/watch_progress.dart';
+import 'package:iris/entities/watch_progress/domain/watch_progress_repository.dart';
 import 'package:iris/features/downloads/domain/repositories/downloads_repository.dart';
+import 'package:iris/features/player/presentation/pages/player_page.dart';
 import 'package:iris/features/player/presentation/pages/player_source_page.dart';
 import 'package:iris/features/downloads/presentation/widgets/download_queue.dart';
 import 'package:iris/features/anime_list/presentation/bloc/anime_list_bloc.dart';
 import 'package:iris/features/anime_list/domain/entities/anime_list_query.dart';
 import 'package:iris/features/anime_list/presentation/widgets/anime_list_view.dart';
+import 'package:iris/features/anime_list/presentation/widgets/continue_watching_button.dart';
 import 'package:iris/features/profile/presentation/pages/profile_page.dart';
 import 'package:iris/features/settings/presentation/pages/settings_page.dart';
 import 'package:iris/features/settings/presentation/widgets/animejoy_account_section.dart';
@@ -462,29 +467,29 @@ void main() {
   });
 
   for (final width in const [600.0, 840.0]) {
-    testWidgets('top bar sections stay in reach at ${width.toInt()} dp in '
+    testWidgets('side rail sections stay in reach at ${width.toInt()} dp in '
         'Russian at 2.0 text', (tester) async {
       _useRussianAtDoubleText(tester);
       await pumpMockApp(tester, size: Size(width, 900));
 
       expect(tester.takeException(), isNull);
-      final bar = find.byKey(AppShellPage.topBarKey);
-      final barRect = tester.getRect(bar);
+      final rail = find.byKey(AppShellPage.sideRailKey);
+      final railRect = tester.getRect(rail);
       for (final entry in const {
         'Каталог': '/',
         'Загрузки': '/downloads',
         'Профиль': '/profile',
       }.entries) {
         final label = entry.key;
-        final section = find.ancestor(
-          of: find.descendant(of: bar, matching: find.text(label)),
-          matching: find.byType(InkWell),
+        final section = find.descendant(
+          of: rail,
+          matching: find.byTooltip(label),
         );
         await tester.ensureVisible(section);
         await tester.pump();
         final rect = tester.getRect(section);
-        expect(rect.left, greaterThanOrEqualTo(barRect.left), reason: label);
-        expect(rect.right, lessThanOrEqualTo(barRect.right), reason: label);
+        expect(rect.left, greaterThanOrEqualTo(railRect.left), reason: label);
+        expect(rect.right, lessThanOrEqualTo(railRect.right), reason: label);
 
         await tester.tap(section);
         await tester.pump(const Duration(milliseconds: 300));
@@ -496,6 +501,128 @@ void main() {
       }
     });
   }
+
+  testWidgets(
+    'desktop side rail stays visible on anime details, supports Alt+Left and '
+    'Mouse4 back, and hides inside the player',
+    (tester) async {
+      await pumpMockApp(tester, size: TestWindowSizes.desktop);
+      final rail = find.byKey(AppShellPage.sideRailKey);
+      expect(rail, findsOneWidget);
+
+      await _tapAndSettle(tester, find.text(_firstTitle));
+      await tester.pumpAndSettle();
+      expect(rail, findsOneWidget);
+
+      // Direct switch from an anime page into Downloads via the persistent rail.
+      await tester.tap(
+        find.descendant(of: rail, matching: find.byTooltip('Downloads')),
+      );
+      await tester.pumpAndSettle();
+      expect(GoRouter.of(tester.element(rail)).state.uri.path, '/downloads');
+
+      // Clicking the iris mark returns to the Catalog root.
+      await tester.tap(find.byKey(AppShellPage.wordmarkKey));
+      await tester.pumpAndSettle();
+      expect(GoRouter.of(tester.element(rail)).state.uri.path, '/');
+
+      // Open details again and navigate back with Alt+Left.
+      await _tapAndSettle(tester, find.text(_firstTitle));
+      await tester.pumpAndSettle();
+      expect(
+        GoRouter.of(tester.element(rail)).state.uri.path,
+        startsWith('/anime/'),
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(GoRouter.of(tester.element(rail)).state.uri.path, '/');
+
+      // Open details again and navigate back with Mouse4 (back mouse button).
+      await _tapAndSettle(tester, find.text(_firstTitle));
+      await tester.pumpAndSettle();
+      expect(
+        GoRouter.of(tester.element(rail)).state.uri.path,
+        startsWith('/anime/'),
+      );
+      final backClick = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+        buttons: kBackMouseButton,
+      );
+      await backClick.down(const Offset(400, 300));
+      await backClick.up();
+      addTearDown(backClick.removePointer);
+      await tester.pumpAndSettle();
+      expect(GoRouter.of(tester.element(rail)).state.uri.path, '/');
+
+      // Open details and enter the fullscreen player: player covers full width
+      // and obscures the side rail.
+      await _tapAndSettle(tester, find.text(_firstTitle));
+      await tester.pumpAndSettle();
+      await _openWatchSources(tester);
+      await _tapAndSettle(tester, find.byKey(_sourceWatchButton).first);
+      await pumpUntilVisible(tester, find.byKey(_firstPlayerEpisode));
+      await _tapAndSettle(tester, find.byKey(_firstPlayerEpisode));
+      final playerSurface = find.byKey(const Key('mock_player_surface'));
+      await pumpUntilVisible(tester, playerSurface);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byType(PlayerPage)).left, 0);
+      expect(rail.hitTestable(), findsNothing);
+
+      await tester.tap(find.byKey(const Key('player_back_button')));
+      await tester.pumpAndSettle();
+      expect(rail.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'desktop side rail hosts Continue Watching once and opens its menu from '
+    'any section',
+    (tester) async {
+      await pumpMockApp(tester, size: TestWindowSizes.desktop);
+      final rail = find.byKey(AppShellPage.sideRailKey);
+      final continueButton = find.byKey(ContinueWatchingButton.buttonKey);
+      expect(continueButton, findsNothing);
+
+      await serviceLocator<WatchProgressRepository>().save(
+        WatchProgress(
+          torrentKey: 'magnet-5114',
+          fileIndex: 0,
+          fileName: 'FMA - 01.mkv',
+          magnet:
+              'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567',
+          sourceTitle: 'Subs',
+          position: const Duration(minutes: 5),
+          duration: const Duration(minutes: 24),
+          updatedAt: DateTime(2026),
+          animeId: '5114',
+          animeTitle: _firstTitle,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Hosted once in the rail, not duplicated in the catalog search toolbar.
+      expect(continueButton, findsOneWidget);
+      expect(
+        find.descendant(of: rail, matching: continueButton),
+        findsOneWidget,
+      );
+
+      // Still reachable after switching to Downloads and opens cleanly.
+      await tester.tap(
+        find.descendant(of: rail, matching: find.byTooltip('Downloads')),
+      );
+      await tester.pumpAndSettle();
+      expect(GoRouter.of(tester.element(rail)).state.uri.path, '/downloads');
+
+      await tester.tap(continueButton);
+      await tester.pumpAndSettle();
+      expect(find.text(_firstTitle), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('bottom tabs show whole words at 320 dp in Russian at 2.0 '
       'text', (tester) async {

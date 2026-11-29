@@ -21,10 +21,18 @@ import 'package:iris/shared/widgets/pixel_icon.dart';
 import 'package:iris/shared/widgets/search_field.dart';
 
 class ContinueWatchingButton extends StatefulWidget {
-  const ContinueWatchingButton({this.repository, super.key});
+  const ContinueWatchingButton({
+    this.repository,
+    this.inRail = false,
+    super.key,
+  });
 
   static const buttonKey = Key('continue_watching_button');
   final AnimeDetailsRepository? repository;
+
+  /// When hosted in the desktop side rail, renders as a compact icon button
+  /// and opens its history menu beside the rail to the right.
+  final bool inRail;
 
   @override
   State<ContinueWatchingButton> createState() => _ContinueWatchingButtonState();
@@ -66,8 +74,9 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
     final items = continueWatchingItems(
       context.read<WatchProgressCubit>().state,
     );
-    final known = {
-      for (final item in context.read<AnimeListBloc>().state.items)
+    final known = <String, String>{
+      for (final item
+          in context.read<AnimeListBloc?>()?.state.items ?? const [])
         if (item.anime.posterUrl.isNotEmpty)
           item.anime.id: item.anime.posterUrl,
     };
@@ -114,47 +123,81 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
   @override
   Widget build(BuildContext context) {
     final compact = WindowSizeClass.of(context).isCompact;
+    final inRail = widget.inRail && !compact;
     final scheme = Theme.of(context).colorScheme;
     final rule = DetailLayout.ruleColor(scheme);
     final label = AppLocalizations.of(context).continueWatchingTitle;
     final icon = PixelIcon(
       PixelGlyph.play,
-      size: 16,
-      color: scheme.onSurface.withValues(alpha: 0.85),
+      size: inRail ? 15 : 16,
+      color: inRail ? null : scheme.onSurface.withValues(alpha: 0.85),
     );
-    Widget button(VoidCallback onPressed) => compact
-        ? IconButton.outlined(
-            key: ContinueWatchingButton.buttonKey,
-            tooltip: label,
-            onPressed: onPressed,
-            style: IconButton.styleFrom(
-              minimumSize: const Size.square(SearchField.height),
-              backgroundColor: scheme.surfaceContainerLow,
-              side: BorderSide(color: rule),
+    Widget button(VoidCallback onPressed) {
+      if (inRail) {
+        return IconButton(
+          key: ContinueWatchingButton.buttonKey,
+          tooltip: label,
+          onPressed: onPressed,
+          padding: EdgeInsets.zero,
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size(42, 40)),
+            fixedSize: const WidgetStatePropertyAll(Size(42, 40)),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) =>
+                  states.contains(WidgetState.hovered) ||
+                      states.contains(WidgetState.focused) ||
+                      states.contains(WidgetState.pressed)
+                  ? scheme.onSurface
+                  : scheme.onSurfaceVariant,
             ),
-            icon: icon,
-          )
-        : OutlinedButton.icon(
-            key: ContinueWatchingButton.buttonKey,
-            onPressed: onPressed,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, SearchField.height),
-              backgroundColor: scheme.surfaceContainerLow,
-              side: BorderSide(color: rule),
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.hovered)
+                  ? scheme.surfaceContainerLow
+                  : Colors.transparent,
             ),
-            icon: icon,
-            label: Text(label),
-          );
+          ),
+          icon: icon,
+        );
+      }
+      return compact
+          ? IconButton.outlined(
+              key: ContinueWatchingButton.buttonKey,
+              tooltip: label,
+              onPressed: onPressed,
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(SearchField.height),
+                backgroundColor: scheme.surfaceContainerLow,
+                side: BorderSide(color: rule),
+              ),
+              icon: icon,
+            )
+          : OutlinedButton.icon(
+              key: ContinueWatchingButton.buttonKey,
+              onPressed: onPressed,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, SearchField.height),
+                backgroundColor: scheme.surfaceContainerLow,
+                side: BorderSide(color: rule),
+              ),
+              icon: icon,
+              label: Text(label),
+            );
+    }
+
     if (compact) return button(_showSheet);
     final inverse = InverseTheme.of(Theme.of(context));
     const width = 360.0;
     return MenuAnchor(
       controller: _menu,
       onOpen: _loadPosters,
-      alignmentOffset: const Offset(-width, SearchField.height + 8),
+      alignmentOffset: inRail
+          ? const Offset(54, 0)
+          : const Offset(-width, SearchField.height + 8),
       crossAxisUnconstrained: false,
       style: MenuStyle(
-        alignment: AlignmentDirectional.topEnd,
+        alignment: inRail
+            ? AlignmentDirectional.topStart
+            : AlignmentDirectional.topEnd,
         backgroundColor: WidgetStatePropertyAll(
           inverse.colorScheme.surfaceContainerLow,
         ),

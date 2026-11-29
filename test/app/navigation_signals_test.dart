@@ -196,31 +196,36 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final catalogBefore = tester.getTopLeft(find.text('Catalog'));
-      final downloadsBefore = tester.getTopLeft(find.text('Downloads'));
-      final profileBefore = tester.getTopLeft(find.text('Profile'));
+      final rail = find.byKey(AppShellPage.sideRailKey);
+      Finder section(String label) =>
+          find.descendant(of: rail, matching: find.byTooltip(label));
+
+      final catalogBefore = tester.getTopLeft(section('Catalog'));
+      final downloadsBefore = tester.getTopLeft(section('Downloads'));
+      final profileBefore = tester.getTopLeft(section('Profile'));
       expect(find.byKey(AppShellPage.downloadsSignalKey), findsNothing);
 
       downloads.emit([_download(DownloadStatus.downloading)]);
       await tester.pumpAndSettle();
 
       expect(find.byKey(AppShellPage.downloadsSignalKey), findsOneWidget);
+      final downloadsActive = find.bySemanticsLabel('Downloads, downloading');
       expect(
         tester
-            .getSemantics(find.bySemanticsLabel('Downloads, downloading'))
+            .getSemantics(downloadsActive)
             .getSemanticsData()
             .hasAction(SemanticsAction.tap),
         isTrue,
       );
-      expect(tester.getTopLeft(find.text('Catalog')), catalogBefore);
-      expect(tester.getTopLeft(find.text('Downloads')), downloadsBefore);
-      expect(tester.getTopLeft(find.text('Profile')), profileBefore);
+      expect(tester.getTopLeft(section('Catalog')), catalogBefore);
+      expect(tester.getTopLeft(downloadsActive), downloadsBefore);
+      expect(tester.getTopLeft(section('Profile')), profileBefore);
 
-      await tester.tap(find.text('Downloads'));
+      await tester.tap(downloadsActive);
       await tester.pumpAndSettle();
       expect(find.byKey(AppShellPage.downloadsSignalKey), findsNothing);
 
-      await tester.tap(find.text('Catalog'));
+      await tester.tap(section('Catalog'));
       await tester.pumpAndSettle();
       expect(find.byKey(AppShellPage.downloadsSignalKey), findsOneWidget);
 
@@ -312,7 +317,12 @@ void main() {
 
       // Navigate to the Profile branch hosting AboutAppSection and verify it
       // already surfaces the version and Update action directly.
-      await tester.tap(find.text('Profile'));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(AppShellPage.sideRailKey),
+          matching: find.byTooltip('Profile'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Version 1.6.0 available'), findsOneWidget);
       final openButton = find.byKey(AboutAppSection.openUpdateButtonKey);
