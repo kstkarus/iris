@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:iris/shared/widgets/adaptive/desktop_rail_scope.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 
 /// Shared geometry for desktop split screens with a sticky left poster rail
@@ -25,10 +26,12 @@ abstract final class DesktopDossierMetrics {
   /// Whether a standalone sub-page (watch sources / episode picker) uses the
   /// two-column desktop split layout.
   static bool isStandaloneSplit(BuildContext context) {
-    final sizeClass = WindowSizeClass.of(context);
-    if (!sizeClass.isAtLeast(WindowSizeClass.expanded)) return false;
     final size = MediaQuery.sizeOf(context);
-    return size.width >= standaloneSplitMinWidth &&
+    final paneWidth = (size.width - DesktopRailScope.railWidthOf(context))
+        .clamp(0.0, double.infinity);
+    final sizeClass = WindowSizeClass.fromWidth(paneWidth);
+    if (!sizeClass.isAtLeast(WindowSizeClass.expanded)) return false;
+    return paneWidth >= standaloneSplitMinWidth &&
         size.height >= splitMinHeight;
   }
 }

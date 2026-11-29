@@ -13,6 +13,7 @@ import 'package:iris/features/settings/presentation/anime_title_labels.dart';
 import 'package:iris/features/watch_sources/presentation/models/anime_watch_sources_args.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/widgets/adaptive/adaptive_content_width.dart';
+import 'package:iris/shared/widgets/adaptive/desktop_rail_scope.dart';
 import 'package:iris/shared/widgets/adaptive/framed_app_bar.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
@@ -129,13 +130,17 @@ class _AnimeDetailsPageState extends State<AnimeDetailsPage> {
         : watchAnimeTitleLabels(context, titles).primary;
     final host = widget.desktopWatchHost;
     final sizeClass = WindowSizeClass.of(context);
-    // Match AnimeDetailsView's inner LayoutBuilder width so the two never
-    // disagree in the 840..887 dp band between outer and padded widths.
-    final innerWidth =
-        (MediaQuery.sizeOf(context).width - sizeClass.pageMargin * 2).clamp(
-          0.0,
-          double.infinity,
-        );
+    // Match AnimeDetailsView's inner LayoutBuilder width (subtracting the
+    // persistent desktop side rail when present) so the two never disagree in
+    // the boundary band between outer and padded widths.
+    final paneWidth =
+        (MediaQuery.sizeOf(context).width -
+                DesktopRailScope.railWidthOf(context))
+            .clamp(0.0, double.infinity);
+    final innerWidth = (paneWidth - sizeClass.pageMargin * 2).clamp(
+      0.0,
+      double.infinity,
+    );
     final desktopSplit = WindowSizeClass.fromWidth(
       innerWidth,
     ).isAtLeast(WindowSizeClass.expanded);

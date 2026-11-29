@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kBackMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -33,6 +35,7 @@ class DesktopRailShell extends StatefulWidget {
     required this.location,
     required this.child,
     this.shellNavigatorKey,
+    this.branchShell,
     this.detailsRepository,
     super.key,
   });
@@ -40,6 +43,7 @@ class DesktopRailShell extends StatefulWidget {
   final String location;
   final Widget child;
   final GlobalKey<NavigatorState>? shellNavigatorKey;
+  final StatefulNavigationShell? Function()? branchShell;
   final AnimeDetailsRepository? detailsRepository;
 
   @override
@@ -69,16 +73,27 @@ class _DesktopRailShellState extends State<DesktopRailShell> {
   }
 
   void _selectBranch(int index) {
-    final target = _branchPaths[index];
     setState(() => _selectedIndex = index);
-    GoRouter.of(context).go(target);
+    final shell = widget.branchShell?.call();
+    final hasPushedSubpage = widget.shellNavigatorKey?.currentState?.canPop();
+    if (shell != null && hasPushedSubpage != true) {
+      shell.goBranch(index, initialLocation: index == shell.currentIndex);
+      return;
+    }
+    GoRouter.of(context).go(_branchPaths[index]);
   }
 
   void _handleBack() {
-    final navigator = widget.shellNavigatorKey?.currentState;
-    if (navigator != null && navigator.canPop()) {
-      navigator.maybePop();
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    final openMenu = focusContext == null
+        ? null
+        : MenuController.maybeOf(focusContext);
+    if (openMenu != null && openMenu.isOpen) {
+      openMenu.close();
+      return;
     }
+    unawaited(Router.of(context).routerDelegate.popRoute());
   }
 
   @override
@@ -91,6 +106,7 @@ class _DesktopRailShellState extends State<DesktopRailShell> {
       onSelected: _selectBranch,
       onHome: () => _selectBranch(0),
       onBack: _handleBack,
+      canOpenSettingsDialog: widget.location != '/settings',
       detailsRepository: widget.detailsRepository,
       child: widget.child,
     );
@@ -189,6 +205,7 @@ class _DesktopRailFrame extends StatefulWidget {
     required this.onHome,
     required this.child,
     this.onBack,
+    this.canOpenSettingsDialog = true,
     this.detailsRepository,
   });
 
@@ -196,6 +213,7 @@ class _DesktopRailFrame extends StatefulWidget {
   final ValueChanged<int> onSelected;
   final VoidCallback onHome;
   final VoidCallback? onBack;
+  final bool canOpenSettingsDialog;
   final AnimeDetailsRepository? detailsRepository;
   final Widget child;
 
@@ -207,13 +225,37 @@ class _DesktopRailFrameState extends State<_DesktopRailFrame> {
   bool _settingsOpen = false;
 
   Future<void> _openSettings() async {
-    if (_settingsOpen) return;
+    if (_settingsOpen || !widget.canOpenSettingsDialog) return;
     _settingsOpen = true;
     try {
       await showSettingsDialog(context);
     } finally {
       _settingsOpen = false;
     }
+  }
+
+  bool _isTextEditingFocused() {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null) return false;
+    if (focusContext.widget is EditableText) return true;
+    return focusContext.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    final onBack = widget.onBack;
+    if (onBack == null || event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
+        HardwareKeyboard.instance.isAltPressed &&
+        !HardwareKeyboard.instance.isControlPressed &&
+        !HardwareKeyboard.instance.isMetaPressed &&
+        !HardwareKeyboard.instance.isShiftPressed &&
+        !_isTextEditingFocused()) {
+      onBack();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
@@ -238,20 +280,17 @@ class _DesktopRailFrameState extends State<_DesktopRailFrame> {
     return CallbackShortcuts(
       bindings: {
         for (final (index, key) in _sectionKeys.take(labels.length).indexed)
-          SingleActivator(key, control: true): () => widget.onSelected(index),
+          SingleActivator(key, control: true, includeRepeats: false): () =>
+              widget.onSelected(index),
         const SingleActivator(
           LogicalKeyboardKey.comma,
           control: true,
           includeRepeats: false,
         ): _openSettings,
-        const SingleActivator(
-          LogicalKeyboardKey.arrowLeft,
-          alt: true,
-          includeRepeats: false,
-        ): ?onBack,
       },
       child: FocusScope(
         autofocus: true,
+        onKeyEvent: _handleKeyEvent,
         child: Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: onBack == null
@@ -264,6 +303,7 @@ class _DesktopRailFrameState extends State<_DesktopRailFrame> {
                 },
           child: DesktopRailScope(
             hostsContinueWatching: watchProgressCubit != null,
+            railWidth: _SideRail.width,
             child: Scaffold(
               body: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -242,6 +242,15 @@ void main() {
     expect(find.byType(SettingsPage), findsOneWidget);
     expect(find.text('Accounts').hitTestable(), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
+
+    // Rail gear and Ctrl+, do not stack a Settings dialog over /settings.
+    await tester.tap(find.byKey(AppShellPage.settingsButtonKey));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.comma);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

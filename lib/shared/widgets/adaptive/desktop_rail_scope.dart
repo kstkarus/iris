@@ -5,11 +5,13 @@ import 'package:flutter/widgets.dart';
 class DesktopRailScope extends InheritedWidget {
   const DesktopRailScope({
     required this.hostsContinueWatching,
+    required this.railWidth,
     required super.child,
     super.key,
   });
 
   final bool hostsContinueWatching;
+  final double railWidth;
 
   static DesktopRailScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<DesktopRailScope>();
@@ -17,7 +19,11 @@ class DesktopRailScope extends InheritedWidget {
   static bool hasContinueWatching(BuildContext context) =>
       maybeOf(context)?.hostsContinueWatching ?? false;
 
+  static double railWidthOf(BuildContext context) =>
+      maybeOf(context)?.railWidth ?? 0;
+
   @override
   bool updateShouldNotify(DesktopRailScope oldWidget) =>
-      oldWidget.hostsContinueWatching != hostsContinueWatching;
+      oldWidget.hostsContinueWatching != hostsContinueWatching ||
+      oldWidget.railWidth != railWidth;
 }

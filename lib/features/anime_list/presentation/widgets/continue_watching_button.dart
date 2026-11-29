@@ -155,6 +155,7 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
                   ? scheme.surfaceContainerLow
                   : Colors.transparent,
             ),
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
           ),
           icon: icon,
         );

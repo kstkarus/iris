@@ -166,41 +166,53 @@ class _ProgressEntryRow extends StatelessWidget {
                   ],
                 ),
               ),
-              PopupMenuButton<void>(
-                tooltip: l10n.commonMoreActions,
-                constraints: const BoxConstraints(minWidth: 200),
-                position: PopupMenuPosition.under,
-                offset: const Offset(-156, 4),
-                popUpAnimationStyle: AnimationStyle.noAnimation,
-                color: theme.colorScheme.inverseSurface,
-                shape: RoundedRectangleBorder(
-                  side: BorderSide(
-                    color: theme.colorScheme.onInverseSurface.withValues(
-                      alpha: 0.22,
-                    ),
+              Theme(
+                data: theme.copyWith(
+                  hoverColor: theme.colorScheme.onInverseSurface.withValues(
+                    alpha: 0.08,
+                  ),
+                  focusColor: theme.colorScheme.onInverseSurface.withValues(
+                    alpha: 0.14,
+                  ),
+                  highlightColor: theme.colorScheme.onInverseSurface.withValues(
+                    alpha: 0.12,
                   ),
                 ),
-                icon: const PixelIcon(PixelGlyph.more, size: 16),
-                itemBuilder: (_) {
-                  final itemStyle = WidgetStatePropertyAll(
-                    theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onInverseSurface,
+                child: PopupMenuButton<void>(
+                  tooltip: l10n.commonMoreActions,
+                  constraints: const BoxConstraints(minWidth: 160),
+                  position: PopupMenuPosition.under,
+                  popUpAnimationStyle: AnimationStyle.noAnimation,
+                  color: theme.colorScheme.inverseSurface,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(
+                      color: theme.colorScheme.onInverseSurface.withValues(
+                        alpha: 0.22,
+                      ),
                     ),
-                  );
-                  return [
-                    if (progress.hasAnime)
+                  ),
+                  icon: const PixelIcon(PixelGlyph.more, size: 16),
+                  itemBuilder: (_) {
+                    final itemStyle = WidgetStatePropertyAll(
+                      theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onInverseSurface,
+                      ),
+                    );
+                    return [
+                      if (progress.hasAnime)
+                        PopupMenuItem(
+                          labelTextStyle: itemStyle,
+                          onTap: () => onOpenAnime(progress),
+                          child: Text(l10n.downloadOpenAnime),
+                        ),
                       PopupMenuItem(
                         labelTextStyle: itemStyle,
-                        onTap: () => onOpenAnime(progress),
-                        child: Text(l10n.downloadOpenAnime),
+                        onTap: () => onRemove(progress),
+                        child: Text(l10n.continueWatchingRemove),
                       ),
-                    PopupMenuItem(
-                      labelTextStyle: itemStyle,
-                      onTap: () => onRemove(progress),
-                      child: Text(l10n.continueWatchingRemove),
-                    ),
-                  ];
-                },
+                    ];
+                  },
+                ),
               ),
             ],
           ),

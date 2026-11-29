@@ -189,6 +189,7 @@ abstract final class AppRouter {
     final shellNavigatorKey = GlobalKey<NavigatorState>(
       debugLabel: 'desktopShell',
     );
+    StatefulNavigationShell? activeBranchShell;
     return GoRouter(
       navigatorKey: rootNavigatorKey,
       initialLocation: '/',
@@ -198,12 +199,14 @@ abstract final class AppRouter {
           builder: (context, state, child) => DesktopRailShell(
             location: state.uri.path,
             shellNavigatorKey: shellNavigatorKey,
+            branchShell: () => activeBranchShell,
             detailsRepository: serviceLocator<AnimeDetailsRepository>(),
             child: child,
           ),
           routes: [
             StatefulShellRoute.indexedStack(
               builder: (context, state, navigationShell) {
+                activeBranchShell = navigationShell;
                 return AppShellPage(navigationShell: navigationShell);
               },
               branches: [

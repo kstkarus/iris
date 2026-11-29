@@ -132,7 +132,7 @@ class PixelGlyph {
     '#.........#',
   ]);
 
-  /// Three square 2×2 dots on a 10×11 grid for symmetric spacing.
+  /// Three square 2×2 dots on a 10×10 grid for symmetric centred spacing.
   static const more = PixelGlyph._([
     '..........',
     '..........',
@@ -140,7 +140,6 @@ class PixelGlyph {
     '..........',
     '##..##..##',
     '##..##..##',
-    '..........',
     '..........',
     '..........',
     '..........',
@@ -178,13 +177,13 @@ class PixelGlyph {
   static const tune = PixelGlyph._([
     '...........',
     '..###......',
-    '###.#.#####',
+    '###.#######',
     '..###......',
     '...........',
     '...........',
     '...........',
     '......###..',
-    '#####.#.###',
+    '#######.###',
     '......###..',
     '...........',
   ]);

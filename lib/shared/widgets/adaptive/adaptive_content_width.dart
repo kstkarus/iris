@@ -9,9 +9,9 @@ abstract final class AdaptiveContentWidth {
   /// Long-form text such as descriptions.
   static const double reading = 720;
 
-  /// The frame every page shares, the top bar and sub-page bars included:
-  /// centred, with the content left-aligned inside, so the left edge stays
-  /// put when moving between pages.
+  /// The frame every page shares, sub-page bars included: centred, with the
+  /// content left-aligned inside, so the left edge stays put when moving
+  /// between pages.
   static const double page = 1600;
 }
 

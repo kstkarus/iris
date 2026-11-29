@@ -625,7 +625,7 @@ class _NextHint extends StatelessWidget {
 }
 
 /// A button of the bottom bar, and the lock at the top by touch. Pixel
-/// glyphs all fill their 7×7 grid, so one size fits every button.
+/// glyphs share one height scale, so one size fits every button.
 class _BarButton extends StatelessWidget {
   const _BarButton({
     required this.glyph,
