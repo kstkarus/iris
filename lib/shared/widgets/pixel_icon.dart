@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
-/// A bitmap, 7×7 for icons: `#` is a lit pixel. Drawn square by square, so
-/// icons keep the hard pixel edge of the rest of the interface at any size.
+/// A monochrome bitmap (`#` is a lit pixel), 11×11 for UI icons (with finer
+/// grids for detailed marks such as [settings] and [shikimori]). Drawn cell
+/// by cell snapped to whole pixels, so icons keep the hard pixel edge of the
+/// rest of the interface at any size.
 class PixelGlyph {
   const PixelGlyph._(this.rows);
 
@@ -14,8 +16,7 @@ class PixelGlyph {
 
   int get height => rows.length;
 
-  /// The app's mark, also its launcher icon: an eye. Seven rows like the
-  /// icons, wider than they are.
+  /// The app's mark, also its launcher icon: an eye.
   static const eye = PixelGlyph._([
     '...#####...',
     '.##.....##.',
@@ -46,366 +47,521 @@ class PixelGlyph {
 
   /// A 2×2 grid of framed tiles: the anime catalog.
   static const catalog = PixelGlyph._([
-    '###.###',
-    '#.#.#.#',
-    '###.###',
-    '.......',
-    '###.###',
-    '#.#.#.#',
-    '###.###',
+    '#####.#####',
+    '#...#.#...#',
+    '#...#.#...#',
+    '#...#.#...#',
+    '#####.#####',
+    '...........',
+    '#####.#####',
+    '#...#.#...#',
+    '#...#.#...#',
+    '#...#.#...#',
+    '#####.#####',
   ]);
 
   /// A silhouette: the user's Shikimori profile and lists.
   static const profile = PixelGlyph._([
-    '..###..',
-    '..###..',
-    '..###..',
-    '.......',
-    '.#####.',
-    '#######',
-    '#######',
+    '....###....',
+    '...#...#...',
+    '...#...#...',
+    '...#...#...',
+    '....###....',
+    '...........',
+    '..#######..',
+    '.#.......#.',
+    '#.........#',
+    '#.........#',
+    '###########',
   ]);
 
   static const arrowLeft = PixelGlyph._([
-    '...#...',
-    '..#....',
-    '.#.....',
-    '#######',
-    '.#.....',
-    '..#....',
-    '...#...',
+    '.....#.....',
+    '....#......',
+    '...#.......',
+    '..#........',
+    '.#.........',
+    '###########',
+    '.#.........',
+    '..#........',
+    '...#.......',
+    '....#......',
+    '.....#.....',
   ]);
 
   static const arrowRight = PixelGlyph._([
-    '...#...',
-    '....#..',
-    '.....#.',
-    '#######',
-    '.....#.',
-    '....#..',
-    '...#...',
+    '.....#.....',
+    '......#....',
+    '.......#...',
+    '........#..',
+    '.........#.',
+    '###########',
+    '.........#.',
+    '........#..',
+    '.......#...',
+    '......#....',
+    '.....#.....',
   ]);
 
-  /// Opens a menu below.
+  /// Opens a menu below; 2px chevron stays legible down to 8–12 px.
   static const expand = PixelGlyph._([
-    '.......',
-    '.......',
-    '#######',
-    '.#####.',
-    '..###..',
-    '...#...',
-    '.......',
+    '...........',
+    '...........',
+    '##.......##',
+    '###.....###',
+    '.###...###.',
+    '..###.###..',
+    '...#####...',
+    '....###....',
+    '.....#.....',
+    '...........',
+    '...........',
   ]);
 
   static const close = PixelGlyph._([
-    '#.....#',
-    '##...##',
-    '.##.##.',
-    '..###..',
-    '.##.##.',
-    '##...##',
-    '#.....#',
+    '#.........#',
+    '.#.......#.',
+    '..#.....#..',
+    '...#...#...',
+    '....#.#....',
+    '.....#.....',
+    '....#.#....',
+    '...#...#...',
+    '..#.....#..',
+    '.#.......#.',
+    '#.........#',
   ]);
 
+  /// Three square 2×2 dots on a 10×11 grid for symmetric spacing.
   static const more = PixelGlyph._([
-    '.......',
-    '.......',
-    '.......',
-    '#..#..#',
-    '.......',
-    '.......',
-    '.......',
+    '..........',
+    '..........',
+    '..........',
+    '..........',
+    '##..##..##',
+    '##..##..##',
+    '..........',
+    '..........',
+    '..........',
+    '..........',
+    '..........',
   ]);
 
   static const delete = PixelGlyph._([
-    '..###..',
-    '#######',
-    '.......',
-    '.#.#.#.',
-    '.#.#.#.',
-    '.#...#.',
-    '.#####.',
+    '...#####...',
+    '...#...#...',
+    '.#########.',
+    '..#.....#..',
+    '..#.#.#.#..',
+    '..#.#.#.#..',
+    '..#.#.#.#..',
+    '..#.#.#.#..',
+    '..#.#.#.#..',
+    '..#.....#..',
+    '..#######..',
   ]);
 
   static const search = PixelGlyph._([
-    '.###...',
-    '#...#..',
-    '#...#..',
-    '#...#..',
-    '.###...',
-    '.....#.',
-    '......#',
+    '..####.....',
+    '.#....#....',
+    '#......#...',
+    '#......#...',
+    '#......#...',
+    '#......#...',
+    '.#....#....',
+    '..####.#...',
+    '........#..',
+    '.........#.',
+    '..........#',
   ]);
 
   static const tune = PixelGlyph._([
-    '..#....',
-    '#######',
-    '..#....',
-    '.......',
-    '....#..',
-    '#######',
-    '....#..',
+    '...........',
+    '..###......',
+    '###.#.#####',
+    '..###......',
+    '...........',
+    '...........',
+    '...........',
+    '......###..',
+    '#####.#.###',
+    '......###..',
+    '...........',
   ]);
 
   static const sort = PixelGlyph._([
-    '#######',
-    '.......',
-    '#####..',
-    '.......',
-    '###....',
-    '.......',
-    '#......',
+    '...........',
+    '###########',
+    '...........',
+    '...........',
+    '########...',
+    '...........',
+    '...........',
+    '#####......',
+    '...........',
+    '...........',
+    '##.........',
   ]);
 
   static const check = PixelGlyph._([
-    '.......',
-    '.....##',
-    '....##.',
-    '##.##..',
-    '.###...',
-    '..#....',
-    '.......',
+    '...........',
+    '..........#',
+    '.........#.',
+    '........#..',
+    '.......#...',
+    '#.....#....',
+    '.#...#.....',
+    '..#.#......',
+    '...#.......',
+    '...........',
+    '...........',
   ]);
 
   static const markEmpty = PixelGlyph._([
-    '..###..',
-    '.#...#.',
-    '#.....#',
-    '#.....#',
-    '#.....#',
-    '.#...#.',
-    '..###..',
+    '...#####...',
+    '..#.....#..',
+    '.#.......#.',
+    '#.........#',
+    '#.........#',
+    '#.........#',
+    '#.........#',
+    '#.........#',
+    '.#.......#.',
+    '..#.....#..',
+    '...#####...',
   ]);
 
   static const markWarning = PixelGlyph._([
-    '..###..',
-    '.#####.',
-    '###.###',
-    '###.###',
-    '#######',
-    '.##.##.',
-    '..###..',
+    '...#####...',
+    '..#######..',
+    '.####.####.',
+    '#####.#####',
+    '#####.#####',
+    '#####.#####',
+    '###########',
+    '#####.#####',
+    '.#########.',
+    '..#######..',
+    '...#####...',
   ]);
 
-  /// Centred by its bounds: a triangle looks heavier at its flat side, so
-  /// one drawn from the grid's first column reads as off to the left.
+  /// Centred by its optical mass: 3 empty columns on the left and 2 on the
+  /// right balance the heavier flat side of the triangle.
   static const play = PixelGlyph._([
-    '..#....',
-    '..##...',
-    '..###..',
-    '..####.',
-    '..###..',
-    '..##...',
-    '..#....',
+    '...#.......',
+    '...##......',
+    '...###.....',
+    '...####....',
+    '...#####...',
+    '...######..',
+    '...#####...',
+    '...####....',
+    '...###.....',
+    '...##......',
+    '...#.......',
   ]);
 
   static const pause = PixelGlyph._([
-    '##...##',
-    '##...##',
-    '##...##',
-    '##...##',
-    '##...##',
-    '##...##',
-    '##...##',
+    '.###...###.',
+    '.###...###.',
+    '.###...###.',
+    '.###...###.',
+    '.###...###.',
+    '.###...###.',
+    '.###...###.',
+    '.###...###.',
+    '.###...###.',
+    '.###...###.',
+    '.###...###.',
   ]);
 
   static const download = PixelGlyph._([
-    '...#...',
-    '...#...',
-    '.#####.',
-    '..###..',
-    '...#...',
-    '.......',
-    '#######',
+    '.....#.....',
+    '.....#.....',
+    '.....#.....',
+    '.....#.....',
+    '..#..#..#..',
+    '...#.#.#...',
+    '....###....',
+    '.....#.....',
+    '...........',
+    '#.........#',
+    '###########',
   ]);
 
   static const refresh = PixelGlyph._([
-    '.####.#',
-    '#....##',
-    '#...###',
-    '#......',
-    '#.....#',
-    '.#...#.',
-    '..###..',
+    '...#####..#',
+    '..#.....#.#',
+    '.#.......##',
+    '#......####',
+    '#..........',
+    '#..........',
+    '#..........',
+    '#.........#',
+    '.#.......#.',
+    '..#.....#..',
+    '...#####...',
   ]);
 
   static const paste = PixelGlyph._([
-    '.##.##.',
-    '#.###.#',
-    '#.....#',
-    '#.###.#',
-    '#.....#',
-    '#.###.#',
-    '#######',
+    '...#####...',
+    '.##.....##.',
+    '.#.#####.#.',
+    '.#.......#.',
+    '.#.#####.#.',
+    '.#.......#.',
+    '.#.#####.#.',
+    '.#.......#.',
+    '.#.###...#.',
+    '.#.......#.',
+    '.#########.',
   ]);
 
   // Player controls.
 
   static const skipNext = PixelGlyph._([
-    '#.....#',
-    '##....#',
-    '###...#',
-    '####..#',
-    '###...#',
-    '##....#',
-    '#.....#',
+    '.#......##.',
+    '.##.....##.',
+    '.###....##.',
+    '.####...##.',
+    '.#####..##.',
+    '.######.##.',
+    '.#####..##.',
+    '.####...##.',
+    '.###....##.',
+    '.##.....##.',
+    '.#......##.',
   ]);
 
   /// A list with a play mark: the episodes of the release.
   static const episodes = PixelGlyph._([
-    '#######',
-    '.......',
-    '###.#..',
-    '....##.',
-    '###.###',
-    '....##.',
-    '###.#..',
+    '...........',
+    '###########',
+    '...........',
+    '...........',
+    '#####..#...',
+    '.......##..',
+    '.......###.',
+    '#####..####',
+    '.......###.',
+    '.......##..',
+    '#####..#...',
   ]);
 
   /// A frame with lines of text: audio and subtitle tracks.
   static const subtitles = PixelGlyph._([
-    '#######',
-    '#.....#',
-    '#.....#',
-    '#.###.#',
-    '#.....#',
-    '#.#.###',
-    '#######',
+    '...........',
+    '###########',
+    '#.........#',
+    '#.........#',
+    '#.........#',
+    '#..#####..#',
+    '#.........#',
+    '#.###.###.#',
+    '#.........#',
+    '###########',
+    '...........',
   ]);
 
+  /// 6-tooth hollow cog on a 23×23 grid (2-cell stroke matches 1/11 weight
+  /// while keeping clean 60° teeth and a round centre ring).
   static const settings = PixelGlyph._([
-    '..#.#..',
-    '.#####.',
-    '##...##',
-    '.#...#.',
-    '##...##',
-    '.#####.',
-    '..#.#..',
+    '.........#####.........',
+    '........#######........',
+    '........##...##........',
+    '...##...##...##...##...',
+    '.####..###...###..####.',
+    '##..####.......####..##',
+    '##...##.........##...##',
+    '###......#####......###',
+    '.####...#######...####.',
+    '..###..###...###..###..',
+    '...##..##.....##..##...',
+    '...##..##.....##..##...',
+    '...##..##.....##..##...',
+    '..###..###...###..###..',
+    '.####...#######...####.',
+    '###......#####......###',
+    '##...##.........##...##',
+    '##..####.......####..##',
+    '.####..###...###..####.',
+    '...##...##...##...##...',
+    '........##...##........',
+    '........#######........',
+    '.........#####.........',
   ]);
 
   /// A page with its corner folded: a file.
   static const file = PixelGlyph._([
-    '#####..',
-    '#...##.',
-    '#....##',
-    '#.....#',
-    '#.....#',
-    '#.....#',
-    '#######',
+    '.######....',
+    '.#....##...',
+    '.#....#.#..',
+    '.#....####.',
+    '.#.......#.',
+    '.#.......#.',
+    '.#.......#.',
+    '.#.......#.',
+    '.#.......#.',
+    '.#.......#.',
+    '.#########.',
   ]);
 
   /// A small window in the corner of a large one.
   static const pictureInPicture = PixelGlyph._([
-    '#######',
-    '#.....#',
-    '#.....#',
-    '#..####',
-    '#..####',
-    '#..####',
-    '#######',
+    '...........',
+    '###########',
+    '#.........#',
+    '#.........#',
+    '#....####.#',
+    '#....####.#',
+    '#....####.#',
+    '#....####.#',
+    '#.........#',
+    '###########',
+    '...........',
   ]);
 
   static const fullscreen = PixelGlyph._([
-    '##...##',
-    '#.....#',
-    '.......',
-    '.......',
-    '.......',
-    '#.....#',
-    '##...##',
+    '####...####',
+    '#.........#',
+    '#.........#',
+    '#.........#',
+    '...........',
+    '...........',
+    '...........',
+    '#.........#',
+    '#.........#',
+    '#.........#',
+    '####...####',
   ]);
 
   static const fullscreenExit = PixelGlyph._([
-    '.#...#.',
-    '##...##',
-    '.......',
-    '.......',
-    '.......',
-    '##...##',
-    '.#...#.',
+    '...#...#...',
+    '...#...#...',
+    '...#...#...',
+    '####...####',
+    '...........',
+    '...........',
+    '...........',
+    '####...####',
+    '...#...#...',
+    '...#...#...',
+    '...#...#...',
   ]);
 
   static const volumeUp = PixelGlyph._([
-    '..#...#',
-    '.##.#.#',
-    '###.#.#',
-    '###.#.#',
-    '###.#.#',
-    '.##.#.#',
-    '..#...#',
+    '....#......',
+    '...##...#..',
+    '..###....#.',
+    '#####.#...#',
+    '#####..#..#',
+    '#####..#..#',
+    '#####..#..#',
+    '#####.#...#',
+    '..###....#.',
+    '...##...#..',
+    '....#......',
   ]);
 
   static const volumeDown = PixelGlyph._([
-    '..#....',
-    '.##.#..',
-    '###.#..',
-    '###.#..',
-    '###.#..',
-    '.##.#..',
-    '..#....',
+    '....#......',
+    '...##......',
+    '..###......',
+    '#####.#....',
+    '#####..#...',
+    '#####..#...',
+    '#####..#...',
+    '#####.#....',
+    '..###......',
+    '...##......',
+    '....#......',
   ]);
 
   static const plus = PixelGlyph._([
-    '...#...',
-    '...#...',
-    '...#...',
-    '#######',
-    '...#...',
-    '...#...',
-    '...#...',
+    '.....#.....',
+    '.....#.....',
+    '.....#.....',
+    '.....#.....',
+    '.....#.....',
+    '###########',
+    '.....#.....',
+    '.....#.....',
+    '.....#.....',
+    '.....#.....',
+    '.....#.....',
   ]);
 
   static const minus = PixelGlyph._([
-    '.......',
-    '.......',
-    '.......',
-    '#######',
-    '.......',
-    '.......',
-    '.......',
+    '...........',
+    '...........',
+    '...........',
+    '...........',
+    '...........',
+    '###########',
+    '...........',
+    '...........',
+    '...........',
+    '...........',
+    '...........',
   ]);
 
   /// A sun: the screen's brightness.
   static const brightness = PixelGlyph._([
-    '#..#..#',
-    '.#...#.',
-    '..###..',
-    '#.###.#',
-    '..###..',
-    '.#...#.',
-    '#..#..#',
+    '.....#.....',
+    '.....#.....',
+    '..#.....#..',
+    '....###....',
+    '...#...#...',
+    '##.#...#.##',
+    '...#...#...',
+    '....###....',
+    '..#.....#..',
+    '.....#.....',
+    '.....#.....',
   ]);
 
   /// A closed padlock: the screen takes no touches.
   static const lock = PixelGlyph._([
-    '..###..',
-    '.#...#.',
-    '.#...#.',
-    '#######',
-    '###.###',
-    '###.###',
-    '#######',
+    '...#####...',
+    '..#.....#..',
+    '..#.....#..',
+    '..#.....#..',
+    '.#########.',
+    '.#########.',
+    '.####.####.',
+    '.####.####.',
+    '.####.####.',
+    '.#########.',
+    '.#########.',
   ]);
 
   /// The padlock with its shackle let go on the right.
   static const lockOpen = PixelGlyph._([
-    '..###..',
-    '.#...#.',
-    '.#.....',
-    '#######',
-    '###.###',
-    '###.###',
-    '#######',
+    '...#####...',
+    '..#.....#..',
+    '..#........',
+    '..#........',
+    '.#########.',
+    '.#########.',
+    '.####.####.',
+    '.####.####.',
+    '.####.####.',
+    '.#########.',
+    '.#########.',
   ]);
 
   static const volumeOff = PixelGlyph._([
-    '..#....',
-    '.##....',
-    '###.#.#',
-    '###..#.',
-    '###.#.#',
-    '.##....',
-    '..#....',
+    '....#......',
+    '...##......',
+    '..###......',
+    '#####.#...#',
+    '#####..#.#.',
+    '#####...#..',
+    '#####..#.#.',
+    '#####.#...#',
+    '..###......',
+    '...##......',
+    '....#......',
   ]);
 
   /// A star: a user's score or rating.
@@ -427,9 +583,9 @@ class PixelGlyph {
 /// [IconTheme] like [Icon].
 ///
 /// [size] is the glyph's height; a wider glyph is wider in proportion.
-/// Pixels are whole logical pixels, so the glyph may be a little smaller
-/// than [size]; it stays centred. With [fineGrain] they are whole device
-/// pixels instead, for a size between multiples of seven on a dense screen.
+/// Cells snap to whole device pixels whenever an integer cell fills at least
+/// 85% of [size], and otherwise scale uniformly so symmetric strokes keep equal
+/// thickness on 1× displays.
 ///
 /// With [fill], a share from 0 to 1, the glyph shows progress: that share
 /// of its pixels, from the bottom row up, is in [color], the rest in
@@ -440,7 +596,6 @@ class PixelIcon extends StatelessWidget {
     this.size,
     this.color,
     this.semanticLabel,
-    this.fineGrain = false,
     this.fill,
     this.trackColor,
     super.key,
@@ -450,7 +605,6 @@ class PixelIcon extends StatelessWidget {
   final double? size;
   final Color? color;
   final String? semanticLabel;
-  final bool fineGrain;
   final double? fill;
 
   /// The unfilled pixels; [color] at a third of its opacity when unset.
@@ -478,9 +632,7 @@ class PixelIcon extends StatelessWidget {
             fill: fill?.clamp(0.0, 1.0),
             trackColor: trackColor ?? color.withValues(alpha: color.a / 3),
             size: size,
-            pixelRatio: fineGrain
-                ? MediaQuery.maybeDevicePixelRatioOf(context) ?? 1
-                : 1,
+            pixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
           ),
         ),
       ),
@@ -512,19 +664,32 @@ class _PixelGlyphPainter extends CustomPainter {
   /// input decoration does), and the glyph keeps to this size, centred.
   final double size;
 
-  /// What a cell is a whole number of: 1 for logical pixels, the device's
-  /// ratio for its own.
+  /// Device pixel ratio used to snap uniform integer cells to physical pixels.
   final double pixelRatio;
 
   @override
   void paint(Canvas canvas, Size canvasSize) {
     double snap(double value) =>
         (value * pixelRatio).roundToDouble() / pixelRatio;
-    final cell = snap(size / glyph.height).clamp(1 / pixelRatio, 64.0);
-    final origin = Offset(
-      snap((canvasSize.width - cell * glyph.width) / 2),
-      snap((canvasSize.height - cell * glyph.height) / 2),
-    );
+    final targetPhysical = size * pixelRatio;
+    final flooredCell = (targetPhysical / glyph.height).floor();
+    // Use a uniform whole-device-pixel cell whenever it fills at least 85% of
+    // the requested size; otherwise scale uniformly with anti-aliasing so
+    // symmetric strokes stay equal in thickness instead of alternating 1/2 px.
+    final useUniformCell =
+        flooredCell >= 1 && flooredCell * glyph.height >= targetPhysical * 0.85;
+    final cell = useUniformCell
+        ? flooredCell / pixelRatio
+        : size / glyph.height;
+    final origin = useUniformCell
+        ? Offset(
+            snap((canvasSize.width - cell * glyph.width) / 2),
+            snap((canvasSize.height - cell * glyph.height) / 2),
+          )
+        : Offset(
+            (canvasSize.width - cell * glyph.width) / 2,
+            (canvasSize.height - cell * glyph.height) / 2,
+          );
     // Bottom row first, so a fill rises through the glyph.
     final lit = [
       for (var y = glyph.height - 1; y >= 0; y--)
@@ -547,8 +712,18 @@ class _PixelGlyphPainter extends CustomPainter {
       );
     }
     canvas
-      ..drawPath(track, Paint()..color = trackColor)
-      ..drawPath(path, Paint()..color = color);
+      ..drawPath(
+        track,
+        Paint()
+          ..color = trackColor
+          ..isAntiAlias = !useUniformCell,
+      )
+      ..drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..isAntiAlias = !useUniformCell,
+      );
   }
 
   @override

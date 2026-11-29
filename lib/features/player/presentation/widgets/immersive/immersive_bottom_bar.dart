@@ -611,11 +611,7 @@ class _NextHint extends StatelessWidget {
                   ? 'player_floating_next_button'
                   : 'player_next_file_button',
             ),
-            glyph: PixelIcon(
-              PixelGlyph.skipNext,
-              size: metrics.barGlyph,
-              fineGrain: metrics.touch,
-            ),
+            glyph: PixelIcon(PixelGlyph.skipNext, size: metrics.barGlyph),
             color: active ? accent : null,
             iconSize: metrics.barGlyph,
             size: floating ? const Size.square(48) : metrics.barButton,
@@ -651,7 +647,7 @@ class _BarButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _GlyphButton(
-      glyph: PixelIcon(glyph, key: ValueKey(glyph), fineGrain: metrics.touch),
+      glyph: PixelIcon(glyph, key: ValueKey(glyph)),
       iconSize: metrics.barGlyph,
       size: metrics.barButton,
       label: label,

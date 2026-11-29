@@ -298,7 +298,6 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
                                   key: ValueKey(glyph),
                                   size: 21,
                                   color: color,
-                                  fineGrain: true,
                                 ),
                               ),
                             ),

@@ -70,7 +70,6 @@ class ReleaseDownloadGlyph extends StatelessWidget {
     return PixelIcon(
       glyph,
       size: size,
-      fineGrain: compact,
       color: color,
       fill: item.status == DownloadStatus.downloading
           ? item.progressUntilCompleted

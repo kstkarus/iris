@@ -105,7 +105,6 @@ class _BrightnessSliderState extends State<_BrightnessSlider> {
                     PixelGlyph.brightness,
                     size: _BrightnessSlider._glyphSize,
                     color: Colors.white,
-                    fineGrain: true,
                   ),
                 ),
                 const SizedBox(height: _BrightnessSlider._gap),

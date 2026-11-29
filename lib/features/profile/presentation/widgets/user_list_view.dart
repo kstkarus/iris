@@ -1172,7 +1172,6 @@ class _StarScore extends StatelessWidget {
             PixelIcon(
               PixelGlyph.star,
               size: 11,
-              fineGrain: true,
               color: scheme.onSurface.withValues(alpha: 0.85),
             ),
             const SizedBox(width: 4),
