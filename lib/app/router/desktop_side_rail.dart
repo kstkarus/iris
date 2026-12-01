@@ -1,9 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:iris/entities/watch_progress/presentation/watch_progress_cubit.dart';
 import 'package:iris/features/anime_details/domain/repositories/anime_details_repository.dart';
-import 'package:iris/features/anime_list/presentation/widgets/continue_watching_button.dart';
+import 'package:iris/features/anime_list/presentation/widgets/continue_watching_rail.dart';
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_row.dart';
 import 'package:iris/features/settings/presentation/widgets/settings_icon_button.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
@@ -11,6 +13,7 @@ import 'package:iris/shared/widgets/active_layer.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 import 'package:iris/shared/widgets/dither_transition.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
+import 'package:iris/shared/widgets/rail_tooltip.dart';
 import 'package:iris/shared/widgets/search_field.dart';
 import 'package:iris/shared/widgets/signal_badge.dart';
 
@@ -42,6 +45,11 @@ class DesktopSideRail extends StatelessWidget {
   static const _sectionHeight = 44.0;
   static const _sectionGap = 4.0;
   static const _indicatorHeight = 22.0;
+  static const _dividerHeight = 25.0; // 12 + 1 + 12
+  static const _bottomPadding = 16.0;
+  static const _settingsGap = 12.0;
+  static const _settingsHeight = 48.0;
+  static const _continueBreathingRoom = 16.0;
 
   final String appName;
   final List<String> labels;
@@ -55,6 +63,33 @@ class DesktopSideRail extends StatelessWidget {
   final Key wordmarkKey;
   final Key downloadsSignalKey;
   final Key settingsButtonKey;
+
+  int _maxContinuePosters(double maxHeight, double pageTop) {
+    final sectionsHeight =
+        labels.length * _sectionHeight +
+        math.max(0, labels.length - 1) * _sectionGap;
+    final fixedHeight =
+        pageTop +
+        _bottomPadding +
+        SearchField.height +
+        _dividerHeight +
+        sectionsHeight +
+        _dividerHeight +
+        ContinueWatchingRail.triggerHeight +
+        _settingsGap +
+        _settingsHeight +
+        _continueBreathingRoom;
+    final available = maxHeight - fixedHeight;
+    if (available <= 0) return 0;
+    const step = ContinueWatchingRail.tileHeight + ContinueWatchingRail.tileGap;
+    final count =
+        ((available -
+                    ContinueWatchingRail.triggerGap +
+                    ContinueWatchingRail.tileGap) /
+                step)
+            .floor();
+    return count.clamp(0, ContinueWatchingRail.maxVisiblePosters);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,97 +105,116 @@ class DesktopSideRail extends StatelessWidget {
         selectedIndex * (_sectionHeight + _sectionGap) +
         (_sectionHeight - _indicatorHeight) / 2;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: railSurface,
-        border: Border(
-          right: isRtl
-              ? BorderSide.none
-              : BorderSide(color: scheme.outlineVariant),
-          left: isRtl
-              ? BorderSide(color: scheme.outlineVariant)
-              : BorderSide.none,
+    return RailTooltipGroup(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: railSurface,
+          border: Border(
+            right: isRtl
+                ? BorderSide.none
+                : BorderSide(color: scheme.outlineVariant),
+            left: isRtl
+                ? BorderSide(color: scheme.outlineVariant)
+                : BorderSide.none,
+          ),
         ),
-      ),
-      child: SafeArea(
-        left: !isRtl,
-        right: isRtl,
-        child: SizedBox(
-          width: width,
-          child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: Padding(
-                    padding: EdgeInsets.only(top: pageTop, bottom: 16),
-                    child: Column(
-                      children: [
-                        _RailBrand(
-                          key: wordmarkKey,
-                          appName: appName,
-                          onTap: onHome,
+        child: SafeArea(
+          left: !isRtl,
+          right: isRtl,
+          child: SizedBox(
+            width: width,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final maxPosters = _maxContinuePosters(
+                  constraints.maxHeight,
+                  pageTop,
+                );
+                return SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: IntrinsicHeight(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: pageTop,
+                          bottom: _bottomPadding,
                         ),
-                        const _RailDivider(verticalPadding: 12),
-                        Stack(
+                        child: Column(
                           children: [
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
+                            _RailBrand(
+                              key: wordmarkKey,
+                              appName: appName,
+                              onTap: onHome,
+                            ),
+                            const _RailDivider(verticalPadding: 12),
+                            Stack(
                               children: [
-                                for (
-                                  var index = 0;
-                                  index < labels.length;
-                                  index++
-                                ) ...[
-                                  if (index > 0)
-                                    const SizedBox(height: _sectionGap),
-                                  _RailSectionButton(
-                                    glyph: _sectionGlyphs[index],
-                                    label: labels[index],
-                                    selected: index == selectedIndex,
-                                    signal: index == signalIndex,
-                                    signalLabel: index == signalIndex
-                                        ? downloadsSignalLabel
-                                        : null,
-                                    signalKey: index == signalIndex
-                                        ? downloadsSignalKey
-                                        : null,
-                                    onTap: () => onSelected(index),
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (
+                                      var index = 0;
+                                      index < labels.length;
+                                      index++
+                                    ) ...[
+                                      if (index > 0)
+                                        const SizedBox(height: _sectionGap),
+                                      _RailSectionButton(
+                                        glyph: _sectionGlyphs[index],
+                                        label: labels[index],
+                                        selected: index == selectedIndex,
+                                        signal: index == signalIndex,
+                                        signalLabel: index == signalIndex
+                                            ? downloadsSignalLabel
+                                            : null,
+                                        signalKey: index == signalIndex
+                                            ? downloadsSignalKey
+                                            : null,
+                                        onTap: () => onSelected(index),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                // One vertical marker that travels to the
+                                // chosen section, matching the mobile bottom
+                                // bar.
+                                AnimatedPositionedDirectional(
+                                  start: 0,
+                                  top: indicatorTop,
+                                  duration: _markerDuration(context),
+                                  curve: Curves.easeOutCubic,
+                                  child: ExcludeSemantics(
+                                    child: SizedBox(
+                                      width: 2,
+                                      height: _indicatorHeight,
+                                      child: ColoredBox(
+                                        color: scheme.onSurface,
+                                      ),
+                                    ),
                                   ),
-                                ],
+                                ),
                               ],
                             ),
-                            // One vertical marker that travels to the chosen
-                            // section, matching the mobile bottom bar.
-                            AnimatedPositionedDirectional(
-                              start: 0,
-                              top: indicatorTop,
-                              duration: _markerDuration(context),
-                              curve: Curves.easeOutCubic,
-                              child: ExcludeSemantics(
-                                child: SizedBox(
-                                  width: 2,
-                                  height: _indicatorHeight,
-                                  child: ColoredBox(color: scheme.onSurface),
-                                ),
-                              ),
+                            _RailContinueSlot(
+                              detailsRepository: detailsRepository,
+                              maxPosters: maxPosters,
+                            ),
+                            const Spacer(),
+                            const SizedBox(height: _settingsGap),
+                            SettingsIconButton(
+                              key: settingsButtonKey,
+                              inTopBar: true,
+                              onPressed: onOpenSettings,
                             ),
                           ],
                         ),
-                        _RailContinueSlot(detailsRepository: detailsRepository),
-                        const Spacer(),
-                        const SizedBox(height: 12),
-                        SettingsIconButton(
-                          key: settingsButtonKey,
-                          inTopBar: true,
-                          onPressed: onOpenSettings,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
         ),
@@ -170,9 +224,13 @@ class DesktopSideRail extends StatelessWidget {
 }
 
 class _RailContinueSlot extends StatelessWidget {
-  const _RailContinueSlot({required this.detailsRepository});
+  const _RailContinueSlot({
+    required this.detailsRepository,
+    required this.maxPosters,
+  });
 
   final AnimeDetailsRepository? detailsRepository;
+  final int maxPosters;
 
   @override
   Widget build(BuildContext context) {
@@ -182,6 +240,7 @@ class _RailContinueSlot extends StatelessWidget {
     return _AnimatedRailContinueSlot(
       visible: visible,
       detailsRepository: detailsRepository,
+      maxPosters: maxPosters,
     );
   }
 }
@@ -190,10 +249,12 @@ class _AnimatedRailContinueSlot extends StatefulWidget {
   const _AnimatedRailContinueSlot({
     required this.visible,
     required this.detailsRepository,
+    required this.maxPosters,
   });
 
   final bool visible;
   final AnimeDetailsRepository? detailsRepository;
+  final int maxPosters;
 
   @override
   State<_AnimatedRailContinueSlot> createState() =>
@@ -266,9 +327,9 @@ class _AnimatedRailContinueSlotState extends State<_AnimatedRailContinueSlot>
               mainAxisSize: MainAxisSize.min,
               children: [
                 const _RailDivider(verticalPadding: 12),
-                ContinueWatchingButton(
+                ContinueWatchingRail(
                   repository: widget.detailsRepository,
-                  inRail: true,
+                  maxPosters: widget.maxPosters,
                 ),
               ],
             ),
@@ -308,19 +369,28 @@ class _RailBrand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return IconButton(
-      tooltip: appName,
-      onPressed: onTap,
-      padding: EdgeInsets.zero,
-      style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(42, SearchField.height)),
-        fixedSize: const WidgetStatePropertyAll(Size(42, SearchField.height)),
-        foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
-        overlayColor: WidgetStatePropertyAll(
-          scheme.onSurface.withValues(alpha: 0.08),
+    return Semantics(
+      label: appName,
+      child: RailTooltip(
+        message: appName,
+        child: IconButton(
+          onPressed: onTap,
+          padding: EdgeInsets.zero,
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(
+              Size(42, SearchField.height),
+            ),
+            fixedSize: const WidgetStatePropertyAll(
+              Size(42, SearchField.height),
+            ),
+            foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
+            overlayColor: WidgetStatePropertyAll(
+              scheme.onSurface.withValues(alpha: 0.08),
+            ),
+          ),
+          icon: PixelIcon(PixelGlyph.eye, size: 17, color: scheme.onSurface),
         ),
       ),
-      icon: PixelIcon(PixelGlyph.eye, size: 17, color: scheme.onSurface),
     );
   }
 }
@@ -395,9 +465,8 @@ class _RailSectionButtonState extends State<_RailSectionButton> {
           selected: selected,
           button: true,
           label: semanticLabel,
-          child: Tooltip(
+          child: RailTooltip(
             message: semanticLabel,
-            excludeFromSemantics: true,
             child: SizedBox(
               width: 42,
               height: 40,

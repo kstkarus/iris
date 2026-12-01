@@ -260,6 +260,22 @@ class PixelGlyph {
     '...#.......',
   ]);
 
+  /// A framed screen with a play triangle and a partial progress bar below:
+  /// Continue Watching.
+  static const continueWatching = PixelGlyph._([
+    '###########',
+    '#.........#',
+    '#...#.....#',
+    '#...###...#',
+    '#...####..#',
+    '#...###...#',
+    '#...#.....#',
+    '#.........#',
+    '###########',
+    '...........',
+    '######.....',
+  ]);
+
   static const pause = PixelGlyph._([
     '.###...###.',
     '.###...###.',

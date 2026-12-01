@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/gestures.dart' show PointerDeviceKind, kBackMouseButton;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kBackMouseButton, kSecondaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,7 @@ import 'package:iris/features/anime_list/presentation/bloc/anime_list_bloc.dart'
 import 'package:iris/features/anime_list/domain/entities/anime_list_query.dart';
 import 'package:iris/features/anime_list/presentation/widgets/anime_list_view.dart';
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_button.dart';
+import 'package:iris/features/anime_list/presentation/widgets/continue_watching_rail.dart';
 import 'package:iris/features/profile/presentation/pages/profile_page.dart';
 import 'package:iris/features/settings/presentation/pages/settings_page.dart';
 import 'package:iris/features/settings/presentation/widgets/animejoy_account_section.dart';
@@ -1061,6 +1063,8 @@ void main() {
         find.descendant(of: rail, matching: continueButton),
         findsOneWidget,
       );
+      final poster = find.byKey(ContinueWatchingRail.posterKey('anime:5114'));
+      expect(poster, findsOneWidget);
 
       // Still reachable after switching to Downloads and opens cleanly.
       await tester.tap(
@@ -1467,6 +1471,136 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(AnimejoyAccountSection.loginFieldKey), findsOneWidget);
       expect(navBar.hitTestable(), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'rail Continue Watching caps at 3 posters with +N overflow, supports '
+    '1-click resume, right-click menu, and collapses on short windows',
+    (tester) async {
+      await pumpMockApp(tester, size: TestWindowSizes.desktop);
+      final rail = find.byKey(AppShellPage.sideRailKey);
+      final repo = serviceLocator<WatchProgressRepository>();
+      for (var i = 1; i <= 5; i++) {
+        await repo.save(
+          WatchProgress(
+            torrentKey: 'magnet-$i',
+            fileIndex: 0,
+            fileName: 'Anime $i - 01.mkv',
+            magnet:
+                'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef0123456$i',
+            sourceTitle: 'Subs',
+            position: const Duration(minutes: 5),
+            duration: const Duration(minutes: 24),
+            updatedAt: DateTime(2026, 1, i),
+            animeId: '$i',
+            animeTitle: 'Title $i',
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+
+      // Shows newest 3 posters (5, 4, 3) plus "+2" overflow trigger.
+      expect(
+        find.byKey(ContinueWatchingRail.posterKey('anime:5')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(ContinueWatchingRail.posterKey('anime:4')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(ContinueWatchingRail.posterKey('anime:3')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(ContinueWatchingRail.posterKey('anime:2')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: rail, matching: find.text('+2')),
+        findsOneWidget,
+      );
+
+      // Right-click on a poster opens the context menu and removes it.
+      final poster5 = find.byKey(ContinueWatchingRail.posterKey('anime:5'));
+      await tester.tap(poster5, buttons: kSecondaryMouseButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Open anime'), findsOneWidget);
+      await tester.tap(find.text('Remove from list'));
+      await tester.pumpAndSettle();
+      expect(poster5, findsNothing);
+      expect(
+        find.descendant(of: rail, matching: find.text('+1')),
+        findsOneWidget,
+      );
+
+      // Left-click on a poster resumes playback directly in 1 click.
+      final poster4 = find.byKey(ContinueWatchingRail.posterKey('anime:4'));
+      await tester.tap(poster4);
+      final playerSurface = find.byKey(const Key('mock_player_surface'));
+      await pumpUntilVisible(tester, playerSurface);
+      await tester.pumpAndSettle();
+      expect(playerSurface, findsOneWidget);
+      await tester.tap(find.byKey(const Key('player_back_button')));
+      await tester.pumpAndSettle();
+      expect(playerSurface, findsNothing);
+
+      // Short window collapses posters to the single history icon button.
+      setTestWindowSize(tester, const Size(844, 390));
+      await tester.pumpAndSettle();
+      expect(poster4, findsNothing);
+      expect(
+        find.descendant(
+          of: rail,
+          matching: find.byKey(ContinueWatchingButton.buttonKey),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'desktop side rail tooltips open to the right and switch warmly between '
+    'items',
+    (tester) async {
+      await pumpMockApp(tester, size: TestWindowSizes.desktop);
+      final rail = find.byKey(AppShellPage.sideRailKey);
+      final railRect = tester.getRect(rail);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      addTearDown(mouse.removePointer);
+
+      final downloads = find.descendant(
+        of: rail,
+        matching: find.byTooltip('Downloads'),
+      );
+      final profile = find.descendant(
+        of: rail,
+        matching: find.byTooltip('Profile'),
+      );
+
+      await mouse.moveTo(tester.getCenter(downloads));
+      await tester.pump(const Duration(milliseconds: 360));
+      await tester.pumpAndSettle();
+      final downloadsLabel = find.text('Downloads');
+      expect(downloadsLabel, findsOneWidget);
+      expect(tester.getRect(downloadsLabel).left, greaterThan(railRect.right));
+
+      // Moving directly to an adjacent rail item switches immediately (warm).
+      await mouse.moveTo(tester.getCenter(profile));
+      await tester.pump();
+      expect(find.text('Profile'), findsOneWidget);
+      expect(
+        tester.getRect(find.text('Profile')).left,
+        greaterThan(railRect.right),
+      );
+
+      await mouse.moveTo(const Offset(500, 500));
+      await tester.pumpAndSettle();
+      expect(find.text('Profile'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

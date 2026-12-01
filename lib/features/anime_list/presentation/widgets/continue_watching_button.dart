@@ -12,13 +12,86 @@ import 'package:iris/features/anime_list/presentation/cubit/continue_watching_po
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_row.dart';
 import 'package:iris/features/player/presentation/models/anime_player_source_args.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
-import 'package:iris/shared/widgets/adaptive/show_adaptive_sheet.dart';
 import 'package:iris/shared/theme/inverse_theme.dart';
+import 'package:iris/shared/widgets/adaptive/show_adaptive_sheet.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 import 'package:iris/shared/widgets/checked_menu_item.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
+import 'package:iris/shared/widgets/rail_tooltip.dart';
 import 'package:iris/shared/widgets/search_field.dart';
+
+/// Opens the release picker/player for a Continue Watching entry inside the
+/// active shell branch.
+void openContinueWatchingEpisode(BuildContext context, WatchProgress progress) {
+  context.pushInCurrentBranch(
+    'torrent-stream-files',
+    extra: AnimePlayerSourceArgs.resume(progress),
+  );
+}
+
+/// Opens the linked anime page for a Continue Watching entry inside the active
+/// shell branch.
+void openContinueWatchingAnime(BuildContext context, WatchProgress progress) {
+  if (!progress.hasAnime) return;
+  context.pushInCurrentBranch(
+    'anime-details',
+    pathParameters: {'id': progress.animeId},
+  );
+}
+
+/// Collects already-loaded catalog poster URLs when a catalog bloc is in scope.
+Map<String, String> knownCatalogPosters(BuildContext context) => {
+  for (final item in context.read<AnimeListBloc?>()?.state.items ?? const [])
+    if (item.anime.posterUrl.isNotEmpty) item.anime.id: item.anime.posterUrl,
+};
+
+/// Shared Continue Watching history list rendered inside both the desktop
+/// popover and the compact phone sheet.
+class ContinueWatchingHistoryContents extends StatelessWidget {
+  const ContinueWatchingHistoryContents({
+    required this.onOpen,
+    required this.onOpenAnime,
+    required this.onEmpty,
+    super.key,
+  });
+
+  final ValueChanged<WatchProgress> onOpen;
+  final ValueChanged<WatchProgress> onOpenAnime;
+  final VoidCallback onEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<WatchProgressCubit, List<WatchProgress>>(
+      listener: (_, history) {
+        if (continueWatchingItems(history).isEmpty) onEmpty();
+      },
+      child: Builder(
+        builder: (context) {
+          final items = continueWatchingItems(context.watchWatchProgress());
+          final posters =
+              context.watch<ContinueWatchingPostersCubit?>()?.state ??
+              const <String, String>{};
+          return SingleChildScrollView(
+            primary: false,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: ContinueWatchingRow(
+                items: items,
+                posters: posters,
+                onOpen: onOpen,
+                onOpenAnime: onOpenAnime,
+                onRemove: (progress) => context
+                    .read<WatchProgressCubit>()
+                    .dismissFromContinueWatching(progress),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
 
 class ContinueWatchingButton extends StatefulWidget {
   const ContinueWatchingButton({
@@ -74,14 +147,10 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
     final items = continueWatchingItems(
       context.read<WatchProgressCubit>().state,
     );
-    final known = <String, String>{
-      for (final item
-          in context.read<AnimeListBloc?>()?.state.items ?? const [])
-        if (item.anime.posterUrl.isNotEmpty)
-          item.anime.id: item.anime.posterUrl,
-    };
     final posters = _posters;
-    if (posters != null) unawaited(posters.load(items, known));
+    if (posters != null) {
+      unawaited(posters.load(items, knownCatalogPosters(context)));
+    }
   }
 
   Widget _contents(VoidCallback close) {
@@ -90,21 +159,15 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
         BlocProvider.value(value: context.read<WatchProgressCubit>()),
         if (_posters case final posters?) BlocProvider.value(value: posters),
       ],
-      child: _HistoryContents(
+      child: ContinueWatchingHistoryContents(
         onEmpty: close,
         onOpen: (progress) {
           close();
-          context.pushInCurrentBranch(
-            'torrent-stream-files',
-            extra: AnimePlayerSourceArgs.resume(progress),
-          );
+          openContinueWatchingEpisode(context, progress);
         },
         onOpenAnime: (progress) {
           close();
-          context.pushInCurrentBranch(
-            'anime-details',
-            pathParameters: {'id': progress.animeId},
-          );
+          openContinueWatchingAnime(context, progress);
         },
       ),
     );
@@ -128,15 +191,14 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
     final rule = DetailLayout.ruleColor(scheme);
     final label = AppLocalizations.of(context).continueWatchingTitle;
     final icon = PixelIcon(
-      PixelGlyph.play,
-      size: inRail ? 15 : 16,
+      PixelGlyph.continueWatching,
+      size: inRail ? 16 : 16,
       color: inRail ? null : scheme.onSurface.withValues(alpha: 0.85),
     );
-    Widget button(VoidCallback onPressed) {
+    Widget button(VoidCallback onPressed, {bool menuOpen = false}) {
       if (inRail) {
-        return IconButton(
+        final railButton = IconButton(
           key: ContinueWatchingButton.buttonKey,
-          tooltip: label,
           onPressed: onPressed,
           padding: EdgeInsets.zero,
           style: ButtonStyle(
@@ -158,6 +220,14 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
             overlayColor: const WidgetStatePropertyAll(Colors.transparent),
           ),
           icon: icon,
+        );
+        return Semantics(
+          label: label,
+          child: RailTooltip(
+            message: label,
+            enabled: !menuOpen,
+            child: railButton,
+          ),
         );
       }
       return compact
@@ -212,51 +282,8 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
           child: Focus(autofocus: true, child: _contents(_menu.close)),
         ),
       ],
-      builder: (_, controller, _) => button(controller.toggle),
-    );
-  }
-}
-
-class _HistoryContents extends StatelessWidget {
-  const _HistoryContents({
-    required this.onOpen,
-    required this.onOpenAnime,
-    required this.onEmpty,
-  });
-
-  final ValueChanged<WatchProgress> onOpen;
-  final ValueChanged<WatchProgress> onOpenAnime;
-  final VoidCallback onEmpty;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocListener<WatchProgressCubit, List<WatchProgress>>(
-      listener: (_, history) {
-        if (continueWatchingItems(history).isEmpty) onEmpty();
-      },
-      child: Builder(
-        builder: (context) {
-          final items = continueWatchingItems(context.watchWatchProgress());
-          final posters =
-              context.watch<ContinueWatchingPostersCubit?>()?.state ??
-              const <String, String>{};
-          return SingleChildScrollView(
-            primary: false,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: ContinueWatchingRow(
-                items: items,
-                posters: posters,
-                onOpen: onOpen,
-                onOpenAnime: onOpenAnime,
-                onRemove: (progress) => context
-                    .read<WatchProgressCubit>()
-                    .dismissFromContinueWatching(progress),
-              ),
-            ),
-          );
-        },
-      ),
+      builder: (_, controller, _) =>
+          button(controller.toggle, menuOpen: controller.isOpen),
     );
   }
 }

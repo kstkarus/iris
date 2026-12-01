@@ -1,6 +1,4 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'package:iris/features/anime_details/domain/entities/related_anime.dart';
 import 'package:iris/features/anime_details/presentation/models/anime_details_preview.dart';
@@ -17,6 +15,7 @@ import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/models/details_description.dart';
 import 'package:iris/shared/widgets/adaptive/adaptive_content_width.dart';
 import 'package:iris/shared/widgets/adaptive/desktop_dossier_metrics.dart';
+import 'package:iris/shared/widgets/adaptive/rail_scroll_forwarder.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
@@ -68,50 +67,6 @@ class _AnimeDetailsDesktopLayoutState extends State<AnimeDetailsDesktopLayout> {
     _mainScroll.dispose();
     _railScroll.dispose();
     super.dispose();
-  }
-
-  void _forwardWheelToMain(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent) return;
-    if (widget.rightStepOverride != null) return;
-    if (_railScroll.positions.length != 1 || _mainScroll.positions.isEmpty) {
-      return;
-    }
-    final rail = _railScroll.position;
-    final railPixels = rail.pixels.clamp(
-      rail.minScrollExtent,
-      rail.maxScrollExtent,
-    );
-    final flipAxes =
-        event.kind == PointerDeviceKind.mouse &&
-        HardwareKeyboard.instance.logicalKeysPressed.any(
-          ScrollConfiguration.of(context).pointerAxisModifiers.contains,
-        );
-    final delta = flipAxes ? event.scrollDelta.dx : event.scrollDelta.dy;
-    final railDelta = delta.clamp(
-      rail.minScrollExtent - railPixels,
-      rail.maxScrollExtent - railPixels,
-    );
-    final remainder = delta - railDelta;
-    if (remainder == 0) return;
-
-    // During a rapid Overview -> Step -> Overview switch, DitherSwitcher may
-    // briefly keep the outgoing overview mounted; target the newest position.
-    final main = _mainScroll.positions.last;
-    final next = (main.pixels + remainder).clamp(
-      main.minScrollExtent,
-      main.maxScrollExtent,
-    );
-    if (next == main.pixels) return;
-
-    if (railDelta != 0) {
-      // The rail has already claimed this event and will use its share.
-      main.pointerScroll(remainder);
-    } else {
-      GestureBinding.instance.pointerSignalResolver.register(event, (_) {
-        main.pointerScroll(remainder);
-        event.respond(allowPlatformDefault: false);
-      });
-    }
   }
 
   @override
@@ -228,8 +183,10 @@ class _AnimeDetailsDesktopLayoutState extends State<AnimeDetailsDesktopLayout> {
       children: [
         SizedBox(
           width: posterWidth,
-          child: Listener(
-            onPointerSignal: _forwardWheelToMain,
+          child: RailScrollForwarder(
+            railController: _railScroll,
+            targetController: _mainScroll,
+            enabled: rightOverride == null,
             // ListView keeps SingleChildScrollView unique for the main column.
             child: ListView(
               controller: _railScroll,

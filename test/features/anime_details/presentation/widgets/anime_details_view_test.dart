@@ -407,6 +407,149 @@ void main() {
     expect(mainPosition.pixels, closeTo(24, 0.01));
   });
 
+  testWidgets(
+    'trackpad scroll over overflowing desktop rail continues in main column',
+    (tester) async {
+      setTestWindowSize(tester, const Size(1280, 420));
+      await _pumpPage(tester);
+
+      final rail = find.byType(ListView);
+      final railPosition = tester.widget<ListView>(rail).controller!.position;
+      final mainPosition = tester
+          .widget<SingleChildScrollView>(
+            find.byKey(const Key('anime_details_scroll')),
+          )
+          .controller!
+          .position;
+      final bottom = railPosition.maxScrollExtent;
+      expect(bottom, greaterThan(12));
+
+      final center = tester.getCenter(rail);
+      var stamp = const Duration(milliseconds: 10);
+      await tester.sendEventToBinding(
+        PointerPanZoomStartEvent(
+          pointer: 1,
+          position: center,
+          timeStamp: stamp,
+        ),
+      );
+      await tester.pump();
+
+      // Drag past the drag-slop and past the rail's bottom in two steps.
+      var pan = Offset.zero;
+      Future<void> panBy(Offset delta) async {
+        pan += delta;
+        stamp += const Duration(milliseconds: 16);
+        await tester.sendEventToBinding(
+          PointerPanZoomUpdateEvent(
+            pointer: 1,
+            position: center,
+            pan: pan,
+            panDelta: delta,
+            timeStamp: stamp,
+          ),
+        );
+        await tester.pump();
+      }
+
+      await panBy(const Offset(0, -30));
+      await panBy(Offset(0, -(bottom + 40)));
+      expect(railPosition.pixels, closeTo(bottom, 0.01));
+      expect(mainPosition.pixels, greaterThan(20));
+
+      final scrolledDown = mainPosition.pixels;
+      await panBy(Offset(0, bottom + 60));
+      expect(railPosition.pixels, closeTo(0, 0.01));
+      expect(mainPosition.pixels, lessThan(scrolledDown));
+
+      stamp += const Duration(milliseconds: 16);
+      await tester.sendEventToBinding(
+        PointerPanZoomEndEvent(pointer: 1, position: center, timeStamp: stamp),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'trackpad scroll over non-overflowing desktop rail scrolls main column '
+    'and ignores pinch or horizontal swipes',
+    (tester) async {
+      setTestWindowSize(tester, const Size(1280, 1100));
+      await _pumpPage(tester);
+
+      final rail = find.byType(ListView);
+      final railPosition = tester.widget<ListView>(rail).controller!.position;
+      final mainPosition = tester
+          .widget<SingleChildScrollView>(
+            find.byKey(const Key('anime_details_scroll')),
+          )
+          .controller!
+          .position;
+      expect(railPosition.maxScrollExtent, 0);
+      expect(mainPosition.maxScrollExtent, greaterThan(40));
+
+      final center = tester.getCenter(rail);
+      // Pinch-to-zoom should not scroll.
+      await tester.sendEventToBinding(
+        PointerPanZoomStartEvent(
+          pointer: 2,
+          position: center,
+          timeStamp: const Duration(milliseconds: 10),
+        ),
+      );
+      await tester.sendEventToBinding(
+        PointerPanZoomUpdateEvent(
+          pointer: 2,
+          position: center,
+          pan: const Offset(0, -40),
+          panDelta: const Offset(0, -40),
+          scale: 1.2,
+          timeStamp: const Duration(milliseconds: 26),
+        ),
+      );
+      await tester.sendEventToBinding(
+        PointerPanZoomEndEvent(
+          pointer: 2,
+          position: center,
+          timeStamp: const Duration(milliseconds: 42),
+        ),
+      );
+      await tester.pump();
+      expect(mainPosition.pixels, 0);
+
+      // Vertical trackpad scroll forwards directly to the right column.
+      await tester.sendEventToBinding(
+        PointerPanZoomStartEvent(
+          pointer: 3,
+          position: center,
+          timeStamp: const Duration(milliseconds: 100),
+        ),
+      );
+      await tester.sendEventToBinding(
+        PointerPanZoomUpdateEvent(
+          pointer: 3,
+          position: center,
+          pan: const Offset(0, -60),
+          panDelta: const Offset(0, -60),
+          timeStamp: const Duration(milliseconds: 116),
+        ),
+      );
+      await tester.sendEventToBinding(
+        PointerPanZoomEndEvent(
+          pointer: 3,
+          position: center,
+          timeStamp: const Duration(milliseconds: 132),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(mainPosition.pixels, greaterThan(0));
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('collapses empty description smoothly without layout error', (
     tester,
   ) async {

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:iris/features/app_update/presentation/cubit/app_update_cubit.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
+import 'package:iris/shared/widgets/rail_tooltip.dart';
 import 'package:iris/shared/widgets/signal_badge.dart';
 
 class SettingsIconButton extends StatelessWidget {
@@ -31,9 +32,10 @@ class SettingsIconButton extends StatelessWidget {
     final tooltip = hasDismissedUpdate
         ? '$baseTooltip · ${l10n.settingsUpdateAvailableHint}'
         : baseTooltip;
-    return IconButton(
+    final inRail = inTopBar && RailTooltipGroup.maybeOf(context) != null;
+    final button = IconButton(
       onPressed: onPressed,
-      tooltip: tooltip,
+      tooltip: inRail ? null : tooltip,
       padding: EdgeInsets.zero,
       alignment: inTopBar ? Alignment.center : AlignmentDirectional.centerEnd,
       icon: SignalBadge(
@@ -58,6 +60,11 @@ class SettingsIconButton extends StatelessWidget {
             ? null
             : const WidgetStatePropertyAll(Colors.transparent),
       ),
+    );
+    if (!inRail) return button;
+    return Semantics(
+      label: tooltip,
+      child: RailTooltip(message: tooltip, gap: 11, child: button),
     );
   }
 }

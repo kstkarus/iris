@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'package:iris/entities/anime/domain/anime_summary.dart';
@@ -9,6 +8,7 @@ import 'package:iris/features/characters/presentation/widgets/character_sections
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/widgets/adaptive/adaptive_content_width.dart';
 import 'package:iris/shared/widgets/adaptive/desktop_dossier_metrics.dart';
+import 'package:iris/shared/widgets/adaptive/rail_scroll_forwarder.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
@@ -49,18 +49,6 @@ class _CharacterDesktopLayoutState extends State<CharacterDesktopLayout> {
     super.dispose();
   }
 
-  void _forwardWheelToMain(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent) return;
-    if (!_railScroll.hasClients || !_mainScroll.hasClients) return;
-    if (_railScroll.position.maxScrollExtent > 0) return;
-    final position = _mainScroll.position;
-    final next = (position.pixels + event.scrollDelta.dy).clamp(
-      position.minScrollExtent,
-      position.maxScrollExtent,
-    );
-    if (next != position.pixels) position.jumpTo(next);
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -73,8 +61,9 @@ class _CharacterDesktopLayoutState extends State<CharacterDesktopLayout> {
       children: [
         SizedBox(
           width: posterWidth,
-          child: Listener(
-            onPointerSignal: _forwardWheelToMain,
+          child: RailScrollForwarder(
+            railController: _railScroll,
+            targetController: _mainScroll,
             // ListView keeps SingleChildScrollView unique for the main column.
             child: ListView(
               controller: _railScroll,
