@@ -67,7 +67,7 @@ endfunction()
 set(LIBMPV "mpv-dev-lgpl-x86_64-20261101-git-914a11c30c.7z")
 
 # Download URL & SHA-256 hash of the libmpv archive.
-set(LIBMPV_URL "https://github.com/zhongfly/mpv-winbuild/releases/download/2026-11-01-914a11c30c/${LIBMPV}")
+set(LIBMPV_URL "https://github.com/kstkarus/iris-deps/releases/download/libmpv-windows-20261101/${LIBMPV}")
 set(LIBMPV_SHA256 "9509c1483c1eb2888042ac1d45ac05e5d0138ebaa2505d6f488ea9f03ba6df6c")
 
 # Download location of the libmpv archive.
