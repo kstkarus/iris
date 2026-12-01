@@ -9,11 +9,13 @@ import 'package:go_router/go_router.dart';
 import 'package:haptic_feedback/haptic_feedback.dart';
 
 import 'package:iris/app/router/app_shell_page.dart';
+import 'package:iris/app/router/desktop_side_rail.dart';
 import 'package:iris/app/di/service_locator.dart';
 import 'package:iris/entities/watch_progress/domain/watch_progress.dart';
 import 'package:iris/entities/watch_progress/domain/watch_progress_repository.dart';
 import 'package:iris/features/anime_details/presentation/pages/anime_details_page.dart';
 import 'package:iris/features/downloads/domain/repositories/downloads_repository.dart';
+import 'package:iris/features/downloads/presentation/widgets/download_selection_footer.dart';
 import 'package:iris/features/player/presentation/pages/player_page.dart';
 import 'package:iris/features/player/presentation/pages/player_source_page.dart';
 import 'package:iris/features/downloads/presentation/widgets/download_queue.dart';
@@ -24,6 +26,9 @@ import 'package:iris/features/anime_list/presentation/widgets/continue_watching_
 import 'package:iris/features/profile/presentation/pages/profile_page.dart';
 import 'package:iris/features/settings/presentation/pages/settings_page.dart';
 import 'package:iris/features/settings/presentation/widgets/animejoy_account_section.dart';
+import 'package:iris/features/watch_sources/presentation/pages/watch_sources_page.dart';
+import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/widgets/adaptive/desktop_rail_scope.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 import 'package:iris/shared/widgets/page_title.dart';
 
@@ -234,54 +239,80 @@ void main() {
     },
   );
 
-  testWidgets('the Settings route still renders a full page on desktop', (
-    tester,
-  ) async {
-    await pumpMockApp(tester, size: const Size(1280, 800));
-    GoRouter.of(tester.element(find.byType(AppShellPage))).go('/settings');
-    await tester.pumpAndSettle();
-    expect(find.byType(SettingsPage), findsOneWidget);
-    expect(find.text('Accounts').hitTestable(), findsOneWidget);
-    expect(find.byType(Dialog), findsNothing);
+  testWidgets(
+    'the Settings route renders a full page on desktop with working Back',
+    (tester) async {
+      await pumpMockApp(tester, size: const Size(1280, 800));
+      final router = GoRouter.of(tester.element(find.byType(AppShellPage)));
+      router.go('/settings');
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/profile/settings');
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(find.text('Accounts').hitTestable(), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(BackButton), findsOneWidget);
 
-    // Rail gear and Ctrl+, do not stack a Settings dialog over /settings.
-    await tester.tap(find.byKey(AppShellPage.settingsButtonKey));
-    await tester.pumpAndSettle();
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.comma);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      // Rail gear and Ctrl+, do not stack a Settings dialog over SettingsPage.
+      await tester.tap(find.byKey(AppShellPage.settingsButtonKey));
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.comma);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
 
-  testWidgets('phone Profile opens Settings and Back returns to Profile', (
-    tester,
-  ) async {
-    await pumpMockApp(tester, size: const Size(390, 640));
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-    final gear = find.byKey(ProfilePage.settingsButtonKey);
-    await tester.tap(gear);
-    await tester.pumpAndSettle();
+      // Escape steps back to Profile instead of trapping the branch.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/profile');
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-    expect(find.byType(SettingsPage), findsOneWidget);
-    expect(
-      GoRouter.of(tester.element(find.byType(SettingsPage))).state.uri.path,
-      '/settings',
-    );
-    expect(find.byType(PageTitle), findsNothing);
-    await tester.drag(
-      find.byType(SingleChildScrollView).first,
-      const Offset(0, -350),
-    );
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(PageTitle, 'Settings'), findsOneWidget);
+  testWidgets(
+    'phone Profile opens Settings in branch and Back returns to Profile',
+    (tester) async {
+      await pumpMockApp(tester, size: const Size(390, 640));
+      final navBar = find.byKey(AppShellPage.navigationBarKey);
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Profile')),
+      );
+      await tester.pumpAndSettle();
+      final gear = find.byKey(ProfilePage.settingsButtonKey);
+      await tester.tap(gear);
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(gear.hitTestable(), findsOneWidget);
-  });
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(navBar, findsOneWidget);
+      final router = GoRouter.of(tester.element(find.byType(SettingsPage)));
+      expect(router.state.uri.path, '/profile/settings');
+      expect(find.byType(PageTitle), findsNothing);
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -350),
+      );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(PageTitle, 'Settings'), findsOneWidget);
+
+      // Switching tabs keeps Settings preserved in the Profile branch stack.
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Catalog')),
+      );
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/');
+
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Profile')),
+      );
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/profile/settings');
+      expect(find.byType(SettingsPage), findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(gear.hitTestable(), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'reduced motion makes Settings, the sign-in sheet and theme change immediate',
@@ -616,19 +647,65 @@ void main() {
   );
 
   testWidgets(
-    'mobile bottom navigation hides on anime details and returns on back',
+    'mobile bottom navigation stays visible on nested pages, preserves branch '
+    'stacks, resets on active tab re-tap, and hides inside the player',
     (tester) async {
       await pumpMockApp(tester, size: TestWindowSizes.phone);
       final navBar = find.byKey(AppShellPage.navigationBarKey);
+      Finder tab(String label) =>
+          find.descendant(of: navBar, matching: find.text(label));
+      final router = GoRouter.of(tester.element(find.byType(AppShellPage)));
       expect(navBar, findsOneWidget);
 
       await _tapAndSettle(tester, find.text(_firstTitle));
       await tester.pumpAndSettle();
-      expect(navBar, findsNothing);
-
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      expect(router.state.uri.path, startsWith('/anime/'));
       expect(navBar, findsOneWidget);
+
+      // Switch to Profile and open Settings; Catalog keeps its anime page.
+      await tester.tap(tab('Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ProfilePage.settingsButtonKey));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/profile/settings');
+      expect(navBar, findsOneWidget);
+
+      // Return to Catalog: still on anime details.
+      await tester.tap(tab('Catalog'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, startsWith('/anime/'));
+      expect(navBar, findsOneWidget);
+
+      // Re-tapping active Catalog tab resets it to root.
+      await tester.tap(tab('Catalog'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/');
+
+      // Profile still keeps Settings until re-tapped.
+      await tester.tap(tab('Profile'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/profile/settings');
+      await tester.tap(tab('Profile'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/profile');
+
+      // Enter the fullscreen player: player obscures bottom navigation.
+      await tester.tap(tab('Catalog'));
+      await tester.pumpAndSettle();
+      await _tapAndSettle(tester, find.text(_firstTitle));
+      await tester.pumpAndSettle();
+      await _openWatchSources(tester);
+      await _tapAndSettle(tester, find.byKey(_sourceWatchButton).first);
+      await pumpUntilVisible(tester, find.byKey(_firstPlayerEpisode));
+      await _tapAndSettle(tester, find.byKey(_firstPlayerEpisode));
+      final playerSurface = find.byKey(const Key('mock_player_surface'));
+      await pumpUntilVisible(tester, playerSurface);
+      await tester.pumpAndSettle();
+      expect(navBar.hitTestable(), findsNothing);
+
+      await tester.tap(find.byKey(const Key('player_back_button')));
+      await tester.pumpAndSettle();
+      expect(navBar.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -995,6 +1072,401 @@ void main() {
       await tester.tap(continueButton);
       await tester.pumpAndSettle();
       expect(find.text(_firstTitle), findsOneWidget);
+
+      // Playback ticks that keep history non-empty must not rebuild the shell
+      // on desktop or after resizing down to compact.
+      final railBefore = tester.widget(rail);
+      await serviceLocator<WatchProgressRepository>().save(
+        WatchProgress(
+          torrentKey: 'magnet-5114',
+          fileIndex: 0,
+          fileName: 'FMA - 01.mkv',
+          magnet:
+              'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567',
+          sourceTitle: 'Subs',
+          position: const Duration(minutes: 6),
+          duration: const Duration(minutes: 24),
+          updatedAt: DateTime(2026, 1, 2),
+          animeId: '5114',
+          animeTitle: _firstTitle,
+        ),
+      );
+      await tester.pump();
+      expect(identical(tester.widget(rail), railBefore), isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      setTestWindowSize(tester, TestWindowSizes.phone);
+      await tester.pumpAndSettle();
+      final barBefore = tester.widget(
+        find.byKey(AppShellPage.navigationBarKey),
+      );
+      await serviceLocator<WatchProgressRepository>().save(
+        WatchProgress(
+          torrentKey: 'magnet-5114',
+          fileIndex: 0,
+          fileName: 'FMA - 01.mkv',
+          magnet:
+              'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567',
+          sourceTitle: 'Subs',
+          position: const Duration(minutes: 7),
+          duration: const Duration(minutes: 24),
+          updatedAt: DateTime(2026, 1, 3),
+          animeId: '5114',
+          animeTitle: _firstTitle,
+        ),
+      );
+      await tester.pump();
+      expect(
+        identical(
+          tester.widget(find.byKey(AppShellPage.navigationBarKey)),
+          barBefore,
+        ),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'resizing across 600 dp preserves Settings page and dismisses Settings dialog',
+    (tester) async {
+      await pumpMockApp(tester, size: TestWindowSizes.phone);
+      final navBar = find.byKey(AppShellPage.navigationBarKey);
+      final router = GoRouter.of(tester.element(find.byType(AppShellPage)));
+
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Profile')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ProfilePage.settingsButtonKey));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/profile/settings');
+
+      // Resize to desktop: SettingsPage stays open and rail gear does not stack
+      // a dialog on top.
+      setTestWindowSize(tester, TestWindowSizes.desktop);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(find.byKey(AppShellPage.sideRailKey), findsOneWidget);
+      await tester.tap(find.byKey(AppShellPage.settingsButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+
+      // Back returns to Profile; opening the desktop Settings dialog and
+      // resizing back to phone keeps it cleanly dismissible.
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/profile');
+
+      await tester.tap(find.byKey(AppShellPage.settingsButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      setTestWindowSize(tester, TestWindowSizes.phone);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(CloseButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'direct /user/:id route stays in Catalog branch with working Back',
+    (tester) async {
+      await pumpMockApp(tester, size: TestWindowSizes.desktop);
+      final router = GoRouter.of(tester.element(find.byType(AppShellPage)));
+
+      router.go('/user/9001');
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/user/9001');
+      expect(find.byType(BackButton), findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'notched landscape rail strips left padding from content and reports full '
+    'rail width',
+    (tester) async {
+      const leftNotch = 59.0;
+      tester.view.padding = const FakeViewPadding(left: leftNotch);
+      addTearDown(tester.view.resetPadding);
+
+      await pumpMockApp(tester, size: const Size(844, 390));
+      final rail = find.byKey(AppShellPage.sideRailKey);
+      expect(rail, findsOneWidget);
+      expect(
+        tester.getRect(rail).width,
+        closeTo(DesktopSideRail.width + leftNotch, 0.01),
+      );
+
+      final contentContext = tester.element(find.byType(AnimeListView));
+      expect(MediaQuery.paddingOf(contentContext).left, 0);
+      expect(
+        DesktopRailScope.railWidthOf(contentContext),
+        closeTo(DesktopSideRail.width + leftNotch, 0.01),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'notched landscape rail in RTL strips right padding from content and '
+    'reports full rail width',
+    (tester) async {
+      const rightNotch = 59.0;
+      setTestWindowSize(tester, const Size(844, 390));
+      tester.view.padding = const FakeViewPadding(right: rightNotch);
+      addTearDown(tester.view.resetPadding);
+
+      final router = GoRouter(
+        initialLocation: '/',
+        routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (context, state, navigationShell) =>
+                AppShellPage(navigationShell: navigationShell),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/',
+                    builder: (context, state) => const Scaffold(
+                      body: SizedBox.expand(key: Key('rtl_shell_content')),
+                    ),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/downloads',
+                    builder: (context, state) => const Scaffold(),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/profile',
+                    builder: (context, state) => const Scaffold(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) =>
+              Directionality(textDirection: TextDirection.rtl, child: child!),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final rail = find.byKey(AppShellPage.sideRailKey);
+      expect(rail, findsOneWidget);
+      expect(
+        tester.getRect(rail).width,
+        closeTo(DesktopSideRail.width + rightNotch, 0.01),
+      );
+      expect(tester.getRect(rail).right, closeTo(844, 0.01));
+
+      final contentContext = tester.element(
+        find.byKey(const Key('rtl_shell_content')),
+      );
+      expect(MediaQuery.paddingOf(contentContext).right, 0);
+      expect(
+        DesktopRailScope.railWidthOf(contentContext),
+        closeTo(DesktopSideRail.width + rightNotch, 0.01),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'phone bottom tabs strip bottom padding and keyboard viewInsets from '
+    'root and pushed pages without double-shrinking',
+    (tester) async {
+      const bottomInset = 34.0;
+      const keyboardHeight = 300.0;
+      tester.view.padding = const FakeViewPadding(bottom: bottomInset);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewInsets);
+
+      await pumpMockApp(tester, size: const Size(390, 844));
+      final navBar = find.byKey(AppShellPage.navigationBarKey);
+      expect(navBar, findsOneWidget);
+      expect(tester.getRect(navBar).height, closeTo(56 + bottomInset, 0.01));
+
+      // Root catalog sees zero bottom padding (consumed by MobileBottomTabs).
+      expect(
+        MediaQuery.paddingOf(tester.element(find.byType(AnimeListView))).bottom,
+        0,
+      );
+
+      // Push AnimeDetails -> WatchSources and open the soft keyboard inside
+      // "Search sources": Scaffold strips viewInsets once, not twice.
+      await _tapAndSettle(tester, find.text(_firstTitle));
+      await tester.pumpAndSettle();
+      await _openWatchSources(tester);
+      expect(
+        MediaQuery.paddingOf(
+          tester.element(find.byType(WatchSourcesPage)),
+        ).bottom,
+        0,
+      );
+
+      await tester.tap(find.widgetWithText(TextField, 'Search sources'));
+      tester.view.viewInsets = const FakeViewPadding(bottom: keyboardHeight);
+      await tester.pumpAndSettle();
+
+      final sourcesContext = tester.element(find.byType(WatchSourcesPage));
+      expect(MediaQuery.viewInsetsOf(sourcesContext).bottom, 0);
+      expect(tester.getRect(navBar).bottom, closeTo(844, 0.01));
+      expect(tester.takeException(), isNull);
+
+      // Close keyboard, open PlayerSourcePage, and enter selection: the sticky
+      // DownloadSelectionFooter sits flush on MobileBottomTabs with no extra
+      // 34 dp SafeArea gap.
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      await _tapAndSettle(tester, find.byKey(_sourceWatchButton).first);
+      await pumpUntilVisible(tester, find.byKey(_firstPlayerEpisode));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.byKey(_firstPlayerEpisode));
+      await tester.pumpAndSettle();
+      final footer = find.byType(DownloadSelectionFooter);
+      expect(footer, findsOneWidget);
+      expect(
+        MediaQuery.paddingOf(
+          tester.element(find.byType(PlayerSourcePage)),
+        ).bottom,
+        0,
+      );
+      expect(
+        tester.getRect(footer).bottom,
+        closeTo(tester.getRect(navBar).top, 1.0),
+      );
+
+      // Landscape phone with soft keyboard does not double-shrink or overflow.
+      setTestWindowSize(tester, const Size(844, 390));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+      await tester.pumpAndSettle();
+      expect(
+        MediaQuery.viewInsetsOf(
+          tester.element(find.byType(PlayerSourcePage)),
+        ).bottom,
+        0,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'system Back pops within the active branch and stops at its root without '
+    'popping offstage branches',
+    (tester) async {
+      await pumpMockApp(tester, size: TestWindowSizes.phone);
+      final navBar = find.byKey(AppShellPage.navigationBarKey);
+      final router = GoRouter.of(tester.element(find.byType(AppShellPage)));
+
+      // Push AnimeDetails inside Catalog, then switch to Profile and push
+      // Settings.
+      await _tapAndSettle(tester, find.text(_firstTitle));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, startsWith('/anime/'));
+
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Profile')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ProfilePage.settingsButtonKey));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/profile/settings');
+
+      // First system Back pops Settings -> Profile.
+      expect(await router.routerDelegate.popRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/profile');
+
+      // Second system Back at Profile root stays on Profile without popping
+      // Catalog's offstage stack or switching tabs.
+      await router.routerDelegate.popRoute();
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/profile');
+
+      // Catalog's offstage AnimeDetails stack is untouched.
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Catalog')),
+      );
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, startsWith('/anime/'));
+
+      // Popping Catalog back to its root leaves all branches at root, so a
+      // further system Back returns false (hands off to the OS).
+      expect(await router.routerDelegate.popRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/');
+      expect(await router.routerDelegate.popRoute(), isFalse);
+      expect(router.state.uri.path, '/');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'pushed phone pages place SnackBars above MobileBottomTabs and modal '
+    'sheets cover the tab bar',
+    (tester) async {
+      await pumpMockApp(tester, size: TestWindowSizes.phone);
+      final navBar = find.byKey(AppShellPage.navigationBarKey);
+
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Profile')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ProfilePage.settingsButtonKey));
+      await tester.pumpAndSettle();
+
+      final settingsContext = tester.element(find.byType(SettingsPage));
+      ScaffoldMessenger.of(
+        settingsContext,
+      ).showSnackBar(const SnackBar(content: Text('Saved')));
+      await tester.pumpAndSettle();
+
+      final snackBar = find.byType(SnackBar);
+      expect(snackBar, findsOneWidget);
+      expect(
+        tester.getRect(snackBar).bottom,
+        lessThanOrEqualTo(tester.getRect(navBar).top + 0.5),
+      );
+
+      // Opening an adaptive modal sheet (AnimeJoy sign-in) covers the bottom
+      // navigation bar completely.
+      final signIn = find.byKey(AnimejoyAccountSection.signInButtonKey);
+      await tester.ensureVisible(signIn);
+      await tester.pumpAndSettle();
+      await tester.tap(signIn);
+      await tester.pumpAndSettle();
+      expect(find.byKey(AnimejoyAccountSection.loginFieldKey), findsOneWidget);
+      expect(navBar.hitTestable(), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

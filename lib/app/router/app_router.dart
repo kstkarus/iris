@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:iris/app/bootstrap/windows_update_restart.dart';
 import 'package:iris/app/di/service_locator.dart';
 import 'package:iris/app/router/app_shell_page.dart';
+import 'package:iris/app/router/shell_back_scope.dart';
 import 'package:iris/entities/anime/domain/anime_titles.dart';
 import 'package:iris/entities/friend/domain/friend.dart';
 import 'package:iris/entities/friend/domain/friends_repository.dart';
@@ -190,256 +191,229 @@ abstract final class AppRouter {
 
   static GoRouter createRouter() {
     final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
-    final shellNavigatorKey = GlobalKey<NavigatorState>(
-      debugLabel: 'desktopShell',
-    );
-    StatefulNavigationShell? activeBranchShell;
     return GoRouter(
       navigatorKey: rootNavigatorKey,
       initialLocation: '/',
       routes: [
-        ShellRoute(
-          navigatorKey: shellNavigatorKey,
-          builder: (context, state, child) => DesktopRailShell(
+        StatefulShellRoute(
+          navigatorContainerBuilder: (context, navigationShell, children) =>
+              BranchFocusStack(
+                currentIndex: navigationShell.currentIndex,
+                children: children,
+              ),
+          builder: (context, state, navigationShell) => AppShellPage(
+            navigationShell: navigationShell,
             location: state.uri.path,
-            shellNavigatorKey: shellNavigatorKey,
-            branchShell: () => activeBranchShell,
             detailsRepository: serviceLocator<AnimeDetailsRepository>(),
-            child: child,
           ),
-          routes: [
-            StatefulShellRoute(
-              navigatorContainerBuilder: (context, navigationShell, children) =>
-                  BranchFocusStack(
-                    currentIndex: navigationShell.currentIndex,
-                    children: children,
-                  ),
-              builder: (context, state, navigationShell) {
-                activeBranchShell = navigationShell;
-                return AppShellPage(
-                  navigationShell: navigationShell,
-                  location: state.uri.path,
-                );
-              },
-              branches: [
-                StatefulShellBranch(
-                  routes: [
-                    GoRoute(
-                      path: '/',
-                      name: 'anime-list',
-                      builder: (context, state) {
-                        final signedIn =
-                            accountIdOf(context.read<AuthCubit>().state) !=
-                            null;
-                        var restored = false;
-                        return MultiBlocProvider(
-                          providers: [
-                            BlocProvider(
-                              create: (_) => serviceLocator<AnimeListBloc>()
-                                ..add(
-                                  AnimeListAccountChanged(
-                                    signedIn: signedIn,
-                                    reload: false,
-                                  ),
-                                )
-                                ..add(const AnimeListStarted()),
-                            ),
-                            BlocProvider(
-                              create: (_) => AnimeListPreviewCubit(
-                                repository:
-                                    serviceLocator<AnimeListRepository>(),
+          branches: [
+            StatefulShellBranch(
+              initialLocation: '/',
+              routes: [
+                GoRoute(
+                  path: '/',
+                  name: 'anime-list',
+                  builder: (context, state) {
+                    final signedIn =
+                        accountIdOf(context.read<AuthCubit>().state) != null;
+                    var restored = false;
+                    return MultiBlocProvider(
+                      providers: [
+                        BlocProvider(
+                          create: (_) => serviceLocator<AnimeListBloc>()
+                            ..add(
+                              AnimeListAccountChanged(
+                                signedIn: signedIn,
+                                reload: false,
                               ),
-                            ),
-                            BlocProvider(
-                              create: (_) => SearchHistoryCubit(
-                                repository:
-                                    serviceLocator<SearchHistoryRepository>(),
-                              ),
-                            ),
-                            BlocProvider(
-                              create: (_) => AnimeGenresCubit(
-                                repository:
-                                    serviceLocator<AnimeGenresRepository>(),
-                              ),
-                            ),
-                            BlocProvider(
-                              create: (_) =>
-                                  serviceLocator<AnimeSearchBloc>()..add(
-                                    AnimeListAccountChanged(
-                                      signedIn: signedIn,
-                                      reload: false,
-                                    ),
-                                  ),
-                            ),
-                          ],
-                          // Signing in or out changes which titles carry the
-                          // user's list; a session restored at launch already
-                          // signed the first page in.
-                          child: BlocListener<AuthCubit, AuthState>(
-                            listenWhen: (previous, current) {
-                              restored = previous is AuthRestoring;
-                              return accountIdOf(previous) !=
-                                  accountIdOf(current);
-                            },
-                            listener: (context, auth) {
-                              final event = AnimeListAccountChanged(
-                                signedIn: accountIdOf(auth) != null,
-                                reload: !restored,
-                              );
-                              context.read<AnimeListBloc>().add(event);
-                              context.read<AnimeSearchBloc>().add(event);
-                            },
-                            child: AnimeListPage(
-                              detailsRepository:
-                                  serviceLocator<AnimeDetailsRepository>(),
-                            ),
-                          ),
-                        );
-                      },
-                      routes: _detailRoutes(),
-                    ),
-                  ],
-                ),
-                StatefulShellBranch(
-                  routes: [
-                    GoRoute(
-                      path: '/downloads',
-                      name: 'downloads',
-                      builder: (context, state) {
-                        return BlocProvider(
-                          create: (_) => DownloadManagerCubit(
-                            repository: serviceLocator<DownloadsRepository>(),
-                          )..load(),
-                          child: DownloadManagerPage(
-                            onOpenAnime: (title) =>
-                                _openDownloaded(context, title),
-                            onDownloadMore: (item) =>
-                                _downloadMore(context, item),
-                            onBrowseCatalog: () =>
-                                context.goNamed('anime-list'),
-                            onOpenTitle: (title) => context.pushNamed(
-                              'download-title',
-                              extra: title,
-                            ),
-                            onWatch: (item) => _watchDownload(context, item),
-                          ),
-                        );
-                      },
-                      routes: [
-                        GoRoute(
-                          path: 'title',
-                          name: 'download-title',
-                          builder: (context, state) {
-                            final title = state.extra;
-                            if (title is! DownloadTitle) {
-                              return const _InvalidRoutePage();
-                            }
-                            return BlocProvider(
-                              create: (_) => DownloadManagerCubit(
-                                repository:
-                                    serviceLocator<DownloadsRepository>(),
-                              )..load(),
-                              child: DownloadTitlePage(
-                                title: title,
-                                onOpenAnime: (title) =>
-                                    _openDownloaded(context, title),
-                                onDownloadMore: (item) =>
-                                    _downloadMore(context, item),
-                                onWatch: (item) =>
-                                    _watchDownload(context, item),
-                              ),
-                            );
-                          },
+                            )
+                            ..add(const AnimeListStarted()),
                         ),
-                        GoRoute(
-                          path: 'queue',
-                          name: 'download-queue',
-                          builder: (context, state) => BlocProvider(
-                            create: (_) => DownloadManagerCubit(
-                              repository: serviceLocator<DownloadsRepository>(),
-                            )..load(),
-                            child: DownloadQueuePage(
-                              onOpenTitle: (title) => context.goNamed(
-                                'download-title',
-                                extra: title,
-                              ),
-                            ),
+                        BlocProvider(
+                          create: (_) => AnimeListPreviewCubit(
+                            repository: serviceLocator<AnimeListRepository>(),
                           ),
                         ),
-                        ..._detailRoutes(
-                          namePrefix: downloadsBranchRoutePrefix,
+                        BlocProvider(
+                          create: (_) => SearchHistoryCubit(
+                            repository:
+                                serviceLocator<SearchHistoryRepository>(),
+                          ),
+                        ),
+                        BlocProvider(
+                          create: (_) => AnimeGenresCubit(
+                            repository: serviceLocator<AnimeGenresRepository>(),
+                          ),
+                        ),
+                        BlocProvider(
+                          create: (_) => serviceLocator<AnimeSearchBloc>()
+                            ..add(
+                              AnimeListAccountChanged(
+                                signedIn: signedIn,
+                                reload: false,
+                              ),
+                            ),
                         ),
                       ],
-                    ),
-                  ],
-                ),
-                StatefulShellBranch(
-                  routes: [
-                    GoRoute(
-                      path: '/profile',
-                      name: 'profile',
-                      builder: (context, state) {
-                        final accountId = accountIdOf(
-                          context.read<AuthCubit>().state,
-                        );
-                        return MultiBlocProvider(
-                          providers: [
-                            BlocProvider(
-                              create: (_) => UserListCubit(
-                                repository:
-                                    serviceLocator<UserListRepository>(),
-                                changes: serviceLocator<UserRateRepository>()
-                                    .changes,
-                              )..show(accountId),
-                            ),
-                            BlocProvider(
-                              create: (_) => FriendsCubit(
-                                repository: serviceLocator<FriendsRepository>(),
-                              )..show(accountId),
-                            ),
-                          ],
-                          // The list and the friends follow the account.
-                          child: AccountListener(
-                            onChanged: (context, accountId) {
-                              context.read<UserListCubit>().show(accountId);
-                              context.read<FriendsCubit>().show(accountId);
-                            },
-                            child: ProfilePage(
-                              onOpenAnime: (entry) =>
-                                  _openListed(context, entry),
-                              onOpenFriend: (friend) =>
-                                  context.pushInCurrentBranch(
-                                    'user-profile',
-                                    pathParameters: {'id': friend.id},
-                                    extra: friend,
-                                  ),
-                              onBrowseCatalog: () =>
-                                  context.goNamed('anime-list'),
-                              onOpenSettings: () =>
-                                  context.pushNamed('settings'),
-                            ),
-                          ),
-                        );
-                      },
-                      routes: [
-                        _userProfileRoute(
-                          path: 'user/:id',
-                          name: '${profileBranchRoutePrefix}user-profile',
+                      // Signing in or out changes which titles carry the
+                      // user's list; a session restored at launch already
+                      // signed the first page in.
+                      child: BlocListener<AuthCubit, AuthState>(
+                        listenWhen: (previous, current) {
+                          restored = previous is AuthRestoring;
+                          return accountIdOf(previous) != accountIdOf(current);
+                        },
+                        listener: (context, auth) {
+                          final event = AnimeListAccountChanged(
+                            signedIn: accountIdOf(auth) != null,
+                            reload: !restored,
+                          );
+                          context.read<AnimeListBloc>().add(event);
+                          context.read<AnimeSearchBloc>().add(event);
+                        },
+                        child: AnimeListPage(
+                          detailsRepository:
+                              serviceLocator<AnimeDetailsRepository>(),
                         ),
-                        ..._detailRoutes(namePrefix: profileBranchRoutePrefix),
-                      ],
-                    ),
+                      ),
+                    );
+                  },
+                  routes: [
+                    _userProfileRoute(path: 'user/:id', name: 'user-profile'),
+                    ..._detailRoutes(),
                   ],
                 ),
               ],
             ),
-            GoRoute(
-              path: '/settings',
-              name: 'settings',
-              builder: (context, state) => const SettingsPage(),
+            StatefulShellBranch(
+              initialLocation: '/downloads',
+              routes: [
+                GoRoute(
+                  path: '/downloads',
+                  name: 'downloads',
+                  builder: (context, state) {
+                    return BlocProvider(
+                      create: (_) => DownloadManagerCubit(
+                        repository: serviceLocator<DownloadsRepository>(),
+                      )..load(),
+                      child: DownloadManagerPage(
+                        onOpenAnime: (title) => _openDownloaded(context, title),
+                        onDownloadMore: (item) => _downloadMore(context, item),
+                        onBrowseCatalog: () => context.goNamed('anime-list'),
+                        onOpenTitle: (title) =>
+                            context.pushNamed('download-title', extra: title),
+                        onWatch: (item) => _watchDownload(context, item),
+                      ),
+                    );
+                  },
+                  routes: [
+                    GoRoute(
+                      path: 'title',
+                      name: 'download-title',
+                      builder: (context, state) {
+                        final title = state.extra;
+                        if (title is! DownloadTitle) {
+                          return const _InvalidRoutePage();
+                        }
+                        return BlocProvider(
+                          create: (_) => DownloadManagerCubit(
+                            repository: serviceLocator<DownloadsRepository>(),
+                          )..load(),
+                          child: DownloadTitlePage(
+                            title: title,
+                            onOpenAnime: (title) =>
+                                _openDownloaded(context, title),
+                            onDownloadMore: (item) =>
+                                _downloadMore(context, item),
+                            onWatch: (item) => _watchDownload(context, item),
+                          ),
+                        );
+                      },
+                    ),
+                    GoRoute(
+                      path: 'queue',
+                      name: 'download-queue',
+                      builder: (context, state) => BlocProvider(
+                        create: (_) => DownloadManagerCubit(
+                          repository: serviceLocator<DownloadsRepository>(),
+                        )..load(),
+                        child: DownloadQueuePage(
+                          onOpenTitle: (title) =>
+                              context.goNamed('download-title', extra: title),
+                        ),
+                      ),
+                    ),
+                    ..._detailRoutes(namePrefix: downloadsBranchRoutePrefix),
+                  ],
+                ),
+              ],
             ),
-            _userProfileRoute(path: '/user/:id', name: 'user-profile'),
+            StatefulShellBranch(
+              initialLocation: '/profile',
+              routes: [
+                GoRoute(
+                  path: '/profile',
+                  name: 'profile',
+                  builder: (context, state) {
+                    final accountId = accountIdOf(
+                      context.read<AuthCubit>().state,
+                    );
+                    return MultiBlocProvider(
+                      providers: [
+                        BlocProvider(
+                          create: (_) => UserListCubit(
+                            repository: serviceLocator<UserListRepository>(),
+                            changes:
+                                serviceLocator<UserRateRepository>().changes,
+                          )..show(accountId),
+                        ),
+                        BlocProvider(
+                          create: (_) => FriendsCubit(
+                            repository: serviceLocator<FriendsRepository>(),
+                          )..show(accountId),
+                        ),
+                      ],
+                      // The list and the friends follow the account.
+                      child: AccountListener(
+                        onChanged: (context, accountId) {
+                          context.read<UserListCubit>().show(accountId);
+                          context.read<FriendsCubit>().show(accountId);
+                        },
+                        child: ProfilePage(
+                          onOpenAnime: (entry) => _openListed(context, entry),
+                          onOpenFriend: (friend) => context.pushInCurrentBranch(
+                            'user-profile',
+                            pathParameters: {'id': friend.id},
+                            extra: friend,
+                          ),
+                          onBrowseCatalog: () => context.goNamed('anime-list'),
+                          onOpenSettings: () =>
+                              context.pushInCurrentBranch('settings'),
+                        ),
+                      ),
+                    );
+                  },
+                  routes: [
+                    GoRoute(
+                      path: 'settings',
+                      name: '${profileBranchRoutePrefix}settings',
+                      builder: (context, state) => const SettingsPage(),
+                    ),
+                    _userProfileRoute(
+                      path: 'user/:id',
+                      name: '${profileBranchRoutePrefix}user-profile',
+                    ),
+                    ..._detailRoutes(namePrefix: profileBranchRoutePrefix),
+                  ],
+                ),
+              ],
+            ),
           ],
+        ),
+        GoRoute(
+          path: '/settings',
+          name: 'settings',
+          redirect: (_, _) => '/profile/settings',
         ),
         GoRoute(
           parentNavigatorKey: rootNavigatorKey,

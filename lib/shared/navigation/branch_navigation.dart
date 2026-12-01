@@ -5,9 +5,29 @@ import 'package:go_router/go_router.dart';
 const downloadsBranchRoutePrefix = 'downloads-';
 const profileBranchRoutePrefix = 'profile-';
 
+/// Exposes the active shell branch's route-name prefix so nested pages and
+/// rail actions can push branch-scoped routes without parsing URL prefixes.
+class ShellBranchScope extends InheritedWidget {
+  const ShellBranchScope({
+    required this.routePrefix,
+    required super.child,
+    super.key,
+  });
+
+  final String routePrefix;
+
+  /// Reads the enclosing branch route prefix without subscribing to rebuilds.
+  static String? maybeRoutePrefixOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<ShellBranchScope>()?.routePrefix;
+
+  @override
+  bool updateShouldNotify(ShellBranchScope oldWidget) =>
+      oldWidget.routePrefix != routePrefix;
+}
+
 extension BranchNavigationContext on BuildContext {
   /// Pushes a detail route inside the currently active shell branch so each
-  /// desktop tab keeps its own live stack across tab switches.
+  /// tab keeps its own live stack across tab switches.
   ///
   /// Falls back to the unprefixed [name] when the active router does not
   /// declare branch-scoped routes (for example in isolated widget tests).
@@ -17,8 +37,9 @@ extension BranchNavigationContext on BuildContext {
     Object? extra,
   }) {
     final router = GoRouter.of(this);
-    final path = router.state.uri.path;
-    final prefix = _branchPrefixForPath(path);
+    final prefix =
+        ShellBranchScope.maybeRoutePrefixOf(this) ??
+        _branchPrefixForPath(router.state.uri.path);
     if (prefix.isNotEmpty) {
       final scoped = '$prefix$name';
       if (_hasNamedRoute(router, scoped, pathParameters)) {
@@ -41,7 +62,9 @@ String _branchPrefixForPath(String path) {
   if (path == '/downloads' || path.startsWith('/downloads/')) {
     return downloadsBranchRoutePrefix;
   }
-  if (path == '/profile' || path.startsWith('/profile/')) {
+  if (path == '/profile' ||
+      path.startsWith('/profile/') ||
+      path == '/settings') {
     return profileBranchRoutePrefix;
   }
   return '';
