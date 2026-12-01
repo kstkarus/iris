@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:iris/shared/navigation/branch_navigation.dart';
 
 import 'package:iris/entities/watch_progress/domain/watch_progress.dart';
 import 'package:iris/entities/watch_progress/presentation/watch_progress_cubit.dart';
 import 'package:iris/entities/watch_progress/presentation/watch_progress_line.dart';
 import 'package:iris/features/anime_details/presentation/widgets/anime_details_layout.dart';
 import 'package:iris/features/player/presentation/models/anime_player_source_args.dart';
+import 'package:iris/features/player/presentation/open_resume_playback.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/utils/duration_formatter.dart';
 import 'package:iris/shared/utils/file_display_name.dart';
@@ -77,13 +77,7 @@ class _RecentSource extends StatelessWidget {
   final ValueChanged<AnimePlayerSourceArgs>? onOpenSource;
 
   void _continue(BuildContext context) {
-    final args = AnimePlayerSourceArgs.resume(progress);
-    final handler = onOpenSource;
-    if (handler != null) {
-      handler(args);
-      return;
-    }
-    context.pushInCurrentBranch('torrent-stream-files', extra: args);
+    openResumePlayback(context, progress, onOpenSource: onOpenSource);
   }
 
   /// Says what the button will do: a file only looked at starts from the

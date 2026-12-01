@@ -428,6 +428,7 @@ abstract final class AppRouter {
             }
 
             final viewportFactory = serviceLocator<PlayerViewportFactory>();
+            var choseEpisode = false;
             return MultiBlocProvider(
               providers: [
                 BlocProvider(
@@ -447,7 +448,11 @@ abstract final class AppRouter {
                     final cubit = PlayerCubit(
                       source: args.source,
                       repository: args.playFromRelease
-                          ? createReleasePlayerRepository(args.source.magnet)
+                          ? createReleasePlayerRepository(
+                              args.source.magnet,
+                              animeId: args.source.animeId,
+                              preferLocalRelease: args.preferLocalRelease,
+                            )
                           : serviceLocator<PlayerRepository>(),
                       engine: viewportFactory.createEngine(
                         subtitlePreferences: context
@@ -503,6 +508,32 @@ abstract final class AppRouter {
                 child: PlayerPage(
                   viewportFactory: viewportFactory,
                   screenMode: serviceLocator<PlayerScreenMode>(),
+                  onChooseEpisode:
+                      args.preferLocalRelease &&
+                          args.source.magnet.trim().isNotEmpty
+                      ? () {
+                          if (choseEpisode ||
+                              ModalRoute.isCurrentOf(context) == false) {
+                            return;
+                          }
+                          choseEpisode = true;
+                          final router = GoRouter.of(context);
+                          final source = args.source;
+                          if (router.canPop()) router.pop();
+                          unawaited(
+                            pushInActiveBranch(
+                              router,
+                              'torrent-stream-files',
+                              extra: AnimePlayerSourceArgs(
+                                animeId: source.animeId,
+                                animeTitles: source.animeTitles,
+                                sourceTitle: source.sourceTitle,
+                                magnet: source.magnet,
+                              ),
+                            ),
+                          );
+                        }
+                      : null,
                 ),
               ),
             );

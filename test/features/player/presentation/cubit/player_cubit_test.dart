@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:iris/features/player/domain/entities/player_launch_update.dart';
 import 'package:iris/features/player/domain/entities/player_session.dart';
+import 'package:iris/features/player/domain/entities/player_video_file.dart';
 import 'package:iris/features/player/presentation/cubit/player_cubit.dart';
 import 'package:iris/features/player/presentation/cubit/player_state.dart';
 
@@ -227,6 +228,79 @@ void main() {
     await cubit.close();
 
     expect(repository.disposedSessionIds, ['42']);
+  });
+
+  test(
+    'populates source files and nextFile before emitting PlayerReady',
+    () async {
+      const files = [
+        PlayerVideoFile(
+          index: 2,
+          name: 'Resolved Episode 2.mkv',
+          size: 0,
+          extension: 'mkv',
+          episodeNumber: 2,
+        ),
+        PlayerVideoFile(
+          index: 3,
+          name: 'Resolved Episode 3.mkv',
+          size: 0,
+          extension: 'mkv',
+          episodeNumber: 3,
+        ),
+      ];
+      final repository = _scriptedRepository([
+        Stream.fromIterable(const [
+          PlayerLaunchSourcePreparedUpdate(files),
+          PlayerLaunchReadyUpdate(_playerSession),
+        ]),
+      ]);
+      final cubit = PlayerCubit(
+        source: fmaPlayerSource,
+        repository: repository,
+        engine: FakePlayerEngine(),
+      );
+      addTearDown(cubit.close);
+
+      List<PlayerVideoFile>? filesAtReady;
+      String? fileNameAtReady;
+      final sub = cubit.stream.listen((state) {
+        if (state is PlayerReady) {
+          filesAtReady = cubit.source.files;
+          fileNameAtReady = cubit.source.fileName;
+        }
+      });
+      addTearDown(sub.cancel);
+
+      await cubit.loadPlayback();
+
+      expect(filesAtReady, files);
+      expect(fileNameAtReady, 'Resolved Episode 2.mkv');
+      expect(cubit.source.nextFile?.index, 3);
+    },
+  );
+
+  test('preserves episodeNotFound failure reason from launch update', () async {
+    final repository = _scriptedRepository([
+      Stream.value(
+        const PlayerLaunchFailureUpdate(
+          reason: PlayerLaunchFailureReason.episodeNotFound,
+        ),
+      ),
+    ]);
+    final cubit = PlayerCubit(
+      source: fmaPlayerSource,
+      repository: repository,
+      engine: FakePlayerEngine(),
+    );
+    addTearDown(cubit.close);
+
+    await cubit.loadPlayback();
+
+    expect(
+      cubit.state,
+      const PlayerFailure(reason: PlayerLaunchFailureReason.episodeNotFound),
+    );
   });
 }
 

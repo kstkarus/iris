@@ -4,15 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:iris/features/downloads/domain/entities/download_status.dart';
 import 'package:iris/features/downloads/domain/entities/prepared_download_source.dart';
-import 'package:iris/features/player/data/repositories/local_player_repository.dart';
-import 'package:iris/features/player/domain/entities/player_launch_update.dart';
 import 'package:iris/features/player/presentation/cubit/player_source_cubit.dart';
 import 'package:iris/features/player/presentation/cubit/player_source_state.dart';
 
 import '../../../../helpers/fake_player_repository.dart';
 import '../../../../helpers/memory_online_quality_preferences.dart';
 import '../../player_source_test_fixtures.dart';
-import '../../player_test_doubles.dart';
 
 void main() {
   test('one downloaded episode keeps all 28 in the release', () async {
@@ -21,7 +18,7 @@ void main() {
       downloads: [testReleaseDownload(1, DownloadStatus.completed)],
     );
     final cubit = PlayerSourceCubit(
-      args: testReleaseArgs(online: true, preferDownloads: true),
+      args: testReleaseArgs(online: true),
       downloadsRepository: downloads,
       playerRepository: StubPlayerRepository(),
     );
@@ -35,87 +32,11 @@ void main() {
     expect(ready.files.first.title, 'Story of episode 1');
     expect(ready.files.first.duration, const Duration(minutes: 24));
     expect(ready.downloadFor(1)?.status, DownloadStatus.completed);
-    expect(ready.localSessionId, isNull);
     expect(downloads.preparations, 1);
     await cubit.close();
     expect(downloads.disposed, ['release']);
     await downloads.closeFixture();
   });
-
-  test(
-    'explicit resume can play a shared local copy and keep Next on the active title',
-    () async {
-      final downloads = ReleaseDownloadsFixture(
-        files: testReleaseFiles(28),
-        downloads: [
-          for (final (index, animeId) in [
-            (1, 'other'),
-            (2, 'other'),
-            (3, '52991'),
-          ])
-            testReleaseDownload(
-              index,
-              DownloadStatus.completed,
-              animeId: animeId,
-              magnet: testReleaseMagnet,
-            ),
-        ],
-      );
-      final cubit = PlayerSourceCubit(
-        args: testReleaseArgs(preferDownloads: true, autoOpenFileIndex: 1),
-        downloadsRepository: downloads,
-        playerRepository: StubPlayerRepository(),
-      );
-      await cubit.loadSource();
-
-      final ready = cubit.state as PlayerSourceReady;
-      expect(ready.files.map((file) => file.index), [1, 3]);
-      expect(downloads.preparations, 0);
-      final repository = LocalPlayerRepository(
-        downloadsRepository: downloads,
-        memoryAdapter: const FixedMemoryAdapter(0),
-      );
-      for (final index in [1, 3]) {
-        final update =
-            await repository
-                    .startPlayback(
-                      sessionId: ready.localSessionId!,
-                      fileIndex: index,
-                    )
-                    .single
-                as PlayerLaunchReadyUpdate;
-        expect(update.session.streamUrl, 'local/episode-$index.mkv');
-      }
-      await cubit.close();
-      expect(downloads.disposed, isEmpty);
-      await downloads.closeFixture();
-    },
-  );
-
-  test(
-    'explicit resume with a missing local file prepares the full release',
-    () async {
-      final downloads = ReleaseDownloadsFixture(
-        files: testReleaseFiles(4),
-        downloads: [testReleaseDownload(1, DownloadStatus.completed)],
-      )..filesMissingOnDisk.add(1);
-      final cubit = PlayerSourceCubit(
-        args: testReleaseArgs(
-          online: true,
-          preferDownloads: true,
-          autoOpenFileIndex: 1,
-        ),
-        downloadsRepository: downloads,
-        playerRepository: StubPlayerRepository(),
-      );
-      await cubit.loadSource();
-      final ready = cubit.state as PlayerSourceReady;
-      expect(ready.localSessionId, isNull);
-      expect(ready.files, hasLength(4));
-      await cubit.close();
-      await downloads.closeFixture();
-    },
-  );
 
   test(
     'closing cancels preparation and releases a token returned late',

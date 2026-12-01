@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:iris/features/player/domain/entities/player_launch_update.dart';
 import 'package:iris/features/player/presentation/cubit/player_cubit.dart';
 import 'package:iris/features/player/presentation/cubit/player_state.dart';
 import 'package:iris/features/player/presentation/widgets/player_viewport_factory.dart';
@@ -13,6 +14,7 @@ class PlayerView extends StatelessWidget {
     required this.viewportFactory,
     required this.chrome,
     this.input = PlayerInputMode.pointer,
+    this.onChooseEpisode,
     super.key,
   });
 
@@ -22,6 +24,9 @@ class PlayerView extends StatelessWidget {
   /// back, as the page has no app bar.
   final PlayerChrome chrome;
   final PlayerInputMode input;
+
+  /// Opens the release's episode picker when direct resume fails.
+  final VoidCallback? onChooseEpisode;
 
   @override
   Widget build(BuildContext context) {
@@ -45,8 +50,12 @@ class PlayerView extends StatelessWidget {
             );
           case PlayerInitial() || PlayerPreparing():
             status = const _LoadingState();
-          case PlayerFailure():
-            status = const _FailureState();
+          case PlayerFailure(:final reason):
+            status = _FailureState(
+              reason: reason,
+              onBack: chrome.onBack,
+              onChooseEpisode: onChooseEpisode,
+            );
         }
         // Clear of a camera cutout at the side of a phone in landscape.
         final safe = MediaQuery.paddingOf(context);
@@ -82,14 +91,54 @@ class _LoadingState extends StatelessWidget {
 }
 
 class _FailureState extends StatelessWidget {
-  const _FailureState();
+  const _FailureState({
+    required this.reason,
+    required this.onBack,
+    this.onChooseEpisode,
+  });
+
+  final PlayerLaunchFailureReason reason;
+  final VoidCallback onBack;
+  final VoidCallback? onChooseEpisode;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return RetryView(
+    final chooseEpisode = onChooseEpisode;
+    if (reason == PlayerLaunchFailureReason.episodeNotFound) {
+      return MessageView(
+        message: l10n.playerEpisodeNotFound,
+        action: chooseEpisode != null
+            ? FilledButton(
+                onPressed: chooseEpisode,
+                child: Text(l10n.playerChooseEpisodeButton),
+              )
+            : FilledButton(onPressed: onBack, child: Text(l10n.playerBack)),
+      );
+    }
+    if (chooseEpisode == null) {
+      return RetryView(
+        message: l10n.playerUnableToStart,
+        onRetry: () => context.read<PlayerCubit>().loadPlayback(),
+      );
+    }
+    return MessageView(
       message: l10n.playerUnableToStart,
-      onRetry: () => context.read<PlayerCubit>().loadPlayback(),
+      action: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          FilledButton(
+            onPressed: () => context.read<PlayerCubit>().loadPlayback(),
+            child: Text(l10n.commonRetry),
+          ),
+          OutlinedButton(
+            onPressed: chooseEpisode,
+            child: Text(l10n.playerChooseEpisodeButton),
+          ),
+        ],
+      ),
     );
   }
 }

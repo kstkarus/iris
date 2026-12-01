@@ -8,21 +8,17 @@ class AnimePlayerSourceArgs {
     required this.sourceTitle,
     required this.magnet,
     this.posterUrl = '',
-    this.autoOpenFileIndex,
-    this.preferDownloads = false,
     this.initialDownloadMode = false,
   });
 
-  /// Back to the torrent of [progress]; a finished file opens the picker,
-  /// which offers the next one.
-  AnimePlayerSourceArgs.resume(WatchProgress progress)
+  /// Opens the release of [progress] in the episode picker (for example,
+  /// "Play next" after a finished episode).
+  AnimePlayerSourceArgs.fromProgress(WatchProgress progress)
     : this(
         animeId: progress.animeId,
         animeTitles: progress.displayTitles,
         sourceTitle: progress.sourceTitle,
         magnet: progress.magnet,
-        autoOpenFileIndex: progress.isFinished ? null : progress.fileIndex,
-        preferDownloads: true,
       );
 
   final String animeId;
@@ -30,12 +26,6 @@ class AnimePlayerSourceArgs {
   final String sourceTitle;
   final String magnet;
   final String posterUrl;
-
-  /// Opens this file right after the torrent is ready ("Continue").
-  final int? autoOpenFileIndex;
-
-  /// Lets an explicit history jump open a completed file without metadata.
-  final bool preferDownloads;
 
   final bool initialDownloadMode;
 }

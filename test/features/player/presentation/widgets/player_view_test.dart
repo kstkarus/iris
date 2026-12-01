@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:iris/features/player/domain/entities/player_launch_update.dart';
 import 'package:iris/features/player/domain/entities/player_session.dart';
 import 'package:iris/features/player/presentation/cubit/player_cubit.dart';
 import 'package:iris/features/player/presentation/cubit/player_state.dart';
@@ -66,6 +67,49 @@ void main() {
     expect(cubit.loadCalls, 1);
   });
 
+  testWidgets(
+    'offers Choose episode alongside Retry on direct-resume failure',
+    (tester) async {
+      var chosen = 0;
+      final cubit = FakePlayerCubit(
+        const PlayerFailure(),
+        source: fmaPlayerSource,
+      );
+
+      await tester.pumpWidget(
+        _wrap(cubit: cubit, onChooseEpisode: () => chosen++),
+      );
+
+      expect(find.text('Unable to start playback.'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Choose episode'), findsOneWidget);
+
+      await tester.tap(find.text('Choose episode'));
+      expect(chosen, 1);
+    },
+  );
+
+  testWidgets('shows Choose episode without Retry when episode is missing', (
+    tester,
+  ) async {
+    var chosen = 0;
+    final cubit = FakePlayerCubit(
+      const PlayerFailure(reason: PlayerLaunchFailureReason.episodeNotFound),
+      source: fmaPlayerSource,
+    );
+
+    await tester.pumpWidget(
+      _wrap(cubit: cubit, onChooseEpisode: () => chosen++),
+    );
+
+    expect(find.text('Episode not found in this release.'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Choose episode'), findsOneWidget);
+
+    await tester.tap(find.text('Choose episode'));
+    expect(chosen, 1);
+  });
+
   for (final state in const [PlayerPreparing(), PlayerFailure()]) {
     testWidgets('keeps a way back while ${state.runtimeType} has no player', (
       tester,
@@ -102,6 +146,7 @@ Widget _wrap({
   PlayerViewportFactory factory = const FakePlayerViewportFactory(),
   PlayerInputMode input = PlayerInputMode.pointer,
   VoidCallback? onBack,
+  VoidCallback? onChooseEpisode,
 }) {
   return testApp(
     BlocProvider<PlayerCubit>.value(
@@ -111,6 +156,7 @@ Widget _wrap({
           viewportFactory: factory,
           input: input,
           chrome: PlayerChrome(title: 'Episode 2', onBack: onBack ?? () {}),
+          onChooseEpisode: onChooseEpisode,
         ),
       ),
     ),

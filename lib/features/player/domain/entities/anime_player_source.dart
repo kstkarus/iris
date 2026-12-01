@@ -81,6 +81,27 @@ class AnimePlayerSource {
     );
   }
 
+  AnimePlayerSource withResolvedFiles(List<PlayerVideoFile> resolvedFiles) {
+    final current = resolvedFiles
+        .where((file) => file.index == fileIndex)
+        .firstOrNull;
+    return AnimePlayerSource(
+      animeId: animeId,
+      animeTitle: animeTitle,
+      animeRussian: animeRussian,
+      animeEnglish: animeEnglish,
+      sourceTitle: sourceTitle,
+      sessionId: sessionId,
+      fileIndex: fileIndex,
+      fileName: current != null && current.name.isNotEmpty
+          ? current.name
+          : fileName,
+      magnet: magnet,
+      files: List<PlayerVideoFile>.unmodifiable(resolvedFiles),
+      listedEpisodes: listedEpisodes,
+    );
+  }
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) {

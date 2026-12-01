@@ -58,6 +58,37 @@ extension BranchNavigationContext on BuildContext {
   }
 }
 
+/// Pushes a detail route inside the active shell branch using [router]'s
+/// current location, for callers outside a [ShellBranchScope] (for example
+/// after popping a root-level overlay like `/player`).
+Future<T?> pushInActiveBranch<T extends Object?>(
+  GoRouter router,
+  String name, {
+  Map<String, String> pathParameters = const {},
+  Object? extra,
+}) {
+  final config = router.routerDelegate.currentConfiguration;
+  final location = config.isNotEmpty
+      ? config.last.matchedLocation
+      : config.uri.path;
+  final prefix = _branchPrefixForPath(location);
+  if (prefix.isNotEmpty) {
+    final scoped = '$prefix$name';
+    if (_hasNamedRoute(router, scoped, pathParameters)) {
+      return router.pushNamed<T>(
+        scoped,
+        pathParameters: pathParameters,
+        extra: extra,
+      );
+    }
+  }
+  return router.pushNamed<T>(
+    name,
+    pathParameters: pathParameters,
+    extra: extra,
+  );
+}
+
 String _branchPrefixForPath(String path) {
   if (path == '/downloads' || path.startsWith('/downloads/')) {
     return downloadsBranchRoutePrefix;

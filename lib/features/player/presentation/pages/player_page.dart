@@ -35,11 +35,13 @@ class PlayerPage extends StatefulWidget {
   const PlayerPage({
     required this.viewportFactory,
     this.screenMode = const NoPlayerScreenMode(),
+    this.onChooseEpisode,
     super.key,
   });
 
   final PlayerViewportFactory viewportFactory;
   final PlayerScreenMode screenMode;
+  final VoidCallback? onChooseEpisode;
 
   @override
   State<PlayerPage> createState() => _PlayerPageState();
@@ -136,6 +138,7 @@ class _PlayerPageState extends State<PlayerPage> {
               input: isDesktopPlatform
                   ? PlayerInputMode.pointer
                   : PlayerInputMode.touch,
+              onChooseEpisode: widget.onChooseEpisode,
             ),
           );
         },
@@ -177,6 +180,13 @@ class _PlayerPageState extends State<PlayerPage> {
   /// offered inside the player when a file ends.
   void _showPlaybackMessages(BuildContext context, PlayerState state) {
     final cubit = context.read<PlayerCubit>();
+    if (state is PlayerReady && cubit.source.files.isNotEmpty) {
+      unawaited(
+        context.read<EpisodeMetadataCubit?>()?.ensureLoadedUpTo(
+          maxAnimeEpisodeNumber(cubit.source.files),
+        ),
+      );
+    }
     if (state is! PlayerReady ||
         !state.showResumeNotice ||
         state.startPosition == null) {

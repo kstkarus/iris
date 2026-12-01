@@ -21,6 +21,7 @@ import 'package:iris/features/anime_list/presentation/bloc/anime_search_bloc.dar
 import 'package:iris/features/anime_list/presentation/pages/anime_list_page.dart';
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_button.dart';
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_row.dart';
+import 'package:iris/features/player/presentation/models/anime_player_args.dart';
 import 'package:iris/features/player/presentation/models/anime_player_source_args.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/widgets/search_field.dart';
@@ -49,12 +50,22 @@ void main() {
           find.byKey(const ValueKey('continue_watching_anime:source')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Player destination'), findsOneWidget);
         expect(find.byType(ContinueWatchingRow), findsNothing);
-        final args = harness.opened.single;
-        expect(args.magnet, 'magnet:source');
-        expect(args.autoOpenFileIndex, finished ? isNull : 2);
-        expect(args.preferDownloads, isTrue);
+        if (finished) {
+          expect(find.text('Source destination'), findsOneWidget);
+          expect(harness.openedPlayer, isEmpty);
+          final args = harness.openedSource.single;
+          expect(args.magnet, 'magnet:source');
+        } else {
+          expect(find.text('Player destination'), findsOneWidget);
+          expect(harness.openedSource, isEmpty);
+          final args = harness.openedPlayer.single;
+          expect(args.playFromRelease, isTrue);
+          expect(args.preferLocalRelease, isTrue);
+          expect(args.source.magnet, 'magnet:source');
+          expect(args.source.fileIndex, 2);
+          expect(args.source.sessionId, 'release');
+        }
       });
     }
 
@@ -75,7 +86,8 @@ void main() {
 
       final destination = find.text('Anime destination 52991');
       expect(destination, findsOneWidget);
-      expect(harness.opened, isEmpty);
+      expect(harness.openedSource, isEmpty);
+      expect(harness.openedPlayer, isEmpty);
       expect(harness.history.items, hasLength(1));
       GoRouter.of(tester.element(destination)).pop();
       await tester.pumpAndSettle();
@@ -269,7 +281,14 @@ void main() {
   });
 }
 
-Future<({List<AnimePlayerSourceArgs> opened, _History history})> _pump(
+Future<
+  ({
+    List<AnimePlayerSourceArgs> openedSource,
+    List<AnimePlayerArgs> openedPlayer,
+    _History history,
+  })
+>
+_pump(
   WidgetTester tester,
   Size size, {
   List<WatchProgress>? items,
@@ -281,7 +300,8 @@ Future<({List<AnimePlayerSourceArgs> opened, _History history})> _pump(
   final catalog = AnimeListBloc(repository: _Catalog())
     ..add(const AnimeListStarted());
   final search = AnimeSearchBloc(repository: _Catalog());
-  final opened = <AnimePlayerSourceArgs>[];
+  final openedSource = <AnimePlayerSourceArgs>[];
+  final openedPlayer = <AnimePlayerArgs>[];
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => const AnimeListPage()),
@@ -296,7 +316,15 @@ Future<({List<AnimePlayerSourceArgs> opened, _History history})> _pump(
         path: '/play',
         name: 'torrent-stream-files',
         builder: (_, state) {
-          opened.add(state.extra! as AnimePlayerSourceArgs);
+          openedSource.add(state.extra! as AnimePlayerSourceArgs);
+          return const Scaffold(body: Text('Source destination'));
+        },
+      ),
+      GoRoute(
+        path: '/player',
+        name: 'player',
+        builder: (_, state) {
+          openedPlayer.add(state.extra! as AnimePlayerArgs);
           return const Scaffold(body: Text('Player destination'));
         },
       ),
@@ -331,7 +359,11 @@ Future<({List<AnimePlayerSourceArgs> opened, _History history})> _pump(
     await Future.wait([cubit.close(), catalog.close(), search.close()]);
     await history.changes.close();
   });
-  return (opened: opened, history: history);
+  return (
+    openedSource: openedSource,
+    openedPlayer: openedPlayer,
+    history: history,
+  );
 }
 
 WatchProgress _progress({

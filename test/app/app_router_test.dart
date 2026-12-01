@@ -7,12 +7,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:iris/app/di/service_locator.dart';
 import 'package:iris/app/router/app_router.dart';
 import 'package:iris/entities/friend/domain/friend.dart';
+import 'package:iris/entities/watch_progress/domain/watch_progress.dart';
 import 'package:iris/features/auth/domain/repositories/auth_repository.dart';
 import 'package:iris/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:iris/features/downloads/data/repositories/mock_downloads_repository.dart';
 import 'package:iris/features/downloads/domain/entities/downloadable_file.dart';
 import 'package:iris/features/downloads/domain/entities/prepared_download_source.dart';
 import 'package:iris/features/downloads/domain/repositories/downloads_repository.dart';
+import 'package:iris/features/player/presentation/models/anime_player_args.dart';
 import 'package:iris/features/player/presentation/pages/player_source_page.dart';
 
 import '../helpers/test_app.dart';
@@ -142,10 +144,78 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
   });
+
+  for (final branch in [
+    (route: 'anime-list', expectedPrefix: '/torrent/watch', homePath: '/'),
+    (
+      route: 'downloads',
+      expectedPrefix: '/downloads/torrent/watch',
+      homePath: '/downloads',
+    ),
+    (
+      route: 'profile',
+      expectedPrefix: '/profile/torrent/watch',
+      homePath: '/profile',
+    ),
+  ]) {
+    testWidgets(
+      'direct-resume Choose episode opens release picker in ${branch.route} branch and guards double-tap',
+      (tester) async {
+        const magnet =
+            'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567';
+        final router = AppRouter.createRouter();
+        addTearDown(router.dispose);
+        await tester.pumpWidget(_app(router));
+        await tester.pumpAndSettle();
+        if (branch.route != 'anime-list') {
+          router.goNamed(branch.route);
+          await tester.pumpAndSettle();
+        }
+
+        // Request an episode index missing from the mock release -> episodeNotFound.
+        router.pushNamed(
+          'player',
+          extra: AnimePlayerArgs.resume(
+            WatchProgress(
+              torrentKey: '0123456789abcdef0123456789abcdef01234567',
+              fileIndex: 999,
+              fileName: 'Episode 999.mkv',
+              magnet: magnet,
+              sourceTitle: 'Mock release',
+              position: const Duration(minutes: 5),
+              duration: const Duration(minutes: 24),
+              updatedAt: DateTime.utc(2026),
+              animeId: '5114',
+              animeTitle: 'Fullmetal Alchemist: Brotherhood',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Episode not found in this release.'), findsOneWidget);
+        final choose = find.text('Choose episode');
+        expect(choose, findsOneWidget);
+
+        // Rapid double-tap on Choose episode must pop /player only once.
+        await tester.tap(choose);
+        await tester.tap(choose, warnIfMissed: false);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(PlayerSourcePage), findsOneWidget);
+        expect(router.state.uri.path, branch.expectedPrefix);
+        expect(tester.takeException(), isNull);
+
+        router.pop();
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, branch.homePath);
+      },
+    );
+  }
 }
 
 /// The router under the session every page can read, as in the app.
 Widget _app(GoRouter router) => BlocProvider(
-  create: (_) => AuthCubit(repository: serviceLocator<AuthRepository>()),
+  create: (_) =>
+      AuthCubit(repository: serviceLocator<AuthRepository>())..restore(),
   child: testRouterApp(router),
 );

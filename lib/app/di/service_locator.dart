@@ -150,12 +150,17 @@ import 'package:iris/shared/window/windows_fullscreen.dart';
 
 final serviceLocator = GetIt.instance;
 
-PlayerRepository createReleasePlayerRepository(String magnet) =>
-    ReleasePlayerRepository(
-      magnet: magnet,
-      player: serviceLocator<PlayerRepository>(),
-      downloads: serviceLocator<DownloadsRepository>(),
-    );
+PlayerRepository createReleasePlayerRepository(
+  String magnet, {
+  String animeId = '',
+  bool preferLocalRelease = false,
+}) => ReleasePlayerRepository(
+  magnet: magnet,
+  animeId: animeId,
+  preferLocalRelease: preferLocalRelease,
+  player: serviceLocator<PlayerRepository>(),
+  downloads: serviceLocator<DownloadsRepository>(),
+);
 
 Future<void> configureDependencies({
   bool useMocks = false,

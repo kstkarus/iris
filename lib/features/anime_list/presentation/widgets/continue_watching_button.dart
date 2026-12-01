@@ -10,7 +10,7 @@ import 'package:iris/features/anime_details/domain/repositories/anime_details_re
 import 'package:iris/features/anime_list/presentation/bloc/anime_list_bloc.dart';
 import 'package:iris/features/anime_list/presentation/cubit/continue_watching_posters_cubit.dart';
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_row.dart';
-import 'package:iris/features/player/presentation/models/anime_player_source_args.dart';
+import 'package:iris/features/player/presentation/open_resume_playback.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/theme/inverse_theme.dart';
 import 'package:iris/shared/widgets/adaptive/show_adaptive_sheet.dart';
@@ -21,13 +21,10 @@ import 'package:iris/shared/widgets/pixel_icon.dart';
 import 'package:iris/shared/widgets/rail_tooltip.dart';
 import 'package:iris/shared/widgets/search_field.dart';
 
-/// Opens the release picker/player for a Continue Watching entry inside the
-/// active shell branch.
+/// Opens a Continue Watching entry: unfinished episodes launch the player
+/// directly, while finished episodes open the release's episode list.
 void openContinueWatchingEpisode(BuildContext context, WatchProgress progress) {
-  context.pushInCurrentBranch(
-    'torrent-stream-files',
-    extra: AnimePlayerSourceArgs.resume(progress),
-  );
+  openResumePlayback(context, progress);
 }
 
 /// Opens the linked anime page for a Continue Watching entry inside the active
@@ -176,10 +173,16 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
   void _showSheet() {
     _loadPosters();
     final navigator = Navigator.of(context, rootNavigator: true);
+    var closed = false;
+    void closeSheet() {
+      if (closed) return;
+      closed = true;
+      if (navigator.canPop()) navigator.pop();
+    }
+
     showAdaptiveSheet<void>(
       context: context,
-      builder: (_) =>
-          SafeArea(top: false, child: _contents(() => navigator.pop())),
+      builder: (_) => SafeArea(top: false, child: _contents(closeSheet)),
     );
   }
 

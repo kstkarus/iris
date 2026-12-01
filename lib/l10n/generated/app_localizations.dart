@@ -842,6 +842,18 @@ abstract class AppLocalizations {
   /// **'Unable to start playback.'**
   String get playerUnableToStart;
 
+  /// No description provided for @playerEpisodeNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode not found in this release.'**
+  String get playerEpisodeNotFound;
+
+  /// No description provided for @playerChooseEpisodeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose episode'**
+  String get playerChooseEpisodeButton;
+
   /// No description provided for @playerUnableToPrepareFirstFrame.
   ///
   /// In en, this message translates to:

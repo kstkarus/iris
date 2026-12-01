@@ -428,6 +428,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerUnableToStart => 'Unable to start playback.';
 
   @override
+  String get playerEpisodeNotFound => 'Episode not found in this release.';
+
+  @override
+  String get playerChooseEpisodeButton => 'Choose episode';
+
+  @override
   String get playerUnableToPrepareFirstFrame => 'Couldn’t display video.';
 
   @override

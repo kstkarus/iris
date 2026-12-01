@@ -277,7 +277,6 @@ void main() {
     expect(args.animeId, '52991');
     expect(args.animeTitles.name, 'Frieren');
     expect(args.posterUrl, _poster);
-    expect(args.autoOpenFileIndex, isNull);
     expect(navigation.opens, 1);
   });
 
@@ -633,7 +632,6 @@ void main() {
       expect(args.sourceTitle, 'Frieren BD');
       expect(args.magnet, magnet);
       expect(args.posterUrl, _poster);
-      expect(args.autoOpenFileIndex, isNull);
     });
 
     testWidgets('Mine stays open until its last visible row leaves', (

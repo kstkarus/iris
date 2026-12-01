@@ -5,16 +5,13 @@ import 'dart:math' as math;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:iris/features/downloads/domain/entities/download_item.dart';
-import 'package:iris/features/downloads/domain/entities/download_status.dart';
 import 'package:iris/features/downloads/domain/entities/downloadable_file.dart';
 import 'package:iris/features/downloads/domain/entities/prepared_download_source.dart';
 import 'package:iris/features/downloads/domain/repositories/downloads_repository.dart';
 import 'package:iris/features/online_sources/domain/online_stream_choice.dart';
 import 'package:iris/features/online_sources/domain/repositories/online_quality_preferences.dart';
-import 'package:iris/features/player/domain/downloaded_player_source.dart';
 import 'package:iris/features/player/domain/entities/no_playable_video_exception.dart';
 import 'package:iris/features/player/domain/entities/player_video_file.dart';
-import 'package:iris/features/player/domain/entities/prepared_player_source.dart';
 import 'package:iris/features/player/domain/repositories/player_repository.dart';
 import 'package:iris/features/player/presentation/cubit/player_source_state.dart';
 import 'package:iris/features/player/presentation/models/anime_player_source_args.dart';
@@ -54,22 +51,6 @@ class PlayerSourceCubit extends Cubit<PlayerSourceState> {
     if (_downloadsSubscription == null || _downloadsFailed) _watchDownloads();
 
     try {
-      final fileIndex = args.autoOpenFileIndex;
-      if (args.preferDownloads && fileIndex != null) {
-        final local = await _resumeDownload(fileIndex, preparation.future);
-        if (preparation.isCompleted) return;
-        if (local != null) {
-          emit(
-            PlayerSourceReady(
-              local.files,
-              localSessionId: local.sessionId,
-              downloads: _downloads,
-            ),
-          );
-          return;
-        }
-      }
-
       final source = await _prepareDownloads(preparation.future);
       if (preparation.isCompleted) {
         await _disposeSource(source);
@@ -169,42 +150,6 @@ class PlayerSourceCubit extends Cubit<PlayerSourceState> {
     );
     await _playerRepository.disposePlayback(sessionId: source.sessionId);
     return source.files;
-  }
-
-  Future<PreparedPlayerSource?> _resumeDownload(
-    int index,
-    Future<void> cancelled,
-  ) async {
-    try {
-      final Map<int, DownloadItem> items =
-          _downloads ??
-          await unlessCancelled(
-            _downloadsRepository
-                .watchSourceDownloads(magnet: args.magnet)
-                .first,
-            cancelled,
-          );
-      final item = items[index];
-      if (item?.status != DownloadStatus.completed ||
-          await unlessCancelled(
-                _downloadsRepository.findCompletedById(id: item!.id),
-                cancelled,
-              ) ==
-              null) {
-        return null;
-      }
-      return downloadedPlayerSource(
-        items.values.toList(),
-        args.magnet,
-        animeId: args.animeId,
-        preferredFileIndex: index,
-      );
-    } on PreparationCancelledException {
-      return null;
-    } on Object catch (error, stackTrace) {
-      _log('Unable to resume the completed download.', error, stackTrace);
-      return null;
-    }
   }
 
   void chooseQuality(int? quality) {

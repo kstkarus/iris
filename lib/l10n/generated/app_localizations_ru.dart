@@ -434,6 +434,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get playerUnableToStart => 'Не удалось начать воспроизведение.';
 
   @override
+  String get playerEpisodeNotFound => 'Серия не найдена в этом релизе.';
+
+  @override
+  String get playerChooseEpisodeButton => 'Выбрать серию';
+
+  @override
   String get playerUnableToPrepareFirstFrame => 'Не удалось показать видео.';
 
   @override

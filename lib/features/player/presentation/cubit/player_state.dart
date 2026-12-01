@@ -1,3 +1,4 @@
+import 'package:iris/features/player/domain/entities/player_launch_update.dart';
 import 'package:iris/features/player/domain/entities/player_session.dart';
 
 sealed class PlayerState {
@@ -105,11 +106,14 @@ final class PlayerReady extends PlayerState {
 }
 
 final class PlayerFailure extends PlayerState {
-  const PlayerFailure();
+  const PlayerFailure({this.reason = PlayerLaunchFailureReason.generic});
+
+  final PlayerLaunchFailureReason reason;
 
   @override
-  bool operator ==(Object other) => other is PlayerFailure;
+  bool operator ==(Object other) =>
+      other is PlayerFailure && other.reason == reason;
 
   @override
-  int get hashCode => runtimeType.hashCode;
+  int get hashCode => reason.hashCode;
 }

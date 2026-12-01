@@ -46,8 +46,8 @@ class PlayerSourceHost extends StatelessWidget {
 
   final AnimePlayerSourceArgs args;
 
-  /// Disables keyboard shortcuts and auto-open while the episode step is
-  /// dissolving out in an inline desktop host.
+  /// Disables keyboard shortcuts while the episode step is dissolving out in
+  /// an inline desktop host.
   final bool active;
   final bool embeddedDesktop;
   final Widget? backAction;
@@ -277,23 +277,6 @@ class PlayerSourceHost extends StatelessWidget {
         context.read<EpisodeMetadataCubit?>()?.ensureLoadedUpTo(
           maxAnimeEpisodeNumber(source.files),
         );
-        final wanted = args.autoOpenFileIndex;
-        if (!active ||
-            wanted == null ||
-            ModalRoute.isCurrentOf(context) == false) {
-          return;
-        }
-        final file = source.files
-            .where((file) => file.index == wanted)
-            .firstOrNull;
-        if (file == null) return;
-        _openPlayer(
-          context,
-          file: file,
-          source: source,
-          listedEpisodes: listedEpisodes,
-          autoOpen: true,
-        );
       },
       child: CallbackShortcuts(
         bindings: {
@@ -323,7 +306,6 @@ class PlayerSourceHost extends StatelessWidget {
     required PlayerVideoFile file,
     required PlayerSourceReady source,
     required int listedEpisodes,
-    bool autoOpen = false,
   }) {
     if (ModalRoute.isCurrentOf(context) == false) return;
     final player = AnimePlayerArgs(
@@ -333,21 +315,17 @@ class PlayerSourceHost extends StatelessWidget {
         animeRussian: args.animeTitles.russian,
         animeEnglish: args.animeTitles.english,
         sourceTitle: args.sourceTitle,
-        sessionId: source.localSessionId ?? 'release',
+        sessionId: 'release',
         fileIndex: file.index,
         fileName: file.name,
         magnet: args.magnet,
         files: source.files,
         listedEpisodes: listedEpisodes,
       ),
-      playFromRelease: source.localSessionId == null,
+      playFromRelease: true,
     );
     try {
-      if (autoOpen && !embeddedDesktop) {
-        context.pushReplacementNamed('player', extra: player);
-      } else {
-        context.pushNamed('player', extra: player);
-      }
+      context.pushNamed('player', extra: player);
     } catch (_) {
       developer.log(
         'Failed to open the player route.',

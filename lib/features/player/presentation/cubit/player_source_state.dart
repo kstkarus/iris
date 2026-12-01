@@ -33,7 +33,6 @@ final class PlayerSourceReady extends PlayerSourceState {
   const PlayerSourceReady(
     this.files, {
     this.downloadSource,
-    this.localSessionId,
     this.downloads,
     this.quality,
     this.selecting = false,
@@ -44,7 +43,6 @@ final class PlayerSourceReady extends PlayerSourceState {
 
   final List<PlayerVideoFile> files;
   final PreparedDownloadSource? downloadSource;
-  final String? localSessionId;
   final Map<int, DownloadItem>? downloads;
   final int? quality;
   final bool selecting;
@@ -92,7 +90,6 @@ final class PlayerSourceReady extends PlayerSourceState {
     return PlayerSourceReady(
       files,
       downloadSource: downloadSource,
-      localSessionId: localSessionId,
       downloads: downloads ?? this.downloads,
       quality: quality == null ? this.quality : quality(),
       selecting: selecting ?? this.selecting,
@@ -107,7 +104,6 @@ final class PlayerSourceReady extends PlayerSourceState {
       other is PlayerSourceReady &&
       sameList(other.files, files) &&
       other.downloadSource == downloadSource &&
-      other.localSessionId == localSessionId &&
       (identical(other.downloads, downloads) ||
           (other.downloads != null &&
               downloads != null &&
@@ -122,7 +118,6 @@ final class PlayerSourceReady extends PlayerSourceState {
   int get hashCode => Object.hash(
     Object.hashAll(files),
     downloadSource,
-    localSessionId,
     downloads == null ? null : Object.hashAllUnordered(downloads!.values),
     quality,
     selecting,

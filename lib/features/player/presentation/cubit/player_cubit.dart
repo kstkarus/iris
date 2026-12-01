@@ -628,6 +628,10 @@ class PlayerCubit extends Cubit<PlayerState> {
     }
 
     switch (update) {
+      case PlayerLaunchSourcePreparedUpdate(:final files):
+        if (files.isNotEmpty) {
+          _source = _source.withResolvedFiles(files);
+        }
       case PlayerLaunchReadyUpdate(:final session):
         _ownedSessionId = session.sessionId;
         developer.log(
@@ -653,12 +657,12 @@ class PlayerCubit extends Cubit<PlayerState> {
         );
         unawaited(opening);
         await _finishLaunchAttempt(attemptId, cancelSubscription: true);
-      case PlayerLaunchFailureUpdate():
+      case PlayerLaunchFailureUpdate(:final reason):
         developer.log(
-          'Playback launch completed with domain failure.',
+          'Playback launch completed with domain failure. reason=$reason',
           name: 'iris.player.cubit',
         );
-        _emitIfOpen(const PlayerFailure());
+        _emitIfOpen(PlayerFailure(reason: reason));
         await _finishLaunchAttempt(attemptId, cancelSubscription: true);
     }
   }

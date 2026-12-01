@@ -233,6 +233,8 @@
     }
   },
   "playerUnableToStart": "Unable to start playback.",
+  "playerEpisodeNotFound": "Episode not found in this release.",
+  "playerChooseEpisodeButton": "Choose episode",
   "playerUnableToPrepareFirstFrame": "Couldn’t display video.",
   "playerAudioTracksTitle": "Audio",
   "playerSubtitleTracksTitle": "Subtitles",

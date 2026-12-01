@@ -186,6 +186,8 @@
     }
   },
   "playerUnableToStart": "Не удалось начать воспроизведение.",
+  "playerEpisodeNotFound": "Серия не найдена в этом релизе.",
+  "playerChooseEpisodeButton": "Выбрать серию",
   "playerUnableToPrepareFirstFrame": "Не удалось показать видео.",
   "playerAudioTracksTitle": "Аудио",
   "playerSubtitleTracksTitle": "Субтитры",

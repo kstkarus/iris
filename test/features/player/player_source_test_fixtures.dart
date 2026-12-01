@@ -16,8 +16,6 @@ const testReleasePoster = 'https://example.test/frieren.png';
 AnimePlayerSourceArgs testReleaseArgs({
   bool online = false,
   bool selectDownloads = false,
-  bool preferDownloads = false,
-  int? autoOpenFileIndex,
 }) => AnimePlayerSourceArgs(
   animeId: '52991',
   animeTitles: const AnimeTitles(name: 'Frieren'),
@@ -25,8 +23,6 @@ AnimePlayerSourceArgs testReleaseArgs({
   posterUrl: testReleasePoster,
   magnet: online ? testReleaseLink : testReleaseMagnet,
   initialDownloadMode: selectDownloads,
-  preferDownloads: preferDownloads,
-  autoOpenFileIndex: autoOpenFileIndex,
 );
 
 List<DownloadableFile> testReleaseFiles(int count, {bool named = false}) => [

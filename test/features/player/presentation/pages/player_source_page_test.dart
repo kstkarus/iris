@@ -360,19 +360,6 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-
-  testWidgets('only an explicit history index opens the player immediately', (
-    tester,
-  ) async {
-    final page = await _openRelease(
-      tester,
-      ReleaseDownloadsFixture(files: testReleaseFiles(28)),
-      autoOpenFileIndex: 8,
-    );
-    expect(page.opened.single.source.fileIndex, 8);
-    expect(page.opened.single.source.files, hasLength(28));
-    expect(page.opened.single.source.nextFile?.index, 9);
-  });
 }
 
 Finder _episode(int index) => find.byKey(ValueKey('player_episode_$index'));
@@ -408,7 +395,6 @@ Future<_ReleasePageFixture> _openRelease(
   ReleaseDownloadsFixture downloads, {
   bool online = true,
   bool selectDownloads = false,
-  int? autoOpenFileIndex,
   Locale locale = const Locale('en'),
   List<WatchProgress> history = const [],
   MemoryOnlineQualityPreferences? preferences,
@@ -416,7 +402,6 @@ Future<_ReleasePageFixture> _openRelease(
   final args = testReleaseArgs(
     online: online,
     selectDownloads: selectDownloads,
-    autoOpenFileIndex: autoOpenFileIndex,
   );
   final cubit = PlayerSourceCubit(
     args: args,
