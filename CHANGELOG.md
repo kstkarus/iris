@@ -4,6 +4,8 @@ Notable changes to iris, newest first. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.6.7] - 2026-12-01
+
 ### Продолжить просмотр и навигация
 
 - Кнопка «Продолжить» из истории, боковой панели и раздела «Недавно смотрели» теперь открывает плеер сразу, без лишнего перехода через список серий — серии запускаются быстрее, а на ПК после выхода из плеера вы возвращаетесь ровно туда, откуда пришли. Если серию не удастся открыть, прямо в плеере появится кнопка «Выбрать серию». «Следующая» после досмотренной серии по-прежнему открывает список серий.
@@ -488,7 +490,8 @@ First published release.
 - Update notice on Android and Windows when a newer release is published.
 - App icon.
 
-[Unreleased]: https://github.com/kstkarus/iris/compare/v1.6.6...HEAD
+[Unreleased]: https://github.com/kstkarus/iris/compare/v1.6.7...HEAD
+[1.6.7]: https://github.com/kstkarus/iris/compare/v1.6.6...v1.6.7
 [1.6.6]: https://github.com/kstkarus/iris/compare/v1.6.5...v1.6.6
 [1.6.5]: https://github.com/kstkarus/iris/compare/v1.6.4...v1.6.5
 [1.6.4]: https://github.com/kstkarus/iris/compare/v1.6.3...v1.6.4
