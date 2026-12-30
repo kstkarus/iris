@@ -142,4 +142,20 @@ void main() {
     expect(await window.attachPlayer(42), isFalse);
     expect(await window.enter(), isFalse);
   });
+
+  test(
+    'restore asks native to stop PiP only while a player is attached',
+    () async {
+      await window.restore();
+      expect(calls, isEmpty);
+      expect(await window.attachPlayer(42), isTrue);
+      await window.restore();
+      expect(calls.last.method, 'restore');
+      expect(calls.last.arguments, {'handle': '42'});
+      await window.clearPlayer();
+      calls.clear();
+      await window.restore();
+      expect(calls, isEmpty);
+    },
+  );
 }

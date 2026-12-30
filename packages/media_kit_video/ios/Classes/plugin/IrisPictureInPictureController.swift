@@ -84,6 +84,12 @@ final class IrisPictureInPictureController: NSObject,
       result(nil)
     case "enter":
       enter(result)
+    case "restore":
+      if let pip = controller, pip.isPictureInPictureActive {
+        restoring = true
+        pip.stopPictureInPicture()
+      }
+      result(nil)
     case "seekCompleted":
       if let id = args["id"] as? Int { seeks.removeValue(forKey: id)?() }
       result(nil)

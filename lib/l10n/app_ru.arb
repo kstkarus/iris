@@ -310,6 +310,7 @@
   "playerPictureInPictureOff": "Картинка в картинке выключена для Iris в настройках системы.",
   "playerPictureInPictureFailed": "Не удалось открыть мини-плеер.",
   "playerRestoreFromPictureInPicture": "Вернуть плеер",
+  "playerPlayingInPictureInPicture": "Видео в режиме «Картинка в картинке»",
   "playerClosePictureInPicture": "Закрыть мини-плеер",
   "playerEnterFullscreen": "Во весь экран",
   "playerExitFullscreen": "Выйти из полноэкранного режима",

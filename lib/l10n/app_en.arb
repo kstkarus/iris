@@ -501,6 +501,7 @@
   "playerPictureInPictureOff": "Picture in picture is turned off for Iris in system settings.",
   "playerPictureInPictureFailed": "Couldn’t open the mini player.",
   "playerRestoreFromPictureInPicture": "Restore player",
+  "playerPlayingInPictureInPicture": "Playing in picture in picture",
   "playerClosePictureInPicture": "Close mini player",
   "playerEnterFullscreen": "Full screen",
   "playerExitFullscreen": "Exit full screen",

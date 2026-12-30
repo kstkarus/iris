@@ -853,6 +853,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get playerRestoreFromPictureInPicture => 'Вернуть плеер';
 
   @override
+  String get playerPlayingInPictureInPicture =>
+      'Видео в режиме «Картинка в картинке»';
+
+  @override
   String get playerClosePictureInPicture => 'Закрыть мини-плеер';
 
   @override

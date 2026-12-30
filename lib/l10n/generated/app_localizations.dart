@@ -1586,6 +1586,12 @@ abstract class AppLocalizations {
   /// **'Restore player'**
   String get playerRestoreFromPictureInPicture;
 
+  /// No description provided for @playerPlayingInPictureInPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing in picture in picture'**
+  String get playerPlayingInPictureInPicture;
+
   /// No description provided for @playerClosePictureInPicture.
   ///
   /// In en, this message translates to:

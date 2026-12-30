@@ -107,7 +107,12 @@ normal output returns after PiP ends and Iris is foregrounded. The saved
 decoding preference stays unchanged. Entry is explicit; leaving Iris without PiP
 still pauses playback. Play/pause and skip commands control that same player;
 skips stay within the episode's duration. Closing PiP pauses playback, whereas
-Return to player restores the existing player page without pausing. PiP is not
+Return to player restores the existing player page without pausing. While the
+system window is open, the player page underneath hides the in-app video (it
+stays mounted) and shows a placeholder with Back and Restore player; a
+playback failure during PiP shows the failure card and Back instead. Restore
+from that placeholder, or Escape, stops the system window and returns to the
+player without pausing. PiP is not
 stopped merely because Iris returns to the foreground. The player page stays
 mounted; browsing the catalog requires returning from PiP first. Leaving the
 player or replacing its native decoder detaches the old PiP session, and late

@@ -102,13 +102,25 @@ public class VideoOutput: NSObject {
   public func setFrameHandler(_ callback: ((CVPixelBuffer) -> Void)?) {
     let restoreHardware = callback == nil && UIApplication.shared.applicationState == .active
     worker.enqueue {
+      guard !self.disposed, self.texture != nil else { return }
       // OpenGL ES cannot submit frames while iOS backgrounds the app.
       // Use the existing software output for the whole PiP session.
       self.switchRendering(allowHardwareAcceleration: restoreHardware)
+      guard !self.disposed, self.texture != nil else { return }
       self.texture.onFrameRendered = callback
       // A paused video still needs its first PiP frame.
-      if let frame = self.texture.copyPixelBuffer()?.takeRetainedValue() {
-        callback?(frame)
+      if let callback = callback {
+        if let frame = self.texture.copyPixelBuffer()?.takeRetainedValue() {
+          callback(frame)
+        }
+      } else if self.textureId >= 0 {
+        // Flutter hid the texture during PiP; show the latest frame on exit
+        // even if playback is paused and the texture was not recreated.
+        let id = self.textureId
+        DispatchQueue.main.sync { [weak self] in
+          guard let self = self else { return }
+          self.registry.textureFrameAvailable(id)
+        }
       }
     }
   }
@@ -228,10 +240,14 @@ public class VideoOutput: NSObject {
     }
 
     texture.render(size)
-    DispatchQueue.main.sync { [weak self] in
-      guard let that = self else { return }
-      // Textures must be marked as available from the main thread
-      that.registry.textureFrameAvailable(that.textureId)
+    // Flutter shows a placeholder during PiP; skip compositing the hidden
+    // texture and blocking the main thread on every frame.
+    if texture.onFrameRendered == nil {
+      DispatchQueue.main.sync { [weak self] in
+        guard let that = self else { return }
+        // Textures must be marked as available from the main thread
+        that.registry.textureFrameAvailable(that.textureId)
+      }
     }
   }
 

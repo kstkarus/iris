@@ -70,9 +70,10 @@ typedef PlayerPanelOpener = Future<void> Function(BuildContext anchor);
 /// F full screen, Z fit/fill, N next episode, S skip, E episodes, Esc closes the drawer
 /// or leaves full screen.
 ///
-/// In picture in picture only the video shows. Offers and the resume notice
-/// keep counting down unseen so returning from picture in picture never
-/// resets them.
+/// In Android picture in picture only the video shows. iOS keeps the player
+/// page under the system window and shows a placeholder, or the failure
+/// card, with Back and Restore. Offers and the resume notice keep counting
+/// down unseen so returning from picture in picture never resets them.
 class PlayerImmersiveControls extends StatefulWidget {
   const PlayerImmersiveControls({
     required this.engine,
@@ -93,6 +94,7 @@ class PlayerImmersiveControls extends StatefulWidget {
     this.pictureInPicture = false,
     this.onPictureInPicture,
     this.windowsPictureInPicture = false,
+    this.externalPictureInPicture = false,
     this.onRestorePictureInPicture,
     this.onDismissPictureInPicture,
     this.onDragPictureInPicture,
@@ -150,6 +152,10 @@ class PlayerImmersiveControls extends StatefulWidget {
 
   /// Windows keeps this player page open in a compact native window.
   final bool windowsPictureInPicture;
+
+  /// iOS shows a system PiP window over this page; the video stays mounted
+  /// but hidden, and the page shows a placeholder or the failure card.
+  final bool externalPictureInPicture;
   final VoidCallback? onRestorePictureInPicture;
   final VoidCallback? onDismissPictureInPicture;
   final VoidCallback? onDragPictureInPicture;
@@ -566,6 +572,13 @@ class _PlayerImmersiveControlsState extends State<PlayerImmersiveControls> {
     }
     if (event is KeyUpEvent || _locked) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    if (widget.externalPictureInPicture) {
+      if (key == LogicalKeyboardKey.escape && event is! KeyRepeatEvent) {
+        widget.onRestorePictureInPicture?.call();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
     if (widget.windowsPictureInPicture) {
       if (key == LogicalKeyboardKey.escape) {
         widget.onRestorePictureInPicture?.call();
@@ -722,7 +735,8 @@ class _PlayerImmersiveControlsState extends State<PlayerImmersiveControls> {
         ),
         // Above the controls: the message and its retry take the taps
         // where they are, and the controls keep the rest of the screen.
-        ?widget.failure,
+        // iOS PiP shows the same card on the placeholder layer instead.
+        if (!widget.externalPictureInPicture) ?widget.failure,
         _buildOffers(widget.chrome.notice, accent, metrics),
         if (widget.chrome.mark case final mark?)
           Positioned(
@@ -788,14 +802,30 @@ class _PlayerImmersiveControlsState extends State<PlayerImmersiveControls> {
           ),
       ],
     );
+    final overlaysOffstage =
+        pictureInPicture && !widget.windowsPictureInPicture;
     final overVideo = Stack(
       fit: StackFit.expand,
       children: [
-        ColoredBox(color: Colors.black, child: widget.video),
-        Offstage(
-          offstage: pictureInPicture && !widget.windowsPictureInPicture,
-          child: overlays,
+        ColoredBox(
+          color: Colors.black,
+          child: Offstage(
+            offstage: widget.externalPictureInPicture,
+            child: widget.video,
+          ),
         ),
+        Offstage(
+          offstage: overlaysOffstage,
+          child: ExcludeFocus(excluding: overlaysOffstage, child: overlays),
+        ),
+        if (widget.externalPictureInPicture)
+          _ExternalPictureInPictureLayer(
+            chrome: widget.chrome,
+            metrics: metrics,
+            insets: _insets,
+            failure: widget.failure,
+            onRestore: widget.onRestorePictureInPicture,
+          ),
       ],
     );
     final controls = Focus(
@@ -803,7 +833,9 @@ class _PlayerImmersiveControlsState extends State<PlayerImmersiveControls> {
       autofocus: true,
       onKeyEvent: _onKey,
       child: MouseRegion(
-        cursor: visible ? MouseCursor.defer : SystemMouseCursors.none,
+        cursor: visible || widget.externalPictureInPicture
+            ? MouseCursor.defer
+            : SystemMouseCursors.none,
         onHover: (_) => _showControls(),
         child: Listener(
           onPointerDown: (_) => _touch ? _onTouchDown() : _showControls(),

@@ -4833,6 +4833,7 @@ void main() {
       Completer<bool>? entry,
       bool ready = true,
       Object? entryError,
+      PlayerChrome chrome = _plainChrome,
     }) async {
       setTestWindowSize(tester, TestWindowSizes.landscape);
       final calls = <MethodCall>[];
@@ -4856,6 +4857,7 @@ void main() {
           platformPlayer: player,
           input: PlayerInputMode.touch,
           pictureInPicture: window,
+          chrome: chrome,
           onEngine: (value) => engine = value,
           videoControllerBuilder: (player, configuration) =>
               _FakeVideoController(
@@ -5039,6 +5041,177 @@ void main() {
       );
       expect(find.text("Couldn’t open the mini player."), findsOneWidget);
     });
+
+    testWidgets(
+      'iOS PiP hides the video surface and restores the player from the placeholder',
+      (tester) async {
+        var backs = 0;
+        final fixture = await openIOS(
+          tester,
+          chrome: PlayerChrome(
+            title: 'Episode 11',
+            overline: 'Frieren',
+            onBack: () => backs++,
+          ),
+        );
+
+        await tester.tap(find.byKey(button));
+        await tester.pump();
+        await iosEvent('modeChanged', {'active': true});
+        await tester.pump();
+
+        expect(find.byKey(const Key('player_video_surface')), findsNothing);
+        expect(
+          find.byKey(const Key('player_video_surface'), skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(find.text('Playing in picture in picture'), findsOneWidget);
+        expect(find.text('Frieren'), findsOneWidget);
+        expect(find.text('Episode 11'), findsOneWidget);
+        expect(find.byKey(const Key('player_seek_bar')), findsNothing);
+
+        await tester.tap(
+          find.byKey(const Key('player_picture_in_picture_restore')),
+        );
+        await tester.pump();
+        expect(
+          fixture.calls.lastWhere((call) => call.method == 'restore').arguments,
+          {'handle': '42'},
+        );
+
+        await tester.tap(find.byKey(const Key('player_back_button')));
+        await tester.pump();
+        expect(backs, 1);
+
+        await iosEvent('modeChanged', {'active': false, 'dismissed': false});
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byKey(const Key('player_video_surface')), findsOneWidget);
+        expect(find.text('Playing in picture in picture'), findsNothing);
+        expect(find.byKey(const Key('player_seek_bar')), findsOneWidget);
+        expect(fixture.player.pauseCount, 0);
+      },
+    );
+
+    testWidgets(
+      'iOS PiP shows the failure card and Back instead of the placeholder',
+      (tester) async {
+        final fixture = await openIOS(tester);
+        await tester.tap(find.byKey(button));
+        await tester.pump();
+        await iosEvent('modeChanged', {'active': true});
+        await tester.pump();
+
+        fixture.player
+          ..emitError('tcp: Connection reset by peer')
+          ..nativeProperties['idle-active'] = 'yes';
+        await tester.pump(const Duration(seconds: 3));
+
+        expect(find.text('Unable to start playback.'), findsOneWidget);
+        expect(find.text('Playing in picture in picture'), findsNothing);
+        expect(find.byKey(const Key('player_back_button')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'iOS PiP placeholder fits a compact landscape phone at large text',
+      (tester) async {
+        await openIOS(
+          tester,
+          chrome: PlayerChrome(
+            title: 'Episode 11',
+            overline: 'Frieren: Beyond Journey’s End',
+            onBack: () {},
+          ),
+        );
+        await tester.tap(find.byKey(button));
+        await tester.pump();
+        await iosEvent('modeChanged', {'active': true});
+        await tester.pump();
+
+        setTestWindowSize(tester, const Size(568, 320));
+        tester.view.padding = const FakeViewPadding(
+          left: 44,
+          right: 44,
+          bottom: 21,
+        );
+        tester.view.viewPadding = const FakeViewPadding(
+          left: 44,
+          right: 44,
+          bottom: 21,
+        );
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        addTearDown(tester.view.resetPadding);
+        addTearDown(tester.view.resetViewPadding);
+        await tester.pump();
+
+        expect(find.text('Playing in picture in picture'), findsOneWidget);
+        expect(
+          find.byKey(const Key('player_picture_in_picture_restore')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('player_back_button')), findsOneWidget);
+        final restore = tester.getRect(
+          find.byKey(const Key('player_picture_in_picture_restore')),
+        );
+        final back = tester.getRect(
+          find.byKey(const Key('player_back_button')),
+        );
+        expect(restore.overlaps(back), isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'iOS PiP keyboard ignores player shortcuts, keeps Tab traversal and restores on Escape',
+      (tester) async {
+        var backs = 0;
+        final fixture = await openIOS(
+          tester,
+          chrome: PlayerChrome(
+            title: 'Episode 11',
+            onBack: () => backs++,
+            episodes: (_, _) => const Text('Episodes list'),
+          ),
+        );
+        await tester.tap(find.byKey(button));
+        await tester.pump();
+        await iosEvent('modeChanged', {'active': true});
+        await tester.pump();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.pump();
+        expect(find.text('Episodes list', skipOffstage: false), findsNothing);
+        expect(fixture.player.pauseCount, 0);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(backs, 1);
+        expect(
+          fixture.calls.where((call) => call.method == 'restore'),
+          hasLength(1),
+        );
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        expect(
+          fixture.calls.where((call) => call.method == 'restore'),
+          hasLength(2),
+        );
+      },
+    );
 
     Future<_FakePlatformPlayer> open(
       WidgetTester tester,
@@ -5225,6 +5398,7 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('player_seek_bar')), findsNothing);
       expect(find.byKey(const Key('player_video_surface')), findsOneWidget);
+      expect(find.text('Playing in picture in picture'), findsNothing);
 
       window.active.value = false;
       await tester.pump();

@@ -76,6 +76,148 @@ class _BufferingSpinner extends StatelessWidget {
   }
 }
 
+/// The player page under an iOS PiP window: Back stays reachable, and the
+/// centre shows either the failure card or a calm placeholder with Restore.
+class _ExternalPictureInPictureLayer extends StatelessWidget {
+  const _ExternalPictureInPictureLayer({
+    required this.chrome,
+    required this.metrics,
+    required this.insets,
+    required this.failure,
+    required this.onRestore,
+  });
+
+  final PlayerChrome chrome;
+  final _ControlsMetrics metrics;
+  final EdgeInsets insets;
+  final Widget? failure;
+  final VoidCallback? onRestore;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            insets.left,
+            insets.top + metrics.backButton + 8,
+            insets.right,
+            insets.bottom,
+          ),
+          child: failure == null
+              ? _placeholder(context, l10n)
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight,
+                        ),
+                        child: failure,
+                      ),
+                    );
+                  },
+                ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(
+            left: insets.left - metrics.backButtonInset,
+            top: insets.top,
+          ),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: _GlyphButton(
+              key: const Key('player_back_button'),
+              glyph: const PixelIcon(PixelGlyph.arrowLeft),
+              iconSize: metrics.backGlyph,
+              size: Size.square(metrics.backButton),
+              label: l10n.playerBack,
+              onPressed: chrome.onBack,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _placeholder(BuildContext context, AppLocalizations l10n) {
+    final theme = Theme.of(context);
+    final overline = chrome.overline;
+    final title = chrome.title;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const PixelIcon(
+                        PixelGlyph.pictureInPicture,
+                        size: 36,
+                        color: playerPlateSecondary,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.playerPlayingInPictureInPicture,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontFamily: DetailLayout.sansFont,
+                          color: playerPlateText,
+                        ),
+                      ),
+                      if (overline != null && overline.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          overline,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontFamily: DetailLayout.sansFont,
+                            color: playerPlateSecondary,
+                          ),
+                        ),
+                      ],
+                      if (title.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontFamily: DetailLayout.sansFont,
+                            color: playerPlateText,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      OutlinedButton(
+                        key: const Key('player_picture_in_picture_restore'),
+                        style: _overVideoButtonStyle(theme),
+                        onPressed: onRestore,
+                        child: Text(l10n.playerRestoreFromPictureInPicture),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 const _plateMinHeight = 48.0;
 const _offerPadding = EdgeInsets.symmetric(horizontal: 14, vertical: 8);
 

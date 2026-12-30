@@ -846,6 +846,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerRestoreFromPictureInPicture => 'Restore player';
 
   @override
+  String get playerPlayingInPictureInPicture => 'Playing in picture in picture';
+
+  @override
   String get playerClosePictureInPicture => 'Close mini player';
 
   @override

@@ -26,6 +26,15 @@ by this version's podspec.
 - Native output disposal drains and closes its render context before replying
   to Dart, so a queued PiP renderer change cannot access a released mpv handle.
 - Returning to Iris does not force-stop PiP. Restore and Close are distinct.
+  The player page can ask native `restore` to stop an active PiP window; that
+  path sets `restoring` only while PiP is active, so `didStopPictureInPicture`
+  reports a return to the player (`dismissed: false`) and never leaves a stale
+  flag.
+- While the PiP frame handler is attached, `VideoOutput` still renders for
+  AVKit but skips `textureFrameAvailable`, so Flutter can hide the in-app
+  texture without compositing a second copy. Clearing the handler posts one
+  `textureFrameAvailable` so a paused player shows the latest frame on exit
+  even if the texture was not recreated.
 - Explicit entry uses the existing player button on supported iOS 15+ devices.
 
 The iOS changes have not been validated on a physical iPhone. Build the unsigned

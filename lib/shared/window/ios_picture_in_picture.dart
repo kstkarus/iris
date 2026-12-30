@@ -114,6 +114,13 @@ class IOSPictureInPicture implements PictureInPicture {
     return entered && _handle == handle;
   }
 
+  /// Stops the floating window and returns to the existing player page.
+  Future<void> restore() async {
+    final handle = _handle;
+    if (handle == null) return;
+    await _channel.invokeMethod<void>('restore', {'handle': handle.toString()});
+  }
+
   @override
   Future<void> clearPlayer() async {
     final handle = _handle;

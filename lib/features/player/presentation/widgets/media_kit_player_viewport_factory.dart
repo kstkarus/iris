@@ -433,6 +433,10 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
       WindowsPictureInPicture window => window,
       _ => null,
     };
+    final iosPictureInPicture = switch (widget.pictureInPicture) {
+      IOSPictureInPicture window => window,
+      _ => null,
+    };
     return ValueListenableBuilder<bool>(
       valueListenable: pictureInPicture.active,
       builder: (context, active, _) => _buildControls(
@@ -445,6 +449,7 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
             ? () => unawaited(_enterPictureInPicture())
             : null,
         windowsPictureInPicture: active ? windowsPictureInPicture : null,
+        iosPictureInPicture: active ? iosPictureInPicture : null,
       ),
     );
   }
@@ -457,6 +462,7 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
     bool pictureInPicture = false,
     VoidCallback? onPictureInPicture,
     WindowsPictureInPicture? windowsPictureInPicture,
+    IOSPictureInPicture? iosPictureInPicture,
   }) {
     final engine = widget.engine;
     return PlayerImmersiveControls(
@@ -480,21 +486,31 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
       pictureInPicture: pictureInPicture,
       onPictureInPicture: onPictureInPicture,
       windowsPictureInPicture: windowsPictureInPicture != null,
-      onRestorePictureInPicture: windowsPictureInPicture == null
-          ? null
-          : () => _runWindowsPictureInPictureCommand(
+      externalPictureInPicture: iosPictureInPicture != null,
+      onRestorePictureInPicture: windowsPictureInPicture != null
+          ? () => _runPictureInPictureCommand(
+              'Windows',
               'restore',
               windowsPictureInPicture.restore,
+            )
+          : iosPictureInPicture == null
+          ? null
+          : () => _runPictureInPictureCommand(
+              'iOS',
+              'restore',
+              iosPictureInPicture.restore,
             ),
       onDismissPictureInPicture: windowsPictureInPicture == null
           ? null
-          : () => _runWindowsPictureInPictureCommand(
+          : () => _runPictureInPictureCommand(
+              'Windows',
               'dismiss',
               windowsPictureInPicture.dismiss,
             ),
       onDragPictureInPicture: windowsPictureInPicture == null
           ? null
-          : () => _runWindowsPictureInPictureCommand(
+          : () => _runPictureInPictureCommand(
+              'Windows',
               'drag',
               windowsPictureInPicture.startDragging,
             ),
@@ -503,7 +519,8 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
     );
   }
 
-  void _runWindowsPictureInPictureCommand(
+  void _runPictureInPictureCommand(
+    String platform,
     String command,
     Future<void> Function() run,
   ) {
@@ -511,7 +528,7 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
       try {
         await run();
       } catch (error) {
-        debugPrint('Windows picture-in-picture $command failed: $error');
+        debugPrint('$platform picture-in-picture $command failed: $error');
       }
     }());
   }
