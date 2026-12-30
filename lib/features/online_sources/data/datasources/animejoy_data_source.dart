@@ -106,7 +106,8 @@ class AnimejoyDataSource {
     for (final anchor in document.querySelectorAll('.abasel a[href]')) {
       final href = anchor.attributes['href'];
       final uri = href == null ? null : _resolveHttpUri(href, _baseUri);
-      if (uri == null || !_shikimoriHosts.contains(uri.host)) continue;
+      final host = uri?.host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
+      if (uri == null || !_shikimoriHosts.contains(host)) continue;
       final match = RegExp(
         r'^/animes/[xyz]?(\d+)(?:-[^/]*)?/?$',
       ).firstMatch(uri.path);
@@ -236,7 +237,14 @@ class AnimejoyDataSource {
   }
 }
 
-const _shikimoriHosts = {'shikimori.io', 'shikimori.one', 'shikimori.me'};
+const _shikimoriHosts = {
+  'shikimori.io',
+  'shikimori.one',
+  'shikimori.me',
+  'shikimori.org',
+  'shiki.one',
+  'shiki-mori.com',
+};
 const _playerHosts = {
   'animejoya.ru',
   'www.animejoya.ru',

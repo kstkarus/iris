@@ -278,6 +278,34 @@ void main() {
     });
   }
 
+  for (final host in ['shiki-mori.com', 'www.shiki-mori.com', 'shiki.one']) {
+    test('article reads the Shikimori ID from $host mirrors', () async {
+      final animejoy = source(
+        (_) async => FakeReply.text(
+          200,
+          '<div class="abasel">'
+          '<a href="https://$host/animes/52991-sousou-no-frieren">'
+          'Shikimori</a></div>',
+        ),
+      );
+
+      expect((await animejoy.article(3647)).shikimoriId, 52991);
+    });
+  }
+
+  test('article ignores spoofed Shikimori mirror suffixes', () async {
+    final animejoy = source(
+      (_) async => FakeReply.text(
+        200,
+        '<div class="abasel">'
+        '<a href="https://shiki-mori.com.evil.test/animes/52991-frieren">'
+        'Shikimori</a></div>',
+      ),
+    );
+
+    expect((await animejoy.article(3647)).shikimoriId, isNull);
+  });
+
   test(
     'playlists merge supported players by episode label and sort numerically',
     () async {
