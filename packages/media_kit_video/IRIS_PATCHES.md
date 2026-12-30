@@ -33,6 +33,10 @@ by this version's podspec.
   path sets `restoring` only while PiP is active, so `didStopPictureInPicture`
   reports a return to the player (`dismissed: false`) and never leaves a stale
   flag.
+- `AVSampleBufferDisplayLayer` stays sized to the aspect-fitted video rect
+  inside the host view (`AVMakeRect`), updated before entering and stopping
+  PiP so AVKit morphs the floating window from and back to the full-screen
+  video instead of the top-left corner.
 - While the PiP frame handler is attached, `VideoOutput` still renders for
   AVKit but skips `textureFrameAvailable`, so Flutter can hide the in-app
   texture without compositing a second copy. Clearing the handler posts one

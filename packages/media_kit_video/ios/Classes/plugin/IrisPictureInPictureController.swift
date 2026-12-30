@@ -3,6 +3,7 @@ import AVFoundation
 import AVKit
 import CoreMedia
 import Flutter
+import QuartzCore
 import UIKit
 
 @available(iOS 15.0, *)
@@ -25,6 +26,7 @@ final class IrisPictureInPictureController: NSObject,
   private var didStart = false
   private var restoring = false
   private var playing = false
+  private var aspectRatio = 16.0 / 9.0
   private var duration = 0.0
   private var rate = 1.0
   private var seekID = 0
@@ -64,7 +66,8 @@ final class IrisPictureInPictureController: NSObject,
     case "setPlayer":
       playing = args["playing"] as? Bool ?? false
       if let aspect = args["aspectRatio"] as? Double, aspect.isFinite, aspect > 0 {
-        displayLayer?.frame = CGRect(x: 0, y: 0, width: 2 * aspect, height: 2)
+        aspectRatio = aspect
+        updateDisplayLayerFrame()
       }
       updateRate()
       controller?.invalidatePlaybackState()
@@ -86,6 +89,7 @@ final class IrisPictureInPictureController: NSObject,
       enter(result)
     case "restore":
       if let pip = controller, pip.isPictureInPictureActive {
+        updateDisplayLayerFrame()
         restoring = true
         pip.stopPictureInPicture()
       }
@@ -106,10 +110,10 @@ final class IrisPictureInPictureController: NSObject,
     tearDown()
     guard AVPictureInPictureController.isPictureInPictureSupported(),
           let view = hostView() else { return false }
-    // Keep the source in the visible view hierarchy, underneath Flutter.
+    // Keep the source in the visible view hierarchy, underneath Flutter, sized
+    // to the fitted video rect so AVKit animates PiP from and back to the video.
     let layer = AVSampleBufferDisplayLayer()
     layer.videoGravity = .resizeAspect
-    layer.frame = CGRect(x: 0, y: 0, width: 32.0 / 9, height: 2)
     view.layer.insertSublayer(layer, at: 0)
     var clock: CMTimebase?
     guard CMTimebaseCreateWithSourceClock(allocator: kCFAllocatorDefault,
@@ -126,6 +130,7 @@ final class IrisPictureInPictureController: NSObject,
     // Entry is explicit, so app backgrounding cannot race the player's pause policy.
     pip.canStartPictureInPictureAutomaticallyFromInline = false
     displayLayer = layer
+    updateDisplayLayerFrame()
     controller = pip
     handle = next
     possibleObservation = pip.observe(\.isPictureInPicturePossible, options: [.new]) {
@@ -133,6 +138,22 @@ final class IrisPictureInPictureController: NSObject,
       DispatchQueue.main.async { self?.tryStart() }
     }
     return true
+  }
+
+  private func updateDisplayLayerFrame() {
+    guard let layer = displayLayer else { return }
+    let ratio = aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : 16.0 / 9.0
+    let bounds = layer.superlayer?.bounds ?? hostView()?.bounds ?? .zero
+    let target: CGRect
+    if bounds.width > 0, bounds.height > 0 {
+      target = AVMakeRect(aspectRatio: CGSize(width: CGFloat(ratio), height: 1), insideRect: bounds)
+    } else {
+      target = CGRect(x: 0, y: 0, width: 2 * CGFloat(ratio), height: 2)
+    }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    layer.frame = target
+    CATransaction.commit()
   }
 
   private func updateRate() {
@@ -206,6 +227,7 @@ final class IrisPictureInPictureController: NSObject,
     guard pendingStart != nil, hasFrame, !startIssued, let pip = controller,
           pip.isPictureInPicturePossible else { return }
     startIssued = true
+    updateDisplayLayerFrame()
     pip.startPictureInPicture()
   }
 
@@ -252,6 +274,7 @@ final class IrisPictureInPictureController: NSObject,
     timebase = nil
     handle = nil
     playing = false
+    aspectRatio = 16.0 / 9.0
     duration = 0
     rate = 1
     didStart = false
@@ -283,6 +306,11 @@ final class IrisPictureInPictureController: NSObject,
     emitMode(active: false)
   }
 
+  func pictureInPictureControllerWillStopPictureInPicture(_ pip: AVPictureInPictureController) {
+    guard pip === controller else { return }
+    updateDisplayLayerFrame()
+  }
+
   func pictureInPictureControllerDidStopPictureInPicture(_ pip: AVPictureInPictureController) {
     guard pip === controller else { return }
     finishStart(false)
@@ -295,6 +323,7 @@ final class IrisPictureInPictureController: NSObject,
   func pictureInPictureController(_ pip: AVPictureInPictureController,
     restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
     guard pip === controller else { completionHandler(false); return }
+    updateDisplayLayerFrame()
     restoring = true
     // Iris keeps the existing player route and decoder alive throughout PiP.
     completionHandler(true)
