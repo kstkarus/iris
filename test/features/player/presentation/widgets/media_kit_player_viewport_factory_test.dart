@@ -5865,6 +5865,155 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('playback compatibility and HLS startup', () {
+    testWidgets(
+      'disables HLS http_multiple once per native player without overwriting demuxer-lavf-o',
+      (tester) async {
+        late MediaKitPlayerEngine engine;
+        final platformPlayer = _FakePlatformPlayer(
+          configuration: const PlayerConfiguration(),
+        );
+        await tester.pumpWidget(
+          _wrapViewport(
+            platformPlayer: platformPlayer,
+            onEngine: (created) => engine = created,
+          ),
+        );
+        await tester.pump();
+
+        expect(platformPlayer.nativeProperties['cache-on-disk'], 'no');
+        expect(
+          platformPlayer.nativeProperties,
+          isNot(contains('demuxer-lavf-o')),
+        );
+        expect(platformPlayer.commands, [
+          ['change-list', 'demuxer-lavf-o', 'append', 'http_multiple=0'],
+        ]);
+
+        await _waitForPlayer(
+          tester,
+          engine.open(
+            const PlayerSession(
+              sessionId: 'session-2',
+              streamUrl: 'https://example.com/ep2.m3u8',
+            ),
+          ),
+        );
+
+        expect(platformPlayer.commands, hasLength(1));
+      },
+    );
+
+    testWidgets(
+      'falls back to software decoding on hardware texture failure and restores hwdec on next file',
+      (tester) async {
+        late MediaKitPlayerEngine engine;
+        final platformPlayer = _FakePlatformPlayer(
+          configuration: const PlayerConfiguration(),
+        );
+        await tester.pumpWidget(
+          _wrapViewport(
+            platformPlayer: platformPlayer,
+            onEngine: (created) => engine = created,
+          ),
+        );
+        await tester.pump();
+
+        expect(platformPlayer.nativeProperties, isNot(contains('hwdec')));
+
+        const textureFailure = PlayerLog(
+          prefix: 'libmpv_render',
+          level: 'error',
+          text: 'Initializing texture for hardware decoding failed.',
+        );
+        platformPlayer
+          ..emitLog(textureFailure)
+          ..emitLog(textureFailure);
+        await _deliverPlayerEvent(tester);
+
+        expect(platformPlayer.hwdecWrites, ['no']);
+        expect(platformPlayer.nativeProperties['hwdec'], 'no');
+
+        // A stray texture error emitted while preparing/restoring hwdec before
+        // the next file opens must not force the next file onto software
+        // decoding, and the previous file is stopped before hwdec is restored.
+        final propertyGate = Completer<void>();
+        platformPlayer.nextPropertyGate = propertyGate;
+        final openingNext = engine.open(
+          const PlayerSession(
+            sessionId: 'session-next',
+            streamUrl: 'https://example.com/ep2.mp4',
+          ),
+        );
+        await tester.pump();
+        platformPlayer.emitLog(textureFailure);
+        await _deliverPlayerEvent(tester);
+        propertyGate.complete();
+        await _waitForPlayer(tester, openingNext);
+
+        expect(platformPlayer.hwdecWrites, ['no', 'auto-safe']);
+        expect(platformPlayer.hwdecIdleOnWrite, [false, true]);
+        expect(platformPlayer.nativeProperties['hwdec'], 'auto-safe');
+
+        // A fast/local file that fails hardware texture init while player.open
+        // is still completing must still fall back to software decoding.
+        platformPlayer.onOpen = (_) {
+          platformPlayer.emitLog(textureFailure);
+        };
+        await _waitForPlayer(
+          tester,
+          engine.open(
+            const PlayerSession(
+              sessionId: 'session-fast-incompatible',
+              streamUrl: 'file:///downloads/ep3-10bit444.mp4',
+            ),
+          ),
+        );
+        await _deliverPlayerEvent(tester);
+
+        expect(platformPlayer.hwdecWrites, ['no', 'auto-safe', 'no']);
+        expect(platformPlayer.nativeProperties['hwdec'], 'no');
+      },
+    );
+
+    testWidgets(
+      'does not override hwdec on texture failure when software decoding is already configured',
+      (tester) async {
+        final platformPlayer = _FakePlatformPlayer(
+          configuration: const PlayerConfiguration(),
+        );
+        final decodingCubit = PlayerDecodingPreferencesCubit(
+          repository: MemoryDecodingPreferencesRepository(
+            const PlayerDecodingPreferences(
+              hwdecMode: PlayerHwdecModePreset.softwareOnly,
+            ),
+          ),
+        );
+        await decodingCubit.loadPreferences();
+        addTearDown(decodingCubit.close);
+
+        await tester.pumpWidget(
+          _wrapViewport(
+            platformPlayer: platformPlayer,
+            decodingCubit: decodingCubit,
+          ),
+        );
+        await tester.pump();
+
+        platformPlayer.emitLog(
+          const PlayerLog(
+            prefix: 'libmpv_render',
+            level: 'error',
+            text: 'Initializing texture for hardware decoding failed.',
+          ),
+        );
+        await _deliverPlayerEvent(tester);
+
+        expect(platformPlayer.hwdecWrites, isEmpty);
+      },
+    );
+  });
 }
 
 const _videoSurface = ColoredBox(
@@ -6280,6 +6429,9 @@ class _FakePlatformPlayer extends PlatformPlayer {
   final readsBeforeStart = <String>[];
 
   final Map<String, String> nativeProperties = {};
+  final List<String> hwdecWrites = [];
+  final List<bool> hwdecIdleOnWrite = [];
+  final List<List<String>> commands = [];
   final subtitles = <SubtitleTrack>[];
 
   @override
@@ -6326,7 +6478,20 @@ class _FakePlatformPlayer extends PlatformPlayer {
     nextPropertyGate = null;
     if (gate != null) await gate.future;
     nativeProperties[key] = value;
+    if (key == 'hwdec') {
+      hwdecWrites.add(value);
+      hwdecIdleOnWrite.add(nativeProperties['idle-active'] == 'yes');
+    }
   }
+
+  Future<void> command(
+    List<String> command, {
+    bool waitForInitialization = true,
+  }) async {
+    commands.add(List.unmodifiable(command));
+  }
+
+  void emitLog(PlayerLog log) => logController.add(log);
 
   Future<String> getProperty(
     String property, {

@@ -224,6 +224,16 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
   final _startupClock = Stopwatch();
 
   bool _recoveringAudioTrack = false;
+  bool _demuxerLavfOptionsApplied = false;
+  bool _hwdecTextureFallbackArmed = false;
+  bool _hwdecTextureFallbackApplied = false;
+  bool _hwdecOverridden = false;
+
+  /// Hardware decoding surface init failed (for example, 10-bit 4:4:4
+  /// VideoToolbox frames unsupported by iOS OpenGL ES): fall back to software
+  /// decoding for this file so video does not stay blank while audio plays.
+  static const _hwdecTextureInitFailedMarker =
+      'Initializing texture for hardware decoding failed';
 
   /// Share of the video's height kept clear for on-screen controls.
   double _subtitleLift = 0;
@@ -975,6 +985,8 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     selectedTrack.value = const Track();
     availableTracks.value = const Tracks();
     _externalSubtitleReady = false;
+    _hwdecTextureFallbackArmed = false;
+    _hwdecTextureFallbackApplied = false;
     _reopened = _opened;
     _opened = true;
     _startupClock
@@ -994,11 +1006,14 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
         ..._debandMpvProperties,
         ..._subtitleMpvProperties,
       });
+      await _restoreHwdecIfOverridden(startupGeneration);
+      await _applyDemuxerLavfOptions();
       await _applyPlaybackRate();
       await restoringVolume;
       if (_closed || startupGeneration != _startupGeneration) return;
       _preferredTracksApplied = false;
       _openTarget = _openPosition;
+      _hwdecTextureFallbackArmed = true;
       await player.open(
         Media(session.streamUrl, start: _openPosition),
         play: allowsStartingMediaPlayback,
@@ -1097,6 +1112,64 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     }
   }
 
+  Future<void> _applyDemuxerLavfOptions() async {
+    final platform = _player?.platform;
+    if (_closed || platform == null || _demuxerLavfOptionsApplied) return;
+    var appliedAll = true;
+    for (final option in playbackDemuxerLavfOptions) {
+      try {
+        await _runMpvCommand(platform, [
+          'change-list',
+          'demuxer-lavf-o',
+          'append',
+          option,
+        ]);
+      } catch (error, stackTrace) {
+        appliedAll = false;
+        developer.log(
+          'Failed to append demuxer-lavf-o option $option.',
+          name: 'iris.player.media',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+    if (appliedAll && identical(_player?.platform, platform)) {
+      _demuxerLavfOptionsApplied = true;
+    }
+  }
+
+  Future<void> _restoreHwdecIfOverridden(int startupGeneration) async {
+    final player = _player;
+    final platform = player?.platform;
+    if (_closed || player == null || platform == null || !_hwdecOverridden) {
+      return;
+    }
+    final configured =
+        buildVideoControllerConfiguration(_decodingPreferences).hwdec ??
+        'auto-safe';
+    try {
+      // Unload the file that failed hardware texture init before restoring
+      // hwdec so mpv does not re-init VideoToolbox on the old file or emit a
+      // stray texture error right before opening the next one.
+      await player.stop();
+      if (_closed ||
+          !identical(_player, player) ||
+          startupGeneration != _startupGeneration) {
+        return;
+      }
+      await _setMpvProperty(platform, 'hwdec', configured);
+      if (identical(_player?.platform, platform)) _hwdecOverridden = false;
+    } catch (error, stackTrace) {
+      developer.log(
+        'Failed to restore configured hwdec ($configured).',
+        name: 'iris.player.media',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   Future<void> _recreatePlayer() async {
     if (_closed) return;
     if (_reconfiguring) {
@@ -1142,6 +1215,9 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     final trackLists =
         // ignore: invalid_use_of_protected_member
         platform?.tracksController.stream ?? player.stream.tracks;
+    final logEvents =
+        // ignore: invalid_use_of_protected_member
+        platform?.logController.stream ?? player.stream.log;
     _playerSubscriptions.addAll([
       player.stream.buffering.listen(_onBuffering),
       player.stream.playing.listen(_onPlaying),
@@ -1152,6 +1228,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       trackEvents.listen(_onTrack),
       trackLists.listen(_onTracks),
       player.stream.error.listen(_onError),
+      logEvents.listen(_onLog),
     ]);
   }
 
@@ -1455,6 +1532,61 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
         );
       }
     }());
+  }
+
+  void _onLog(PlayerLog log) {
+    if (_closed ||
+        _session == null ||
+        !_hwdecTextureFallbackArmed ||
+        _hwdecTextureFallbackApplied) {
+      return;
+    }
+    if (log.level != 'error' ||
+        !log.text.contains(_hwdecTextureInitFailedMarker)) {
+      return;
+    }
+    final configured = buildVideoControllerConfiguration(
+      _decodingPreferences,
+    ).hwdec;
+    if (configured == 'no') return;
+    _hwdecTextureFallbackApplied = true;
+    _hwdecOverridden = true;
+    unawaited(_fallbackToSoftwareDecoding(_player, _startupGeneration));
+  }
+
+  Future<void> _fallbackToSoftwareDecoding(
+    Player? player,
+    int startupGeneration,
+  ) async {
+    final platform = player?.platform;
+    if (_closed ||
+        player == null ||
+        platform == null ||
+        !identical(_player, player) ||
+        startupGeneration != _startupGeneration) {
+      return;
+    }
+    developer.log(
+      'Hardware texture initialization failed; falling back to software decoding for the current file.',
+      name: 'iris.player.media',
+    );
+    try {
+      await _setMpvProperty(platform, 'hwdec', 'no');
+    } catch (error, stackTrace) {
+      developer.log(
+        'Failed to switch to software decoding after hardware texture failure.',
+        name: 'iris.player.media',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return;
+    }
+    if (_closed ||
+        !identical(_player, player) ||
+        startupGeneration != _startupGeneration) {
+      return;
+    }
+    unawaited(_refreshPlaybackDiagnostics());
   }
 
   void _onError(String error) {
@@ -1880,6 +2012,10 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     _player = null;
     _diagnosticsGeneration++;
     _pictureInPictureSubtitles = false;
+    _demuxerLavfOptionsApplied = false;
+    _hwdecTextureFallbackArmed = false;
+    _hwdecTextureFallbackApplied = false;
+    _hwdecOverridden = false;
     _cancelStartupTimeout();
     final subscriptions = List.of(_playerSubscriptions);
     _playerSubscriptions.clear();
@@ -1914,6 +2050,13 @@ Future<void> _setMpvProperty(
   String value,
 ) async {
   await (platform as dynamic).setProperty(name, value);
+}
+
+Future<void> _runMpvCommand(
+  PlatformPlayer platform,
+  List<String> command,
+) async {
+  await (platform as dynamic).command(command);
 }
 
 bool _hasRealVideoTrack(Tracks tracks) {

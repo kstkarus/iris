@@ -50,6 +50,7 @@ void main() {
 
   test('sets the buffering and decoding options of the playback contract', () {
     expect(playbackMpvProperties['cache'], 'yes');
+    expect(playbackMpvProperties['cache-on-disk'], 'no');
     expect(playbackMpvProperties['cache-pause'], 'yes');
     expect(playbackMpvProperties['cache-pause-initial'], 'yes');
     expect(playbackMpvProperties['cache-pause-wait'], '3');
@@ -62,6 +63,7 @@ void main() {
     expect(playbackMpvProperties, isNot(contains('hwdec')));
     expect(playbackMpvProperties, isNot(contains('vd')));
     expect(playbackMpvProperties, isNot(contains('hr-seek')));
+    expect(playbackDemuxerLavfOptions, contains('http_multiple=0'));
   });
 
   test('keeps subtitle options apart from the playback ones', () {

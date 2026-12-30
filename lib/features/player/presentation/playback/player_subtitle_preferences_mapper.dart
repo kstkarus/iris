@@ -109,6 +109,7 @@ SubtitleViewConfiguration buildSubtitleViewConfiguration(
 /// mpv's buffering and decoding options, set for every opened file.
 const playbackMpvProperties = <String, String>{
   'cache': 'yes',
+  'cache-on-disk': 'no',
   'cache-pause': 'yes',
   'cache-pause-initial': 'yes',
   'cache-pause-wait': '3',
@@ -119,6 +120,14 @@ const playbackMpvProperties = <String, String>{
   'network-timeout': '60',
   'vd-lavc-threads': '0',
 };
+
+/// Extra FFmpeg demuxer options appended to mpv's `demuxer-lavf-o` without
+/// clobbering `media_kit`'s `protocol_whitelist` and retry settings.
+///
+/// `http_multiple=0` keeps HTTP keep-alive (`http_persistent=1`) while
+/// preventing FFmpeg's HLS demuxer from synchronously opening a speculative
+/// second TLS connection for the next segment during startup or resume seeks.
+const playbackDemuxerLavfOptions = <String>['http_multiple=0'];
 
 /// mpv's GPU debanding options, balanced for 8-bit streams and 10-bit encodes
 /// without heavy mobile GPU load or visible synthetic grain.
