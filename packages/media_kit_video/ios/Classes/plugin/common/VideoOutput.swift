@@ -129,16 +129,34 @@ public class VideoOutput: NSObject {
     let hardware = !VideoOutput.isSimulator && enableHardwareAcceleration && allowHardwareAcceleration
     guard !disposed, texture != nil, hardware != usingHardwareAcceleration else { return }
     let callback = texture.onFrameRendered
-    let videoTrack = mpv_get_property_string(handle, "vid")
-    defer { if let videoTrack = videoTrack { mpv_free(videoTrack) } }
-    mpv_set_property_string(handle, "vid", "no")
+    // Detach vo_libmpv via vo=null instead of vid=no so mpv keeps the video
+    // track selected and preserves its demuxer cache across PiP transitions.
+    let rawVo = mpv_get_property_string(handle, "vo")
+    let previousVo = rawVo.map { String(cString: $0) }
+    if let rawVo = rawVo { mpv_free(rawVo) }
+    let restoreVo: String
+    if let previousVo = previousVo, !previousVo.isEmpty, previousVo != "null" {
+      restoreVo = previousVo
+    } else {
+      restoreVo = "libmpv"
+    }
+    let detachedVo = mpv_set_property_string(handle, "vo", "null") == 0
+    let fallbackTrack = detachedVo ? nil : mpv_get_property_string(handle, "vid")
+    defer { if let fallbackTrack = fallbackTrack { mpv_free(fallbackTrack) } }
+    if !detachedVo {
+      mpv_set_property_string(handle, "vid", "no")
+    }
     texture.dispose()
     disposeTextureId()
     texture = nil
     currentSize = .zero
     _init(allowHardwareAcceleration: allowHardwareAcceleration)
     texture.onFrameRendered = callback
-    if let videoTrack = videoTrack { mpv_set_property_string(handle, "vid", videoTrack) }
+    if detachedVo {
+      mpv_set_property_string(handle, "vo", restoreVo)
+    } else if let fallbackTrack = fallbackTrack {
+      mpv_set_property_string(handle, "vid", fallbackTrack)
+    }
   }
 
   private func _init(allowHardwareAcceleration: Bool = true) {

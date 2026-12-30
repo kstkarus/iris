@@ -14,7 +14,10 @@ by this version's podspec.
 - The existing hardware/software renderers publish pixel buffers only while the
   PiP bridge is attached. PiP never opens or decodes a second copy of the media.
 - Before PiP starts, the existing player switches its render context to the
-  software output, following [PR #206](https://github.com/media-kit/media-kit/pull/206).
+  software output, following [PR #206](https://github.com/media-kit/media-kit/pull/206),
+  but detaches `vo_libmpv` via `vo=null` → `vo=libmpv` rather than toggling
+  `vid=no`. Keeping `vid` selected preserves mpv's in-RAM demuxer cache so
+  entering and leaving PiP do not trigger network rebuffering.
   OpenGL ES rendering is not permitted in the iOS background. Once PiP ends,
   the original output is restored while Iris is foregrounded; closing PiP in
   the background leaves the paused software output until the next foreground.
