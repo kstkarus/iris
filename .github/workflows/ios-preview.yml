@@ -1,0 +1,63 @@
+# Builds an unsigned iOS IPA on demand from any branch without creating a
+# GitHub release or triggering Android/Windows builds.
+name: iOS Preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.47.4'
+
+jobs:
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Shikimori config
+        env:
+          CONFIG: ${{ secrets.SHIKIMORI_CONFIG }}
+        run: |
+          if [ -n "$CONFIG" ]; then
+            printf '%s' "$CONFIG" > config/shikimori.json
+          else
+            cp config/shikimori.example.json config/shikimori.json
+          fi
+      - run: flutter pub get
+      - name: Build unsigned iOS app
+        run: |
+          VERSION=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not read version from pubspec.yaml."
+            exit 1
+          fi
+          flutter build ios --release --no-codesign \
+            --build-name="$VERSION" \
+            --build-number="${{ github.run_number }}" \
+            --dart-define-from-file=config/shikimori.json
+      - name: Pack unsigned IPA
+        run: |
+          VERSION=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
+          SHORT_SHA="${GITHUB_SHA::7}"
+          IPA="dist/iris-$VERSION-preview-$SHORT_SHA-ios-unsigned.ipa"
+          mkdir -p build/ios/unsigned/Payload dist
+          ditto build/ios/iphoneos/Runner.app build/ios/unsigned/Payload/Runner.app
+          ditto -c -k --keepParent build/ios/unsigned/Payload "$IPA"
+          unzip -tq "$IPA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-preview-unsigned
+          path: dist/*.ipa
+          retention-days: 14
+          if-no-files-found: error
