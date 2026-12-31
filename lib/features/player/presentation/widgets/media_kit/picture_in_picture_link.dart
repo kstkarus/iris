@@ -45,6 +45,7 @@ class _PictureInPictureLink {
   Player? _iosAttachedPlayer;
   Future<bool>? _entering;
   int? _reportedSecond;
+  ({Duration from, Duration target, DateTime expiresAt})? _pendingSeek;
 
   bool supported = false;
 
@@ -113,6 +114,7 @@ class _PictureInPictureLink {
     }
     _player = player;
     _reportedSecond = null;
+    _pendingSeek = null;
     for (final subscription in _playerSubscriptions) {
       unawaited(subscription.cancel());
     }
@@ -130,6 +132,18 @@ class _PictureInPictureLink {
                 (_) => _ignoreFailure(_reportPlayback()),
               ),
               player.stream.position.listen((position) {
+                final pending = _pendingSeek;
+                if (pending != null) {
+                  final now = DateTime.now();
+                  final stalePreSeek =
+                      now.isBefore(pending.expiresAt) &&
+                      (position - pending.from).abs() <
+                          const Duration(seconds: 2) &&
+                      (position - pending.target).abs() >
+                          const Duration(milliseconds: 1500);
+                  if (stalePreSeek) return;
+                  _pendingSeek = null;
+                }
                 if (_reportedSecond == position.inSeconds) return;
                 _reportedSecond = position.inSeconds;
                 _ignoreFailure(_reportPlayback());
@@ -191,10 +205,25 @@ class _PictureInPictureLink {
     if (_disposed || player == null || _window is! IOSPictureInPicture) return;
     final ios = _window;
     try {
-      var target = _engine.position + request.interval;
+      final reported = _engine.position;
+      final now = DateTime.now();
+      final pending = _pendingSeek;
+      final unsettled =
+          pending != null &&
+          now.isBefore(pending.expiresAt) &&
+          (reported - pending.from).abs() < const Duration(seconds: 2) &&
+          (reported - pending.target).abs() > const Duration(milliseconds: 500);
+      final base = unsettled ? pending.target : reported;
+      var target = base + request.interval;
       if (target < Duration.zero) target = Duration.zero;
       final duration = player.state.duration;
       if (duration > Duration.zero && target > duration) target = duration;
+      _pendingSeek = (
+        from: unsettled ? pending.from : reported,
+        target: target,
+        expiresAt: now.add(const Duration(seconds: 2)),
+      );
+      _reportedSecond = target.inSeconds;
       await _engine.seek(target);
       if (_disposed || !identical(player, _player)) return;
       await _reportPlayback(position: target);

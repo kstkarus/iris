@@ -23,7 +23,11 @@ by this version's podspec.
   the background leaves the paused software output until the next foreground.
   The source, playback position and saved decoder preference are retained.
 - AVKit receives the real playback position, duration, speed and pause state.
-  Skip requests are acknowledged after the existing player handles the seek.
+  Skip requests flush `AVSampleBufferDisplayLayer`, update the timebase, and
+  settle briefly after mpv accepts the seek before invoking AVKit's completion
+  handler. Standalone `setPlaying(false)` calls are deferred briefly and
+  suppressed during/right after `skipByInterval` so AVKit's implicit pre/post-skip
+  pause callbacks do not pause playback when skipping ±10 s.
 - Enter waits for AVKit readiness and reports success only after its start
   callback. Failure/teardown cancel pending work and detach the frame source.
 - Native output disposal drains and closes its render context before replying
@@ -33,10 +37,12 @@ by this version's podspec.
   path sets `restoring` only while PiP is active, so `didStopPictureInPicture`
   reports a return to the player (`dismissed: false`) and never leaves a stale
   flag.
-- `AVSampleBufferDisplayLayer` stays sized to the aspect-fitted video rect
-  inside the host view (`AVMakeRect`), updated before entering and stopping
-  PiP so AVKit morphs the floating window from and back to the full-screen
-  video instead of the top-left corner.
+- `AVSampleBufferDisplayLayer` is hosted in a dedicated `UIView` inserted at
+  index `0` of the app's `UIWindow` (behind `FlutterView`) and sized to the
+  aspect-fitted video rect (`AVMakeRect`), updated before entering and stopping
+  PiP. Keeping the view behind `FlutterView` prevents AVKit's built-in system
+  PiP indicator ("This video is playing in picture in picture.") from drawing
+  over Iris's own Flutter placeholder while preserving the transition rect.
 - While the PiP frame handler is attached, `VideoOutput` still renders for
   AVKit but skips `textureFrameAvailable`, so Flutter can hide the in-app
   texture without compositing a second copy. Clearing the handler posts one

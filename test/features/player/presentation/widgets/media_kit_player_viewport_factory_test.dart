@@ -4948,6 +4948,46 @@ void main() {
       },
     );
 
+    testWidgets(
+      'iOS rapid PiP skips accumulate and ignore stale pre-seek ticks',
+      (tester) async {
+        final fixture = await openIOS(tester);
+        await tester.tap(find.byKey(button));
+        await tester.pump();
+        await iosEvent('modeChanged', {'active': true});
+
+        // Two rapid +10 s taps while mpv still reports 0:24 accumulate to 0:44.
+        await iosEvent('seek', {'id': 1, 'milliseconds': 10000});
+        await tester.pump();
+        expect(fixture.player.seeks.last, const Duration(seconds: 34));
+
+        // A stale mpv tick near the pre-seek position must not snap PiP back.
+        fixture.calls.clear();
+        fixture.player.emitPosition(const Duration(seconds: 25));
+        await tester.pump();
+        expect(
+          fixture.calls.where((call) => call.method == 'setPlayback'),
+          isEmpty,
+        );
+
+        await iosEvent('seek', {'id': 2, 'milliseconds': 10000});
+        await tester.pump();
+        expect(fixture.player.seeks.last, const Duration(seconds: 44));
+        expect(fixture.calls.last.arguments, {'handle': '42', 'id': 2});
+
+        // Once mpv lands near the target, normal position ticks resume.
+        fixture.calls.clear();
+        fixture.player.emitPosition(const Duration(seconds: 45));
+        await tester.pump();
+        expect(
+          fixture.calls
+              .lastWhere((call) => call.method == 'setPlayback')
+              .arguments,
+          containsPair('position', 45000),
+        );
+      },
+    );
+
     testWidgets('iOS keeps playing when hidden in PiP and pauses on Close', (
       tester,
     ) async {

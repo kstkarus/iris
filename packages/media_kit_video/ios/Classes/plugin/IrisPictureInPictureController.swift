@@ -14,13 +14,17 @@ final class IrisPictureInPictureController: NSObject,
   private let channel: FlutterMethodChannel
   private let hostView: () -> UIView?
   private var controller: AVPictureInPictureController?
-  private var displayLayer: AVSampleBufferDisplayLayer?
+  private var sourceView: IrisSampleBufferView?
+  private var displayLayer: AVSampleBufferDisplayLayer? { sourceView?.displayLayer }
   private var frameSource: IrisPictureInPictureFrames?
   private var timebase: CMTimebase?
   private var handle: Int64?
   private var possibleObservation: NSKeyValueObservation?
   private var startTimeout: DispatchWorkItem?
   private var pendingStart: FlutterResult?
+  private var pendingPause: DispatchWorkItem?
+  private var ignorePauseUntil: CFTimeInterval = 0
+  private var lastPosition: Double?
   private var startIssued = false
   private var hasFrame = false
   private var didStart = false
@@ -31,6 +35,12 @@ final class IrisPictureInPictureController: NSObject,
   private var rate = 1.0
   private var seekID = 0
   private var seeks: [Int: () -> Void] = [:]
+
+  private static let implicitPauseDelay: TimeInterval = 0.2
+  private static let postSkipPauseIgnoreWindow: TimeInterval = 0.3
+  private static let seekSettleDelay: TimeInterval = 0.1
+  private static let timebaseDriftThreshold: TimeInterval = 0.5
+  private static let seekFlushThreshold: TimeInterval = 1.5
 
   init(outputManager: VideoOutputManager, messenger: FlutterBinaryMessenger,
        hostView: @escaping () -> UIView?) {
@@ -64,26 +74,53 @@ final class IrisPictureInPictureController: NSObject,
     }
     switch call.method {
     case "setPlayer":
-      playing = args["playing"] as? Bool ?? false
+      let nextPlaying = args["playing"] as? Bool ?? false
+      let playingChanged = nextPlaying != playing
+      playing = nextPlaying
       if let aspect = args["aspectRatio"] as? Double, aspect.isFinite, aspect > 0 {
         aspectRatio = aspect
         updateDisplayLayerFrame()
       }
       updateRate()
-      controller?.invalidatePlaybackState()
+      if playingChanged || (pendingPause == nil && seeks.isEmpty) {
+        controller?.invalidatePlaybackState()
+      }
       result(nil)
     case "setPlayback":
-      if let milliseconds = (args["position"] as? NSNumber)?.doubleValue, milliseconds.isFinite {
-        if let timebase = timebase {
-          CMTimebaseSetTime(timebase, time: CMTime(seconds: max(0, milliseconds / 1000), preferredTimescale: 600))
+      var shouldInvalidate = false
+      if let milliseconds = (args["duration"] as? NSNumber)?.doubleValue, milliseconds.isFinite {
+        let nextDuration = max(0, milliseconds / 1000)
+        if abs(nextDuration - duration) > 0.05 {
+          duration = nextDuration
+          shouldInvalidate = true
         }
       }
-      if let milliseconds = (args["duration"] as? NSNumber)?.doubleValue, milliseconds.isFinite {
-        duration = max(0, milliseconds / 1000)
+      if let value = args["rate"] as? Double, value.isFinite, value > 0 {
+        if abs(value - rate) > 0.001 {
+          rate = value
+          shouldInvalidate = true
+        }
       }
-      if let value = args["rate"] as? Double, value.isFinite, value > 0 { rate = value }
+      if let milliseconds = (args["position"] as? NSNumber)?.doubleValue, milliseconds.isFinite {
+        let nextPosition = max(0, milliseconds / 1000)
+        let force = !seeks.isEmpty
+        if let timebase = timebase {
+          let current = CMTimebaseGetTime(timebase).seconds
+          let drift = current.isFinite ? abs(current - nextPosition) : .infinity
+          if force || lastPosition == nil || drift > Self.timebaseDriftThreshold {
+            if force || (lastPosition.map { abs($0 - nextPosition) > Self.seekFlushThreshold } ?? false) {
+              displayLayer?.flush()
+            }
+            CMTimebaseSetTime(timebase, time: CMTime(seconds: nextPosition, preferredTimescale: 600))
+            shouldInvalidate = true
+          }
+        }
+        lastPosition = nextPosition
+      }
       updateRate()
-      controller?.invalidatePlaybackState()
+      if shouldInvalidate && pendingPause == nil && seeks.isEmpty {
+        controller?.invalidatePlaybackState()
+      }
       result(nil)
     case "enter":
       enter(result)
@@ -95,7 +132,13 @@ final class IrisPictureInPictureController: NSObject,
       }
       result(nil)
     case "seekCompleted":
-      if let id = args["id"] as? Int { seeks.removeValue(forKey: id)?() }
+      if let id = args["id"] as? Int, seeks[id] != nil {
+        // Give mpv a short moment to flush and decode the seek target before
+        // completing the skip so AVKit does not read a stalled timeline.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.seekSettleDelay) { [weak self] in
+          self?.completeSeek(id: id)
+        }
+      }
       result(nil)
     case "clearPlayer":
       tearDown()
@@ -110,26 +153,39 @@ final class IrisPictureInPictureController: NSObject,
     tearDown()
     guard AVPictureInPictureController.isPictureInPictureSupported(),
           let view = hostView() else { return false }
-    // Keep the source in the visible view hierarchy, underneath Flutter, sized
-    // to the fitted video rect so AVKit animates PiP from and back to the video.
-    let layer = AVSampleBufferDisplayLayer()
+    // Host the display layer in a dedicated view behind FlutterView in the
+    // UIWindow. Inserting a sublayer into FlutterView.layer puts it above
+    // Flutter's CAMetalLayer, which causes AVKit's built-in system PiP
+    // indicator ("This video is playing in picture in picture.") to draw on
+    // top of our Flutter placeholder. Keeping it behind FlutterView hides
+    // AVKit's indicator while preserving the fitted-video PiP transition rect.
+    let source = IrisSampleBufferView()
+    source.isUserInteractionEnabled = false
+    source.backgroundColor = .clear
+    let layer = source.displayLayer
     layer.videoGravity = .resizeAspect
-    view.layer.insertSublayer(layer, at: 0)
+    if let window = view.window {
+      window.insertSubview(source, at: 0)
+    } else if let superview = view.superview {
+      superview.insertSubview(source, belowSubview: view)
+    } else {
+      view.insertSubview(source, at: 0)
+    }
     var clock: CMTimebase?
     guard CMTimebaseCreateWithSourceClock(allocator: kCFAllocatorDefault,
       sourceClock: CMClockGetHostTimeClock(), timebaseOut: &clock) == noErr,
       let clock = clock else {
-      layer.removeFromSuperlayer(); return false
+      source.removeFromSuperview(); return false
     }
     layer.controlTimebase = clock
     timebase = clock
-    let source = AVPictureInPictureController.ContentSource(
+    let contentSource = AVPictureInPictureController.ContentSource(
       sampleBufferDisplayLayer: layer, playbackDelegate: self)
-    let pip = AVPictureInPictureController(contentSource: source)
+    let pip = AVPictureInPictureController(contentSource: contentSource)
     pip.delegate = self
     // Entry is explicit, so app backgrounding cannot race the player's pause policy.
     pip.canStartPictureInPictureAutomaticallyFromInline = false
-    displayLayer = layer
+    sourceView = source
     updateDisplayLayerFrame()
     controller = pip
     handle = next
@@ -141,19 +197,29 @@ final class IrisPictureInPictureController: NSObject,
   }
 
   private func updateDisplayLayerFrame() {
-    guard let layer = displayLayer else { return }
+    guard let source = sourceView else { return }
     let ratio = aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : 16.0 / 9.0
-    let bounds = layer.superlayer?.bounds ?? hostView()?.bounds ?? .zero
+    let hostRect: CGRect
+    if let superview = source.superview {
+      let superviewWindow = (superview as? UIWindow) ?? superview.window
+      if let view = hostView(), superviewWindow != nil, view.window === superviewWindow {
+        hostRect = view.convert(view.bounds, to: superview)
+      } else {
+        hostRect = superview.bounds
+      }
+    } else {
+      hostRect = hostView()?.bounds ?? .zero
+    }
     let target: CGRect
-    if bounds.width > 0, bounds.height > 0 {
-      target = AVMakeRect(aspectRatio: CGSize(width: CGFloat(ratio), height: 1), insideRect: bounds)
+    if hostRect.width > 0, hostRect.height > 0 {
+      target = AVMakeRect(aspectRatio: CGSize(width: CGFloat(ratio), height: 1), insideRect: hostRect)
     } else {
       target = CGRect(x: 0, y: 0, width: 2 * CGFloat(ratio), height: 2)
     }
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    layer.frame = target
-    CATransaction.commit()
+    UIView.performWithoutAnimation {
+      source.frame = target
+      source.layoutIfNeeded()
+    }
   }
 
   private func updateRate() {
@@ -174,10 +240,13 @@ final class IrisPictureInPictureController: NSObject,
       result(FlutterError(code: "pip_audio_session", message: error.localizedDescription, details: nil))
       return
     }
+    cancelPendingPause()
+    ignorePauseUntil = 0
     restoring = false
     didStart = false
     startIssued = false
     pendingStart = result
+    updateDisplayLayerFrame()
     let frames = IrisPictureInPictureFrames { [weak self, weak layer] pixelBuffer in
       guard let self = self, self.handle == handle, let layer = layer,
             self.displayLayer === layer else { return }
@@ -258,19 +327,41 @@ final class IrisPictureInPictureController: NSObject,
     displayLayer?.flushAndRemoveImage()
   }
 
+  private func cancelPendingPause() {
+    pendingPause?.cancel()
+    pendingPause = nil
+  }
+
+  private func completeSeek(id: Int) {
+    guard let completion = seeks.removeValue(forKey: id) else { return }
+    ignorePauseUntil = max(ignorePauseUntil, CACurrentMediaTime() + Self.postSkipPauseIgnoreWindow)
+    updateRate()
+    completion()
+    if seeks.isEmpty {
+      controller?.invalidatePlaybackState()
+    }
+  }
+
+  private func completePendingSeeks() {
+    let completions = Array(seeks.values)
+    seeks.removeAll()
+    for completion in completions { completion() }
+  }
+
   private func tearDown() {
+    cancelPendingPause()
+    ignorePauseUntil = 0
+    lastPosition = nil
     finishStart(false)
     possibleObservation?.invalidate()
     possibleObservation = nil
     controller?.delegate = nil
     controller?.stopPictureInPicture()
     stopFrames()
-    let completions = Array(seeks.values)
-    seeks.removeAll()
-    for completion in completions { completion() }
-    displayLayer?.removeFromSuperlayer()
+    completePendingSeeks()
+    sourceView?.removeFromSuperview()
+    sourceView = nil
     controller = nil
-    displayLayer = nil
     timebase = nil
     handle = nil
     playing = false
@@ -301,6 +392,9 @@ final class IrisPictureInPictureController: NSObject,
   func pictureInPictureController(_ pip: AVPictureInPictureController,
     failedToStartPictureInPictureWithError error: Error) {
     guard pip === controller else { return }
+    cancelPendingPause()
+    ignorePauseUntil = 0
+    completePendingSeeks()
     finishStart(false)
     stopFrames()
     emitMode(active: false)
@@ -313,6 +407,9 @@ final class IrisPictureInPictureController: NSObject,
 
   func pictureInPictureControllerDidStopPictureInPicture(_ pip: AVPictureInPictureController) {
     guard pip === controller else { return }
+    cancelPendingPause()
+    ignorePauseUntil = 0
+    completePendingSeeks()
     finishStart(false)
     stopFrames()
     emitMode(active: false, dismissed: didStart && !restoring)
@@ -331,7 +428,29 @@ final class IrisPictureInPictureController: NSObject,
 
   func pictureInPictureController(_ pip: AVPictureInPictureController, setPlaying playing: Bool) {
     guard pip === controller else { return }
-    emit("setPlaying", ["playing": playing])
+    cancelPendingPause()
+    if playing {
+      ignorePauseUntil = 0
+      emit("setPlaying", ["playing": true])
+      return
+    }
+    // iOS sample-buffer PiP emits an implicit setPlaying(false) right before,
+    // during, and sometimes right after skipByInterval. Ignore pauses while a
+    // skip is in flight or just finished, and defer standalone pauses briefly
+    // so an immediately following skipByInterval cancels them before mpv pauses.
+    if !seeks.isEmpty || CACurrentMediaTime() < ignorePauseUntil {
+      return
+    }
+    let work = DispatchWorkItem { [weak self] in
+      guard let self = self, self.controller === pip else { return }
+      self.pendingPause = nil
+      if !self.seeks.isEmpty || CACurrentMediaTime() < self.ignorePauseUntil {
+        return
+      }
+      self.emit("setPlaying", ["playing": false])
+    }
+    pendingPause = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.implicitPauseDelay, execute: work)
   }
 
   func pictureInPictureControllerTimeRangeForPlayback(_ pip: AVPictureInPictureController) -> CMTimeRange {
@@ -347,14 +466,31 @@ final class IrisPictureInPictureController: NSObject,
   func pictureInPictureController(_ pip: AVPictureInPictureController, skipByInterval interval: CMTime,
     completion completionHandler: @escaping () -> Void) {
     guard pip === controller, interval.seconds.isFinite else { completionHandler(); return }
+    cancelPendingPause()
+    ignorePauseUntil = max(ignorePauseUntil, CACurrentMediaTime() + Self.postSkipPauseIgnoreWindow)
+    if let timebase = timebase {
+      let current = CMTimebaseGetTime(timebase).seconds
+      if current.isFinite {
+        var target = max(0, current + interval.seconds)
+        if duration > 0 { target = min(target, duration) }
+        displayLayer?.flush()
+        CMTimebaseSetTime(timebase, time: CMTime(seconds: target, preferredTimescale: 600))
+        lastPosition = target
+      }
+    }
     seekID += 1
     let id = seekID
     seeks[id] = completionHandler
     emit("seek", ["id": id, "milliseconds": Int((interval.seconds * 1000).rounded())])
     DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
-      self?.seeks.removeValue(forKey: id)?()
+      self?.completeSeek(id: id)
     }
   }
+}
+
+private final class IrisSampleBufferView: UIView {
+  override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
+  var displayLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
 }
 
 /// mpv reuses its render surfaces. Copy into a bounded pool before AVKit retains
