@@ -1236,7 +1236,11 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       _openTarget = _openPosition;
       _hwdecTextureFallbackArmed = true;
       await player.open(
-        Media(session.streamUrl, start: _openPosition),
+        Media(
+          session.streamUrl,
+          httpHeaders: session.httpHeaders.isEmpty ? null : session.httpHeaders,
+          start: _openPosition,
+        ),
         play: allowsStartingMediaPlayback,
       );
       if (_closed || startupGeneration != _startupGeneration) return;

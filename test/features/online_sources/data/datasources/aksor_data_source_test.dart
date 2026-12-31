@@ -39,6 +39,9 @@ void main() {
       links.single.url,
       'https://cdn.example.test/static13/video/a10661/AniLibria/01/1080.mpd',
     );
+    expect(links.single.httpHeaders, const {
+      'Referer': 'https://player.aksor.tv/',
+    });
   });
 
   test('a video Aksor does not have is not found', () {

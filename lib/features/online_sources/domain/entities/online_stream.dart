@@ -1,3 +1,5 @@
+import 'package:iris/shared/utils/equality.dart';
+
 enum OnlineStreamFormat { hls, dash, mp4 }
 
 /// A playable link to one episode in one quality. It expires; resolve it
@@ -9,6 +11,7 @@ class OnlineStream {
     required this.format,
     this.subtitleUrl,
     this.source = '',
+    this.httpHeaders = const {},
   });
 
   final String url;
@@ -22,6 +25,9 @@ class OnlineStream {
   /// `Kodik`, `AnimeJoy`, `AllVideo`, `Alloha`), or empty when unnamed.
   final String source;
 
+  /// Extra HTTP headers required by the media host when opening [url].
+  final Map<String, String> httpHeaders;
+
   @override
   bool operator ==(Object other) {
     return other is OnlineStream &&
@@ -29,9 +35,19 @@ class OnlineStream {
         other.quality == quality &&
         other.format == format &&
         other.subtitleUrl == subtitleUrl &&
-        other.source == source;
+        other.source == source &&
+        sameMap(other.httpHeaders, httpHeaders);
   }
 
   @override
-  int get hashCode => Object.hash(url, quality, format, subtitleUrl, source);
+  int get hashCode => Object.hash(
+    url,
+    quality,
+    format,
+    subtitleUrl,
+    source,
+    Object.hashAllUnordered(
+      httpHeaders.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
+  );
 }

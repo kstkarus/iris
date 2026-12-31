@@ -171,6 +171,10 @@ void main() {
         (360, OnlineStreamFormat.hls),
       ],
     );
+    expect(streams.first.httpHeaders, const {
+      'Referer': 'https://player.aksor.tv/',
+    });
+    expect(streams.skip(1).every((s) => s.httpHeaders.isEmpty), isTrue);
   });
 
   test('a player that is down leaves the other', () async {

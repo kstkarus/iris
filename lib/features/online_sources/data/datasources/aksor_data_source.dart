@@ -17,6 +17,9 @@ class AksorDataSource {
   static const _apiBase = 'https://player.aksor.tv/api/video/';
   static const _referer = 'https://old.yummyani.me/';
 
+  /// Aksor's media CDN refuses manifests and segments without the player origin.
+  static const mediaHeaders = {'Referer': 'https://player.aksor.tv/'};
+
   Future<List<VideoLinkDto>> links(String playerUrl) async {
     final videoId = Uri.parse(playerUrl).pathSegments.lastOrNull ?? '';
     if (videoId.isEmpty) {
@@ -72,7 +75,12 @@ List<VideoLinkDto> parseAksorLinks(String body) {
     for (final MapEntry(key: name, value: quality) in _qualities.entries)
       if (qualities[name] case final String url when url.isNotEmpty)
         if (_kind(url) case final kind?)
-          VideoLinkDto(url: url, quality: quality, kind: kind),
+          VideoLinkDto(
+            url: url,
+            quality: quality,
+            kind: kind,
+            httpHeaders: AksorDataSource.mediaHeaders,
+          ),
   ];
 }
 

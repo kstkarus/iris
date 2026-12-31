@@ -289,6 +289,44 @@ void main() {
     expect(engine.selectedTrack.value, const Track());
   });
 
+  testWidgets('forwards session HTTP headers to media_kit Media', (
+    tester,
+  ) async {
+    final platform = _FakePlatformPlayer(
+      configuration: const PlayerConfiguration(),
+    );
+    late MediaKitPlayerEngine engine;
+    await tester.pumpWidget(
+      _wrapViewport(
+        platformPlayer: platform,
+        onEngine: (value) => engine = value,
+        session: const PlayerSession(
+          sessionId: '42',
+          streamUrl: 'https://cdn.example.test/1080.mpd',
+          httpHeaders: {'Referer': 'https://player.aksor.tv/'},
+        ),
+      ),
+    );
+    await tester.pump();
+    final withHeaders = platform.lastOpened as Media;
+    expect(withHeaders.uri, 'https://cdn.example.test/1080.mpd');
+    expect(withHeaders.httpHeaders, const {
+      'Referer': 'https://player.aksor.tv/',
+    });
+
+    final opening = engine.open(
+      const PlayerSession(
+        sessionId: '42',
+        streamUrl: 'https://cdn.example.test/plain.m3u8',
+      ),
+    );
+    await tester.pump();
+    await opening;
+    final plain = platform.lastOpened as Media;
+    expect(plain.uri, 'https://cdn.example.test/plain.m3u8');
+    expect(plain.httpHeaders, isNull);
+  });
+
   testWidgets(
     'keeps available and selected track metadata updates with unchanged ids',
     (tester) async {

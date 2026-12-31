@@ -368,7 +368,10 @@ class _Task implements OnlineDownloadTask {
       );
       while (done < pieces.length) {
         _checkCancelled();
-        final data = await _fetchBytes(pieces[done].uri);
+        final data = await _fetchBytes(
+          pieces[done].uri,
+          headers: stream.httpHeaders,
+        );
         await sink.writeFrom(data);
         done++;
         bytes += data.length;
@@ -415,7 +418,10 @@ class _Task implements OnlineDownloadTask {
   Future<({HlsPlan plan, int? height})> _playlist(OnlineStream stream) =>
       _retryLink(() async {
         try {
-          final playlist = await _fetchText(Uri.parse(stream.url));
+          final playlist = await _fetchText(
+            Uri.parse(stream.url),
+            headers: stream.httpHeaders,
+          );
           final variant = HlsPlaylist.pickVariant(
             playlist.text,
             playlist.uri,
@@ -423,7 +429,7 @@ class _Task implements OnlineDownloadTask {
           );
           final media = variant == null
               ? playlist
-              : await _fetchText(variant.uri);
+              : await _fetchText(variant.uri, headers: stream.httpHeaders);
           final plan = HlsPlaylist.parseMedia(
             media.text,
             media.uri,
@@ -499,6 +505,7 @@ class _Task implements OnlineDownloadTask {
       url,
       ResponseType.stream,
       headers: {
+        ...stream.httpHeaders,
         'Accept-Encoding': 'identity',
         if (have > 0) ...{'Range': 'bytes=$have-', 'If-Range': validator!.etag},
       },
@@ -612,8 +619,15 @@ class _Task implements OnlineDownloadTask {
 
   /// A segment or init piece, tried [_attempts] times; a link the server
   /// still refuses then is renewed.
-  Future<List<int>> _fetchBytes(Uri url) => _retryLink(() async {
-    final response = await _send<List<int>>(url, ResponseType.bytes);
+  Future<List<int>> _fetchBytes(
+    Uri url, {
+    Map<String, String> headers = const {},
+  }) => _retryLink(() async {
+    final response = await _send<List<int>>(
+      url,
+      ResponseType.bytes,
+      headers: headers,
+    );
     _checkStatus(response.statusCode ?? 0);
     if (_isHtmlOrJson(response.headers)) {
       throw const _Retryable(
@@ -627,8 +641,15 @@ class _Task implements OnlineDownloadTask {
     return data;
   });
 
-  Future<({String text, Uri uri})> _fetchText(Uri url) => _retryLink(() async {
-    final response = await _send<List<int>>(url, ResponseType.bytes);
+  Future<({String text, Uri uri})> _fetchText(
+    Uri url, {
+    Map<String, String> headers = const {},
+  }) => _retryLink(() async {
+    final response = await _send<List<int>>(
+      url,
+      ResponseType.bytes,
+      headers: headers,
+    );
     _checkStatus(response.statusCode ?? 0);
     return (
       text: utf8.decode(response.data ?? const [], allowMalformed: true),

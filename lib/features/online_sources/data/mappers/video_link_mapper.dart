@@ -7,6 +7,7 @@ OnlineStream mapVideoLink(VideoLinkDto link, {String source = ''}) =>
       quality: link.quality,
       subtitleUrl: link.subtitleUrl,
       source: source,
+      httpHeaders: link.httpHeaders,
       format: switch (link.kind) {
         VideoLinkKind.hls => OnlineStreamFormat.hls,
         VideoLinkKind.dash => OnlineStreamFormat.dash,

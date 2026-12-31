@@ -563,6 +563,7 @@ void main() {
         quality: 1080,
         format: OnlineStreamFormat.dash,
         source: 'Aksor',
+        httpHeaders: {'Referer': 'https://player.aksor.tv/'},
       ),
       OnlineStream(
         url: 'https://kodik.test/720.m3u8',
@@ -577,6 +578,9 @@ void main() {
         await repository.startPlayback(sessionId: _link, fileIndex: 1).first
             as PlayerLaunchReadyUpdate;
     expect(ready.session.server, 'Aksor');
+    expect(ready.session.httpHeaders, const {
+      'Referer': 'https://player.aksor.tv/',
+    });
     expect(sources.resolved, ['e1']);
 
     // First failure switches immediately to Kodik without a network round-trip.
@@ -586,6 +590,7 @@ void main() {
     );
     expect(failedOver?.streamUrl, 'https://kodik.test/720.m3u8');
     expect(failedOver?.server, 'Kodik');
+    expect(failedOver?.httpHeaders, isEmpty);
     expect(failedOver?.servers, ['Aksor', 'Kodik']);
     expect(failedOver?.qualities, [720]);
     expect(sources.resolved, ['e1']);
@@ -607,6 +612,9 @@ void main() {
       reason: PlayerSessionRenewalReason.streamFailed,
     );
     expect(backToAksor?.server, 'Aksor');
+    expect(backToAksor?.httpHeaders, const {
+      'Referer': 'https://player.aksor.tv/',
+    });
     expect(sources.resolved, ['e1', 'e2']);
 
     // Once every server in the pool has failed, fresh streams are resolved.

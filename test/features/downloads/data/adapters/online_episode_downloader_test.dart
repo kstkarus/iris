@@ -1126,6 +1126,55 @@ void main() {
     expect(ranges, [null, 'bytes=4-']);
   });
 
+  test('forwards stream HTTP headers on HLS and MP4 downloads', () async {
+    const referer = 'https://player.aksor.tv/';
+    sources.streams = const [
+      OnlineStream(
+        url: 'https://cdn.test/e2/720.m3u8',
+        quality: 720,
+        format: OnlineStreamFormat.hls,
+        httpHeaders: {'Referer': referer},
+      ),
+    ];
+    final hlsReferers = <Object?>[];
+    final hlsTask = start(
+      downloader((options) {
+        hlsReferers.add(options.headers['Referer']);
+        return options.uri.path.endsWith('.m3u8')
+            ? FakeReply.text(200, _playlist(1))
+            : const FakeReply.text(200, '[s1.ts]');
+      }),
+    );
+    expect(await (await hlsTask.done)!.readAsString(), '[s1.ts]');
+    expect(hlsReferers, [referer, referer]);
+
+    final mp4Dir = await Directory.systemTemp.createTemp('iris_online_hdr_');
+    addTearDown(() async {
+      if (await mp4Dir.exists()) await mp4Dir.delete(recursive: true);
+    });
+    sources.streams = const [
+      OnlineStream(
+        url: 'https://cdn.test/e2/720.mp4',
+        quality: 720,
+        format: OnlineStreamFormat.mp4,
+        httpHeaders: {'Referer': referer},
+      ),
+    ];
+    Object? mp4Referer;
+    final mp4Task = downloader((options) {
+      mp4Referer = options.headers['Referer'];
+      return const FakeReply.text(
+        200,
+        'mp4data',
+        headers: {
+          'content-length': ['7'],
+        },
+      );
+    }).start(link: _link, fileIndex: 2, directory: mp4Dir);
+    expect(await (await mp4Task.done)!.readAsString(), 'mp4data');
+    expect(mp4Referer, referer);
+  });
+
   test('retries an empty HLS segment and fails when it stays empty', () async {
     sources.streams = [_hls('https://cdn.test/e2/720.m3u8')];
     var segmentCalls = 0;

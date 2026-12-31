@@ -9,6 +9,7 @@ class PlayerSession {
     this.servers = const [],
     this.server,
     this.subtitleUrl,
+    this.httpHeaders = const {},
   });
 
   final String sessionId;
@@ -29,6 +30,9 @@ class PlayerSession {
   final String? server;
   final String? subtitleUrl;
 
+  /// Extra HTTP headers required by the media host when opening [streamUrl].
+  final Map<String, String> httpHeaders;
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) {
@@ -42,7 +46,8 @@ class PlayerSession {
         other.quality == quality &&
         other.server == server &&
         sameList(other.qualities, qualities) &&
-        sameList(other.servers, servers);
+        sameList(other.servers, servers) &&
+        sameMap(other.httpHeaders, httpHeaders);
   }
 
   @override
@@ -54,5 +59,8 @@ class PlayerSession {
     subtitleUrl,
     Object.hashAll(qualities),
     Object.hashAll(servers),
+    Object.hashAllUnordered(
+      httpHeaders.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
   );
 }
