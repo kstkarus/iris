@@ -632,6 +632,30 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
     );
   }
 
+  Future<void> _chooseQuality(int? height) async {
+    final switched = await widget.engine.chooseQuality(height);
+    if (switched || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).playerQualitySwitchFailed),
+        ),
+      );
+  }
+
+  Future<void> _chooseServer(String server) async {
+    final switched = await widget.engine.chooseServer(server);
+    if (switched || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).playerServerSwitchFailed),
+        ),
+      );
+  }
+
   Future<void> _showSettingsSheet({BuildContext? anchor}) =>
       showPlayerSubtitleSettingsSheet(
         context,
@@ -645,8 +669,11 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
         ),
         quality: PlayerQualitySetting(
           choice: widget.engine.quality,
-          onSelected: (height) =>
-              unawaited(widget.engine.chooseQuality(height)),
+          onSelected: (height) => unawaited(_chooseQuality(height)),
+        ),
+        streamServer: PlayerStreamServerSetting(
+          choice: widget.engine.streamServer,
+          onSelected: (server) => unawaited(_chooseServer(server)),
         ),
       );
 

@@ -287,8 +287,11 @@ class ReleasePlayerRepository implements PlayerRepository {
   }) => _player.prepareSource(magnet: magnet, cancelled: cancelled);
 
   @override
-  Future<PlayerSession?> renewSession(PlayerSession session) =>
-      _player.renewSession(session);
+  Future<PlayerSession?> renewSession(
+    PlayerSession session, {
+    PlayerSessionRenewalReason reason = PlayerSessionRenewalReason.refreshLink,
+    String? server,
+  }) => _player.renewSession(session, reason: reason, server: server);
 
   @override
   Stream<PlayerPlaybackStats> watchPlaybackStats({required String sessionId}) =>

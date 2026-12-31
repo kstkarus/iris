@@ -6,6 +6,8 @@ class PlayerSession {
     required this.streamUrl,
     this.qualities = const [],
     this.quality,
+    this.servers = const [],
+    this.server,
     this.subtitleUrl,
   });
 
@@ -18,6 +20,13 @@ class PlayerSession {
 
   /// The height [streamUrl] plays in, when it is one of [qualities].
   final int? quality;
+
+  /// The video servers/mirrors the episode is offered on, preferred first;
+  /// empty when the source has no named servers (torrents, downloads).
+  final List<String> servers;
+
+  /// The server [streamUrl] plays from, when [servers] names them.
+  final String? server;
   final String? subtitleUrl;
 
   @override
@@ -31,7 +40,9 @@ class PlayerSession {
         other.streamUrl == streamUrl &&
         other.subtitleUrl == subtitleUrl &&
         other.quality == quality &&
-        sameList(other.qualities, qualities);
+        other.server == server &&
+        sameList(other.qualities, qualities) &&
+        sameList(other.servers, servers);
   }
 
   @override
@@ -39,7 +50,9 @@ class PlayerSession {
     sessionId,
     streamUrl,
     quality,
+    server,
     subtitleUrl,
     Object.hashAll(qualities),
+    Object.hashAll(servers),
   );
 }

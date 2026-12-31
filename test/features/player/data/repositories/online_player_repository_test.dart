@@ -11,6 +11,7 @@ import 'package:iris/features/player/data/repositories/online_player_repository.
 import 'package:iris/features/player/domain/entities/player_launch_update.dart';
 import 'package:iris/features/player/domain/entities/player_session.dart';
 import 'package:iris/features/player/domain/entities/player_video_file.dart';
+import 'package:iris/features/player/domain/repositories/player_repository.dart';
 import 'package:iris/shared/torrent/preparation_cancelled_exception.dart';
 
 import '../../../../helpers/memory_online_quality_preferences.dart';
@@ -419,6 +420,169 @@ void main() {
 
     expect(renewed, isNull);
     expect(sources.resolved, ['e1']);
+  });
+
+  test(
+    'switchStream reuses fresh cached streams for quality and server switches',
+    () async {
+      var now = DateTime.utc(2026, 1, 1, 12, 0);
+      final preferences = MemoryOnlineQualityPreferences();
+      sources.streams = const [
+        OnlineStream(
+          url: 'https://aksor.test/e1/1080.mpd',
+          quality: 1080,
+          format: OnlineStreamFormat.dash,
+          source: 'Aksor',
+        ),
+        OnlineStream(
+          url: 'https://aksor.test/e1/720.mpd',
+          quality: 720,
+          format: OnlineStreamFormat.dash,
+          source: 'Aksor',
+        ),
+        OnlineStream(
+          url: 'https://kodik.test/e1/720.m3u8',
+          quality: 720,
+          format: OnlineStreamFormat.hls,
+          source: 'Kodik',
+        ),
+        OnlineStream(
+          url: 'https://kodik.test/e1/480.m3u8',
+          quality: 480,
+          format: OnlineStreamFormat.hls,
+          source: 'Kodik',
+        ),
+      ];
+      repository = OnlinePlayerRepository(
+        repository: sources,
+        qualityPreferences: preferences,
+        streamCacheTtl: const Duration(minutes: 5),
+        now: () => now,
+      );
+
+      final ready =
+          await repository.startPlayback(sessionId: _link, fileIndex: 1).first
+              as PlayerLaunchReadyUpdate;
+      expect(ready.session.server, 'Aksor');
+      expect(ready.session.servers, ['Aksor', 'Kodik']);
+      expect(ready.session.quality, 1080);
+      expect(sources.resolved, ['e1']);
+
+      // Quality switch reuses the fresh stream pool without calling resolveStreams.
+      preferences.watching = 720;
+      final switchedQuality = await repository.renewSession(
+        ready.session,
+        reason: PlayerSessionRenewalReason.switchStream,
+      );
+      expect(switchedQuality?.streamUrl, 'https://aksor.test/e1/720.mpd');
+      expect(switchedQuality?.server, 'Aksor');
+      expect(sources.resolved, ['e1']);
+
+      // Server switch picks from the same cached pool and narrows qualities to Kodik.
+      final switchedServer = await repository.renewSession(
+        switchedQuality!,
+        reason: PlayerSessionRenewalReason.switchStream,
+        server: 'Kodik',
+      );
+      expect(switchedServer?.streamUrl, 'https://kodik.test/e1/720.m3u8');
+      expect(switchedServer?.server, 'Kodik');
+      expect(switchedServer?.servers, ['Aksor', 'Kodik']);
+      expect(switchedServer?.qualities, [720, 480]);
+      expect(sources.resolved, ['e1']);
+
+      // Missing server returns null without overwriting the pinned server.
+      expect(
+        await repository.renewSession(
+          switchedServer!,
+          reason: PlayerSessionRenewalReason.switchStream,
+          server: 'Missing',
+        ),
+        isNull,
+      );
+
+      // Once the stream cache expires, a switch fetches fresh streams from the server.
+      now = now.add(const Duration(minutes: 6));
+      preferences.watching = 480;
+      final refreshed = await repository.renewSession(
+        switchedServer,
+        reason: PlayerSessionRenewalReason.switchStream,
+      );
+      expect(refreshed?.streamUrl, 'https://kodik.test/e1/480.m3u8');
+      expect(refreshed?.server, 'Kodik');
+      expect(sources.resolved, ['e1', 'e1']);
+    },
+  );
+
+  test('streamFailed fails over to an untried server, keeps it across episodes, '
+      'and refreshes once all servers fail', () async {
+    var now = DateTime.utc(2026, 1, 1, 12, 0);
+    sources.streams = const [
+      OnlineStream(
+        url: 'https://aksor.test/1080.mpd',
+        quality: 1080,
+        format: OnlineStreamFormat.dash,
+        source: 'Aksor',
+      ),
+      OnlineStream(
+        url: 'https://kodik.test/720.m3u8',
+        quality: 720,
+        format: OnlineStreamFormat.hls,
+        source: 'Kodik',
+      ),
+    ];
+    repository = OnlinePlayerRepository(repository: sources, now: () => now);
+
+    final ready =
+        await repository.startPlayback(sessionId: _link, fileIndex: 1).first
+            as PlayerLaunchReadyUpdate;
+    expect(ready.session.server, 'Aksor');
+    expect(sources.resolved, ['e1']);
+
+    // First failure switches immediately to Kodik without a network round-trip.
+    final failedOver = await repository.renewSession(
+      ready.session,
+      reason: PlayerSessionRenewalReason.streamFailed,
+    );
+    expect(failedOver?.streamUrl, 'https://kodik.test/720.m3u8');
+    expect(failedOver?.server, 'Kodik');
+    expect(failedOver?.servers, ['Aksor', 'Kodik']);
+    expect(failedOver?.qualities, [720]);
+    expect(sources.resolved, ['e1']);
+
+    // Next episode starts directly on the working server.
+    await repository.stopPlayback(sessionId: _link);
+    final nextEpisode =
+        await repository
+                .startPlayback(sessionId: _link, fileIndex: 100150)
+                .first
+            as PlayerLaunchReadyUpdate;
+    expect(nextEpisode.session.server, 'Kodik');
+    expect(nextEpisode.session.streamUrl, 'https://kodik.test/720.m3u8');
+    expect(sources.resolved, ['e1', 'e2']);
+
+    // Failing Kodik switches to Aksor from the cached pool.
+    final backToAksor = await repository.renewSession(
+      nextEpisode.session,
+      reason: PlayerSessionRenewalReason.streamFailed,
+    );
+    expect(backToAksor?.server, 'Aksor');
+    expect(sources.resolved, ['e1', 'e2']);
+
+    // Once every server in the pool has failed, fresh streams are resolved.
+    sources.streams = const [
+      OnlineStream(
+        url: 'https://aksor.test/1080.mpd?fresh=1',
+        quality: 1080,
+        format: OnlineStreamFormat.dash,
+        source: 'Aksor',
+      ),
+    ];
+    final refreshed = await repository.renewSession(
+      backToAksor!,
+      reason: PlayerSessionRenewalReason.streamFailed,
+    );
+    expect(refreshed?.streamUrl, 'https://aksor.test/1080.mpd?fresh=1');
+    expect(sources.resolved, ['e1', 'e2', 'e2']);
   });
 }
 

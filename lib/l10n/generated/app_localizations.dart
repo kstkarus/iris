@@ -968,6 +968,24 @@ abstract class AppLocalizations {
   /// **'Playback speed'**
   String get playerPlaybackSpeedTitle;
 
+  /// No description provided for @playerStreamServerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get playerStreamServerTitle;
+
+  /// No description provided for @playerQualitySwitchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t switch quality.'**
+  String get playerQualitySwitchFailed;
+
+  /// No description provided for @playerServerSwitchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t switch server.'**
+  String get playerServerSwitchFailed;
+
   /// No description provided for @playerVideoFitTitle.
   ///
   /// In en, this message translates to:

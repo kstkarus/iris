@@ -46,8 +46,14 @@ class StreamingOrLocalPlayerRepository implements PlayerRepository {
   }
 
   @override
-  Future<PlayerSession?> renewSession(PlayerSession session) {
-    return _backendFor(session.sessionId).renewSession(session);
+  Future<PlayerSession?> renewSession(
+    PlayerSession session, {
+    PlayerSessionRenewalReason reason = PlayerSessionRenewalReason.refreshLink,
+    String? server,
+  }) {
+    return _backendFor(
+      session.sessionId,
+    ).renewSession(session, reason: reason, server: server);
   }
 
   @override

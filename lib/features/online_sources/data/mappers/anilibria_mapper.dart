@@ -61,6 +61,7 @@ List<OnlineStream> mapAnilibriaStreams(AnilibriaEpisodeDto episode) {
           url: url,
           quality: quality,
           format: OnlineStreamFormat.hls,
+          source: anilibriaDub,
         ),
   ];
 }

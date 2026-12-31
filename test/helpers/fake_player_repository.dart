@@ -39,11 +39,33 @@ class StubPlayerRepository implements PlayerRepository {
 
   /// Answers [renewSession]; without it, no link is renewed.
   Future<PlayerSession?> Function(PlayerSession session)? renewals;
+  Future<PlayerSession?> Function(
+    PlayerSession session, {
+    required PlayerSessionRenewalReason reason,
+    String? server,
+  })?
+  onRenew;
   final renewedSessions = <PlayerSession>[];
+  final renewRequests =
+      <
+        ({
+          PlayerSession session,
+          PlayerSessionRenewalReason reason,
+          String? server,
+        })
+      >[];
 
   @override
-  Future<PlayerSession?> renewSession(PlayerSession session) async {
+  Future<PlayerSession?> renewSession(
+    PlayerSession session, {
+    PlayerSessionRenewalReason reason = PlayerSessionRenewalReason.refreshLink,
+    String? server,
+  }) async {
     renewedSessions.add(session);
+    renewRequests.add((session: session, reason: reason, server: server));
+    if (onRenew != null) {
+      return onRenew!(session, reason: reason, server: server);
+    }
     return renewals?.call(session);
   }
 

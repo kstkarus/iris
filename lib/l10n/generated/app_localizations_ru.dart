@@ -500,6 +500,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get playerPlaybackSpeedTitle => 'Скорость воспроизведения';
 
   @override
+  String get playerStreamServerTitle => 'Сервер';
+
+  @override
+  String get playerQualitySwitchFailed => 'Не удалось переключить качество.';
+
+  @override
+  String get playerServerSwitchFailed => 'Не удалось переключить сервер.';
+
+  @override
   String get playerVideoFitTitle => 'Масштаб кадра';
 
   @override

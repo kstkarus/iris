@@ -1399,7 +1399,264 @@ void main() {
 
     expect(find.text('Playback speed'), findsOneWidget);
     expect(find.text('Quality'), findsNothing);
+    expect(find.byKey(const Key('player_server_choice')), findsNothing);
   });
+
+  testWidgets(
+    'settings offers Server only when multiple servers exist and switches '
+    'at the current position',
+    (tester) async {
+      const aksorSession = PlayerSession(
+        sessionId: 'online:yummy_anime/10661:AniDUB',
+        streamUrl: 'https://aksor.example/1080.mpd',
+        qualities: [1080, 720],
+        quality: 1080,
+        servers: ['Aksor', 'Kodik'],
+        server: 'Aksor',
+      );
+      const kodikSession = PlayerSession(
+        sessionId: 'online:yummy_anime/10661:AniDUB',
+        streamUrl: 'https://kodik.example/720.m3u8',
+        qualities: [720, 480],
+        quality: 720,
+        servers: ['Aksor', 'Kodik'],
+        server: 'Kodik',
+      );
+      final repository = StubPlayerRepository()
+        ..onRenew = (session, {required reason, server}) async {
+          if (reason == PlayerSessionRenewalReason.switchStream &&
+              server == 'Kodik') {
+            return kodikSession;
+          }
+          return null;
+        };
+      final platformPlayer = _FakePlatformPlayer(
+        configuration: const PlayerConfiguration(),
+      );
+
+      await tester.pumpWidget(
+        _wrapViewport(
+          platformPlayer: platformPlayer,
+          repository: repository,
+          onlineQuality: MemoryOnlineQualityPreferences(),
+          session: aksorSession,
+        ),
+      );
+      await tester.pump();
+      platformPlayer.emitPosition(const Duration(minutes: 3));
+      await _deliverPlayerEvent(tester);
+
+      await tester.tap(find.byKey(const Key('player_settings_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('player_server_choice')), findsOneWidget);
+      expect(find.text('Server'), findsOneWidget);
+      expect(find.text('Aksor'), findsOneWidget);
+      expect(find.text('Kodik'), findsOneWidget);
+
+      await tester.tap(find.text('Kodik'));
+      await tester.pumpAndSettle();
+
+      expect(repository.renewRequests, hasLength(1));
+      expect(
+        repository.renewRequests.single.reason,
+        PlayerSessionRenewalReason.switchStream,
+      );
+      expect(repository.renewRequests.single.server, 'Kodik');
+      expect(platformPlayer.openCount, 2);
+      final reopened = platformPlayer.lastOpened! as Media;
+      expect(reopened.uri, kodikSession.streamUrl);
+      expect(reopened.start, const Duration(minutes: 3));
+    },
+  );
+
+  testWidgets('a failed quality switch restores the previous preference and '
+      'notifies the viewer', (tester) async {
+    final preferences = MemoryOnlineQualityPreferences(watching: 1080);
+    final repository = StubPlayerRepository()
+      ..onRenew = (session, {required reason, server}) async => null;
+    final platformPlayer = _FakePlatformPlayer(
+      configuration: const PlayerConfiguration(),
+    );
+    late MediaKitPlayerEngine engine;
+
+    await tester.pumpWidget(
+      _wrapViewport(
+        platformPlayer: platformPlayer,
+        repository: repository,
+        onlineQuality: preferences,
+        session: _onlineSession,
+        onEngine: (value) => engine = value,
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('player_settings_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('720p'));
+    await tester.pumpAndSettle();
+
+    expect(preferences.watching, 1080);
+    expect(engine.quality.value?.selected, 1080);
+    expect(platformPlayer.openCount, 1);
+    expect(find.text('Couldn’t switch quality.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'a failed server switch keeps the current server and notifies the viewer',
+    (tester) async {
+      const aksorSession = PlayerSession(
+        sessionId: 'online:yummy_anime/10661:AniDUB',
+        streamUrl: 'https://aksor.example/1080.mpd',
+        qualities: [1080, 720],
+        quality: 1080,
+        servers: ['Aksor', 'Kodik'],
+        server: 'Aksor',
+      );
+      final repository = StubPlayerRepository()
+        ..onRenew = (session, {required reason, server}) async => null;
+      final platformPlayer = _FakePlatformPlayer(
+        configuration: const PlayerConfiguration(),
+      );
+      late MediaKitPlayerEngine engine;
+
+      await tester.pumpWidget(
+        _wrapViewport(
+          platformPlayer: platformPlayer,
+          repository: repository,
+          onlineQuality: MemoryOnlineQualityPreferences(),
+          session: aksorSession,
+          onEngine: (value) => engine = value,
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('player_settings_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kodik'));
+      await tester.pumpAndSettle();
+
+      expect(engine.streamServer.value?.selected, 'Aksor');
+      expect(platformPlayer.openCount, 1);
+      expect(find.text('Couldn’t switch server.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'startup failure on a multi-server episode automatically fails over to '
+    'an alternate server and stops when every server fails',
+    (tester) async {
+      const aksorSession = PlayerSession(
+        sessionId: 'online:yummy_anime/10661:AniDUB',
+        streamUrl: 'https://aksor.example/1080.mpd',
+        qualities: [1080, 720],
+        quality: 1080,
+        servers: ['Aksor', 'Kodik'],
+        server: 'Aksor',
+      );
+      const kodikSession = PlayerSession(
+        sessionId: 'online:yummy_anime/10661:AniDUB',
+        streamUrl: 'https://kodik.example/720.m3u8',
+        qualities: [720],
+        quality: 720,
+        servers: ['Aksor', 'Kodik'],
+        server: 'Kodik',
+      );
+      final repository = StubPlayerRepository()
+        ..onRenew = (session, {required reason, server}) async {
+          if (reason == PlayerSessionRenewalReason.streamFailed &&
+              session.server == 'Aksor') {
+            return kodikSession;
+          }
+          return aksorSession;
+        };
+      final platformPlayer = _FakePlatformPlayer(
+        configuration: const PlayerConfiguration(),
+      );
+
+      await tester.pumpWidget(
+        _wrapViewport(
+          platformPlayer: platformPlayer,
+          repository: repository,
+          firstFrameFuture: Completer<void>().future,
+          session: aksorSession,
+        ),
+      );
+      await tester.pump();
+
+      // Primary server drops before producing a frame: auto-failover to Kodik.
+      platformPlayer
+        ..emitError('Failed to open https://aksor.example/1080.mpd')
+        ..nativeProperties['idle-active'] = 'yes';
+      await tester.pump(const Duration(seconds: 3));
+
+      expect(repository.renewRequests, hasLength(1));
+      expect(
+        repository.renewRequests.single.reason,
+        PlayerSessionRenewalReason.streamFailed,
+      );
+      expect(platformPlayer.openCount, 2);
+      expect((platformPlayer.lastOpened! as Media).uri, kodikSession.streamUrl);
+
+      // Backup server also drops on startup: stop and show error without looping.
+      platformPlayer
+        ..emitError('Failed to open https://kodik.example/720.m3u8')
+        ..nativeProperties['idle-active'] = 'yes';
+      await tester.pump(const Duration(seconds: 3));
+
+      expect(repository.renewRequests, hasLength(1));
+      expect(platformPlayer.openCount, 2);
+      expect(find.text('Unable to start playback.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'startup timeout on a multi-server episode automatically fails over to '
+    'an alternate server',
+    (tester) async {
+      const aksorSession = PlayerSession(
+        sessionId: 'online:yummy_anime/10661:AniDUB',
+        streamUrl: 'https://aksor.example/1080.mpd',
+        qualities: [1080, 720],
+        quality: 1080,
+        servers: ['Aksor', 'Kodik'],
+        server: 'Aksor',
+      );
+      const kodikSession = PlayerSession(
+        sessionId: 'online:yummy_anime/10661:AniDUB',
+        streamUrl: 'https://kodik.example/720.m3u8',
+        qualities: [720],
+        quality: 720,
+        servers: ['Aksor', 'Kodik'],
+        server: 'Kodik',
+      );
+      final repository = StubPlayerRepository()
+        ..onRenew = (session, {required reason, server}) async => kodikSession;
+      final platformPlayer = _FakePlatformPlayer(
+        configuration: const PlayerConfiguration(),
+      );
+
+      await tester.pumpWidget(
+        _wrapViewport(
+          platformPlayer: platformPlayer,
+          repository: repository,
+          firstFrameFuture: Completer<void>().future,
+          session: aksorSession,
+        ),
+      );
+      await tester.pump();
+
+      await tester.pump(const Duration(seconds: 46));
+
+      expect(repository.renewRequests, hasLength(1));
+      expect(
+        repository.renewRequests.single.reason,
+        PlayerSessionRenewalReason.streamFailed,
+      );
+      expect(platformPlayer.openCount, 2);
+      expect((platformPlayer.lastOpened! as Media).uri, kodikSession.streamUrl);
+    },
+  );
 
   testWidgets('a stream mpv opens at the start is sent where it should be', (
     tester,

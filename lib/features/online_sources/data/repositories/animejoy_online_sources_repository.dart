@@ -200,7 +200,13 @@ class AnimejoyOnlineSourcesRepository implements OnlineSourcesRepository {
         urls.map((url) async {
           try {
             final links = await dataSource.links(url);
-            return (streams: links.map(mapVideoLink).toList(), error: null);
+            final source = _preferredSourceLabel(url);
+            return (
+              streams: [
+                for (final link in links) mapVideoLink(link, source: source),
+              ],
+              error: null,
+            );
           } on Object catch (error) {
             developer.log(
               'An AnimeJoy player gave no links for episode $episodeId.',
@@ -231,7 +237,9 @@ class AnimejoyOnlineSourcesRepository implements OnlineSourcesRepository {
             url: fallback.url,
             videoId: fallback.videoId,
           );
-          streams.addAll(links.map(mapVideoLink));
+          streams.addAll(
+            links.map((link) => mapVideoLink(link, source: 'Alloha')),
+          );
         }
       } on Object catch (error) {
         firstError ??= error;
@@ -251,7 +259,9 @@ class AnimejoyOnlineSourcesRepository implements OnlineSourcesRepository {
               url: fallback.url,
               videoId: fallback.videoId,
             );
-            streams.addAll(links.map(mapVideoLink));
+            streams.addAll(
+              links.map((link) => mapVideoLink(link, source: 'Kodik')),
+            );
           } on Object catch (error) {
             firstError ??= error;
           }
@@ -358,6 +368,14 @@ String? _decodeTranslation(String value) {
   } on ArgumentError {
     return null;
   }
+}
+
+String _preferredSourceLabel(String url) {
+  final host = Uri.tryParse(url)?.host.toLowerCase();
+  if (host == 'animejoya.ru' || host == 'www.animejoya.ru') {
+    return 'AnimeJoy';
+  }
+  return 'AllVideo';
 }
 
 String _number(num value) => value % 1 == 0 ? '${value.toInt()}' : '$value';

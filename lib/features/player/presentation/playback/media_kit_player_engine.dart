@@ -9,6 +9,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:iris/features/online_sources/domain/online_stream_choice.dart';
 import 'package:iris/features/online_sources/domain/repositories/online_quality_preferences.dart';
 import 'package:iris/features/player/presentation/playback/player_quality_choice.dart';
+import 'package:iris/features/player/presentation/playback/player_stream_server_choice.dart';
 import 'package:iris/entities/watch_progress/domain/watch_progress.dart';
 import 'package:iris/features/player/domain/entities/player_decoding_preferences.dart';
 import 'package:iris/features/player/domain/entities/player_playback_diagnostics.dart';
@@ -213,6 +214,11 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
   int _renewalsLeft = _maxRenewals;
   static const _maxRenewals = 3;
 
+  /// Stream URLs and server names that failed for the currently open file, so
+  /// startup failover does not loop back to a broken mirror.
+  final _failedUrls = <String>{};
+  final _failedServers = <String>{};
+
   final List<StreamSubscription<Object?>> _playerSubscriptions = [];
   StreamSubscription<SubtitlePreferences>? _subtitlePreferencesSubscription;
   StreamSubscription<PlayerDecodingPreferences>?
@@ -248,8 +254,11 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
   int _startupGeneration = 0;
   int _fileGeneration = 0;
   int _diagnosticsGeneration = 0;
-  int _qualityRequest = 0;
+  int _streamRequest = 0;
   int? _requestedQuality;
+  String? _requestedServer;
+  int? _pendingQualityRollback;
+  bool _hasPendingQualityRollback = false;
   bool _ignoreEofTrackReset = false;
   bool _ignoreEofTracksReset = false;
   Timer? _errorCheckTimer;
@@ -296,6 +305,10 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
   /// The qualities the playing file comes in and the chosen one; null when
   /// it has no choice (a torrent, a download).
   final quality = ValueNotifier<PlayerQualityChoice?>(null);
+
+  /// The video servers/mirrors the playing file offers and the active one;
+  /// null when there is at most one server.
+  final streamServer = ValueNotifier<PlayerStreamServerChoice?>(null);
 
   /// Playback reached the ending, or, when its start is unknown, the point
   /// where the file counts as watched.
@@ -427,7 +440,13 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     _ignoreEofTracksReset = false;
     selectedTrack.value = const Track();
     availableTracks.value = const Tracks();
+    _failedUrls.clear();
+    _failedServers.clear();
+    _requestedServer = null;
+    _hasPendingQualityRollback = false;
+    _pendingQualityRollback = null;
     _refreshQualityChoice();
+    _refreshStreamServerChoice();
     _startPosition = startPosition;
     _preferredTracks = preferredTracks;
     _preferredTracksApplied = false;
@@ -466,28 +485,42 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     final session = _session;
     if (_closed || session == null) return;
     final fileGeneration = _fileGeneration;
-    final qualityRequest = _qualityRequest;
+    final streamRequest = _streamRequest;
+    _failedUrls.clear();
+    _failedServers.clear();
+    _renewalsLeft = _maxRenewals;
     _updateStartupState(const PlayerEngineStartupState.openingSource());
-    final renewed = await _renewSession(session);
-    await _reopenAfterRenewal(session, renewed, fileGeneration, qualityRequest);
+    final renewed = await _renewSession(
+      session,
+      reason: PlayerSessionRenewalReason.refreshLink,
+    );
+    await _reopenAfterRenewal(session, renewed, fileGeneration, streamRequest);
   }
 
   Future<void> _reopenAfterRenewal(
     PlayerSession session,
     PlayerSession? renewed,
     int fileGeneration,
-    int qualityRequest, {
+    int streamRequest, {
     bool failIfMissing = false,
+    bool requireDifferentStream = false,
+    PlayerEngineFailure failureOnGiveUp = PlayerEngineFailure.generic,
   }) async {
     if (_closed ||
         fileGeneration != _fileGeneration ||
         !identical(_session, session)) {
       return;
     }
-    if (qualityRequest != _qualityRequest &&
-        closestQuality(session.qualities, _requestedQuality) !=
-            (renewed?.quality ?? session.quality)) {
-      return;
+    if (streamRequest != _streamRequest) {
+      final qualityMatches =
+          closestQuality(session.qualities, _requestedQuality) ==
+          (renewed?.quality ?? session.quality);
+      final serverMatches =
+          _requestedServer == null ||
+          _requestedServer == (renewed?.server ?? session.server);
+      if (!qualityMatches || !serverMatches) {
+        return;
+      }
     }
     final recreation = _recreation;
     if (recreation != null) {
@@ -496,17 +529,26 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
         session,
         renewed,
         fileGeneration,
-        qualityRequest,
+        streamRequest,
         failIfMissing: failIfMissing,
+        requireDifferentStream: requireDifferentStream,
+        failureOnGiveUp: failureOnGiveUp,
       );
     }
-    if (renewed == null && failIfMissing) {
-      _fail(PlayerEngineFailure.generic);
+    final repeatedFailure =
+        requireDifferentStream &&
+        renewed != null &&
+        (_failedUrls.contains(renewed.streamUrl) ||
+            (renewed.server != null &&
+                _failedServers.contains(renewed.server)));
+    if ((renewed == null || repeatedFailure) && failIfMissing) {
+      _fail(failureOnGiveUp);
       return;
     }
-    if (renewed != null) {
+    if (renewed != null && !repeatedFailure) {
       _session = renewed;
       _refreshQualityChoice();
+      _refreshStreamServerChoice();
     }
     if (failIfMissing) {
       developer.log(
@@ -517,10 +559,19 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     await _openPlayback();
   }
 
-  /// Asks for a fresh link; the caller decides whether it is still current.
-  Future<PlayerSession?> _renewSession(PlayerSession session) async {
+  /// Asks for another or fresh link; the caller decides whether it is still
+  /// current.
+  Future<PlayerSession?> _renewSession(
+    PlayerSession session, {
+    PlayerSessionRenewalReason reason = PlayerSessionRenewalReason.refreshLink,
+    String? server,
+  }) async {
     try {
-      return await _repository.renewSession(session);
+      return await _repository.renewSession(
+        session,
+        reason: reason,
+        server: server,
+      );
     } catch (error) {
       developer.log(
         'The stream link could not be renewed.',
@@ -533,56 +584,137 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
 
   /// Watches online episodes in [height] (null: the best) from now on, and
   /// reopens the playing one in it where it is. While the new link is asked
-  /// for, the old one plays on; if none comes, it stays.
-  Future<void> chooseQuality(int? height) async {
+  /// for, the old one plays on; if none comes, the previous choice is restored
+  /// and false is returned.
+  Future<bool> chooseQuality(int? height) async {
     final preferences = _onlineQuality;
     final session = _session;
     if (_closed ||
         preferences == null ||
         session == null ||
         session.qualities.isEmpty) {
-      return;
+      return true;
     }
-    final request = ++_qualityRequest;
+    if (!_hasPendingQualityRollback) {
+      _pendingQualityRollback = preferences.watching;
+      _hasPendingQualityRollback = true;
+    }
+    final request = ++_streamRequest;
     _requestedQuality = height;
+    _requestedServer = session.server;
     final fileGeneration = _fileGeneration;
     await preferences.setWatching(height);
     if (_closed ||
-        request != _qualityRequest ||
+        request != _streamRequest ||
         fileGeneration != _fileGeneration) {
-      return;
+      return true;
     }
     final currentSession = _session;
-    if (currentSession == null) return;
+    if (currentSession == null) return true;
     _refreshQualityChoice();
     if (closestQuality(currentSession.qualities, height) ==
         currentSession.quality) {
-      return;
+      _hasPendingQualityRollback = false;
+      _pendingQualityRollback = null;
+      return true;
     }
-    final renewed = await _renewSession(currentSession);
-    if (renewed == null) return;
-    await _applyRenewedQuality(renewed, fileGeneration, request);
+    final renewed = await _renewSession(
+      currentSession,
+      reason: PlayerSessionRenewalReason.switchStream,
+    );
+    if (_closed ||
+        request != _streamRequest ||
+        fileGeneration != _fileGeneration) {
+      return true;
+    }
+    if (renewed == null) {
+      final rollback = _pendingQualityRollback;
+      _hasPendingQualityRollback = false;
+      _pendingQualityRollback = null;
+      await preferences.setWatching(rollback);
+      if (_closed ||
+          request != _streamRequest ||
+          fileGeneration != _fileGeneration) {
+        return true;
+      }
+      _requestedQuality = rollback;
+      _refreshQualityChoice();
+      return false;
+    }
+    _hasPendingQualityRollback = false;
+    _pendingQualityRollback = null;
+    await _applyRenewedStream(renewed, fileGeneration, request);
+    return true;
   }
 
-  Future<void> _applyRenewedQuality(
+  /// Switches the playing episode to [server] at the current position. While
+  /// the switch is prepared, the current stream plays on; if it fails,
+  /// playback stays on the current server and false is returned.
+  Future<bool> chooseServer(String server) async {
+    final session = _session;
+    if (_closed ||
+        session == null ||
+        session.servers.length <= 1 ||
+        !session.servers.contains(server)) {
+      return true;
+    }
+    _hasPendingQualityRollback = false;
+    _pendingQualityRollback = null;
+    final request = ++_streamRequest;
+    _requestedServer = server;
+    _requestedQuality = _onlineQuality?.watching;
+    final fileGeneration = _fileGeneration;
+    if (session.server == server) {
+      _refreshStreamServerChoice();
+      return true;
+    }
+    streamServer.value = PlayerStreamServerChoice(
+      offered: session.servers,
+      selected: server,
+    );
+    final renewed = await _renewSession(
+      session,
+      reason: PlayerSessionRenewalReason.switchStream,
+      server: server,
+    );
+    if (_closed ||
+        request != _streamRequest ||
+        fileGeneration != _fileGeneration) {
+      return true;
+    }
+    if (renewed == null) {
+      _requestedServer = _session?.server;
+      _refreshStreamServerChoice();
+      return false;
+    }
+    _failedServers.remove(server);
+    _failedUrls.remove(renewed.streamUrl);
+    _renewalsLeft = _maxRenewals;
+    await _applyRenewedStream(renewed, fileGeneration, request);
+    return true;
+  }
+
+  Future<void> _applyRenewedStream(
     PlayerSession renewed,
     int fileGeneration,
     int request,
   ) async {
     if (_closed ||
-        request != _qualityRequest ||
+        request != _streamRequest ||
         fileGeneration != _fileGeneration) {
       return;
     }
     final recreation = _recreation;
     if (recreation != null) {
       await recreation.future;
-      return _applyRenewedQuality(renewed, fileGeneration, request);
+      return _applyRenewedStream(renewed, fileGeneration, request);
     }
     _session = renewed;
     _refreshQualityChoice();
+    _refreshStreamServerChoice();
     developer.log(
-      'Reopening the file in ${_session?.quality}p at $_openPosition.',
+      'Reopening the file (server=${_session?.server ?? 'default'}, '
+      'quality=${_session?.quality}p) at $_openPosition.',
       name: 'iris.player.media',
     );
     await _openPlayback();
@@ -606,23 +738,73 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     );
   }
 
-  /// A file that played was dropped: reopens it where it was on a fresh
-  /// link, or shows the failure when there is none.
-  Future<void> _reopenOnFreshLink() async {
+  void _refreshStreamServerChoice() {
+    if (_closed) return;
+    final session = _session;
+    final offered = session?.servers ?? const <String>[];
+    final selected = session?.server;
+    if (session == null ||
+        offered.length <= 1 ||
+        selected == null ||
+        !offered.contains(selected)) {
+      streamServer.value = null;
+      return;
+    }
+    streamServer.value = PlayerStreamServerChoice(
+      offered: offered,
+      selected: selected,
+    );
+  }
+
+  /// A stream failed or timed out: reopens it on an untried mirror or a fresh
+  /// link at the current position, or shows the failure when there is none.
+  Future<void> _reopenOnFreshLink({
+    PlayerSessionRenewalReason reason = PlayerSessionRenewalReason.streamFailed,
+    bool requireDifferentStream = false,
+    PlayerEngineFailure failureOnGiveUp = PlayerEngineFailure.generic,
+  }) async {
     final session = _session;
     if (session == null) return;
     final fileGeneration = _fileGeneration;
-    final qualityRequest = _qualityRequest;
+    final streamRequest = _streamRequest;
     _renewsOnFailure = false;
+    _cancelStartupTimeout();
+    _cancelErrorCheck();
     _updateStartupState(const PlayerEngineStartupState.openingSource());
-    final renewed = await _renewSession(session);
+    final renewed = await _renewSession(session, reason: reason);
     await _reopenAfterRenewal(
       session,
       renewed,
       fileGeneration,
-      qualityRequest,
+      streamRequest,
       failIfMissing: true,
+      requireDifferentStream: requireDifferentStream,
+      failureOnGiveUp: failureOnGiveUp,
     );
+  }
+
+  Future<void> _tryFailoverOrFail(PlayerEngineFailure failure) async {
+    final session = _session;
+    if (session == null) {
+      _fail(failure);
+      return;
+    }
+    _failedUrls.add(session.streamUrl);
+    final server = session.server;
+    if (server != null && server.isNotEmpty) _failedServers.add(server);
+    final hasUntriedServer =
+        session.servers.length > 1 &&
+        session.servers.any((candidate) => !_failedServers.contains(candidate));
+    if ((_renewsOnFailure || hasUntriedServer) && _renewalsLeft > 0) {
+      _renewalsLeft--;
+      await _reopenOnFreshLink(
+        reason: PlayerSessionRenewalReason.streamFailed,
+        requireDifferentStream: !_renewsOnFailure,
+        failureOnGiveUp: failure,
+      );
+      return;
+    }
+    _fail(failure);
   }
 
   @override
@@ -749,7 +931,13 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     _ignoreEofTracksReset = false;
     selectedTrack.value = const Track();
     availableTracks.value = const Tracks();
+    _failedUrls.clear();
+    _failedServers.clear();
+    _requestedServer = null;
+    _hasPendingQualityRollback = false;
+    _pendingQualityRollback = null;
     _refreshQualityChoice();
+    _refreshStreamServerChoice();
     _renewsOnFailure = false;
     completed.value = false;
     _resetPositionOffers();
@@ -849,6 +1037,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     completed.dispose();
     advancing.dispose();
     quality.dispose();
+    streamServer.dispose();
     finishing.dispose();
     skipSegment.dispose();
     timeline.dispose();
@@ -1035,7 +1224,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
         stackTrace: stackTrace,
       );
       if (startupGeneration != _startupGeneration) return;
-      _fail(PlayerEngineFailure.generic);
+      await _tryFailoverOrFail(PlayerEngineFailure.generic);
     }
   }
 
@@ -1646,12 +1835,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       'mpv dropped the file after an error.',
       name: 'iris.player.media',
     );
-    if (_renewsOnFailure && _renewalsLeft > 0) {
-      _renewalsLeft--;
-      await _reopenOnFreshLink();
-      return;
-    }
-    _fail(PlayerEngineFailure.generic);
+    await _tryFailoverOrFail(PlayerEngineFailure.generic);
   }
 
   void _reportProgress({bool flush = false}) {
@@ -1778,7 +1962,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       'media_kit startup timed out before the first frame was ready. hasDuration=${_startupState.hasDuration} hasVideoTrack=${_startupState.hasVideoTrack} firstFrameRendered=${_startupState.firstFrameRendered}',
       name: 'iris.player.media',
     );
-    _fail(PlayerEngineFailure.firstFrameTimeout);
+    await _tryFailoverOrFail(PlayerEngineFailure.firstFrameTimeout);
   }
 
   void _markReadyIfPrepared() {

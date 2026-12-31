@@ -15,7 +15,11 @@ class MockPlayerRepository implements PlayerRepository {
   Future<void> disposePlayback({required String sessionId}) async {}
 
   @override
-  Future<PlayerSession?> renewSession(PlayerSession session) async => null;
+  Future<PlayerSession?> renewSession(
+    PlayerSession session, {
+    PlayerSessionRenewalReason reason = PlayerSessionRenewalReason.refreshLink,
+    String? server,
+  }) async => null;
 
   @override
   Future<PreparedPlayerSource> prepareSource({

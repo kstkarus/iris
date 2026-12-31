@@ -492,6 +492,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerPlaybackSpeedTitle => 'Playback speed';
 
   @override
+  String get playerStreamServerTitle => 'Server';
+
+  @override
+  String get playerQualitySwitchFailed => 'Couldn’t switch quality.';
+
+  @override
+  String get playerServerSwitchFailed => 'Couldn’t switch server.';
+
+  @override
   String get playerVideoFitTitle => 'Video fit';
 
   @override

@@ -80,4 +80,38 @@ void main() {
     expect(closestQuality(const [1080, 480], 720), 480);
     expect(closestQuality(const [1080, 720], 360), 720);
   });
+
+  test('onlineStreamSources preserves priority order without duplicates', () {
+    const streams = [
+      OnlineStream(
+        url: 'https://aksor.test/1080.mpd',
+        quality: 1080,
+        format: OnlineStreamFormat.dash,
+        source: 'Aksor',
+      ),
+      OnlineStream(
+        url: 'https://aksor.test/720.mpd',
+        quality: 720,
+        format: OnlineStreamFormat.dash,
+        source: 'Aksor',
+      ),
+      OnlineStream(
+        url: 'https://unnamed.test/720.m3u8',
+        quality: 720,
+        format: OnlineStreamFormat.hls,
+      ),
+      OnlineStream(
+        url: 'https://kodik.test/720.m3u8',
+        quality: 720,
+        format: OnlineStreamFormat.hls,
+        source: 'Kodik',
+      ),
+    ];
+
+    expect(onlineStreamSources(streams), ['Aksor', 'Kodik']);
+    expect(filterOnlineStreamsBySource(streams, 'Kodik').map((s) => s.url), [
+      'https://kodik.test/720.m3u8',
+    ]);
+    expect(filterOnlineStreamsBySource(streams, null), streams);
+  });
 }

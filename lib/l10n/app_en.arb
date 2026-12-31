@@ -269,6 +269,9 @@
   "playerDebandDescription": "Smooths color banding in dark scenes.",
   "playerPlaybackSectionTitle": "Playback",
   "playerPlaybackSpeedTitle": "Playback speed",
+  "playerStreamServerTitle": "Server",
+  "playerQualitySwitchFailed": "Couldn’t switch quality.",
+  "playerServerSwitchFailed": "Couldn’t switch server.",
   "playerVideoFitTitle": "Video fit",
   "playerPlaybackRate": "{rate}×",
   "@playerPlaybackRate": {

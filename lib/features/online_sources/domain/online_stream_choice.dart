@@ -41,6 +41,28 @@ List<int> onlineQualities(
   return heights;
 }
 
+/// Distinct non-empty video server names offered by [streams], in their
+/// original priority order.
+List<String> onlineStreamSources(List<OnlineStream> streams) {
+  final sources = <String>{};
+  for (final stream in streams) {
+    if (stream.source.isNotEmpty) sources.add(stream.source);
+  }
+  return sources.toList(growable: false);
+}
+
+/// Keeps only streams belonging to [source] when specified.
+List<OnlineStream> filterOnlineStreamsBySource(
+  List<OnlineStream> streams,
+  String? source,
+) {
+  if (source == null || source.isEmpty) return streams;
+  return [
+    for (final stream in streams)
+      if (stream.source == source) stream,
+  ];
+}
+
 /// Of the [offered] heights (tallest first), the one [wanted] gets: the
 /// tallest at or below it, or the least tall above it. The tallest of all
 /// for a null [wanted]; null when nothing is offered.

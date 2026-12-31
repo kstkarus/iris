@@ -30,7 +30,11 @@ class TorrentPlayerRepository implements PlayerRepository {
 
   /// The local stream's address lasts as long as the session.
   @override
-  Future<PlayerSession?> renewSession(PlayerSession session) async => null;
+  Future<PlayerSession?> renewSession(
+    PlayerSession session, {
+    PlayerSessionRenewalReason reason = PlayerSessionRenewalReason.refreshLink,
+    String? server,
+  }) async => null;
 
   // Not `async*`: a cancel would wait inside its `await for` until the
   // stats next change, and closing the player waits for that cancel.

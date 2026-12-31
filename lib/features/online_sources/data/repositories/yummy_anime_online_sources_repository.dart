@@ -93,7 +93,13 @@ class YummyAnimeOnlineSourcesRepository implements OnlineSourcesRepository {
       targets.map((target) async {
         try {
           final links = await _links(target.player, target.url);
-          return (streams: links.map(mapVideoLink).toList(), error: null);
+          final source = _playerLabel(target.player);
+          return (
+            streams: [
+              for (final link in links) mapVideoLink(link, source: source),
+            ],
+            error: null,
+          );
         } on Object catch (error) {
           developer.log(
             '${target.player.name} gave no links for ${target.url}: $error',
@@ -117,6 +123,13 @@ class YummyAnimeOnlineSourcesRepository implements OnlineSourcesRepository {
     return switch (player) {
       YummyPlayer.aksor => aksor.links(url),
       YummyPlayer.kodik => kodik.links(url),
+    };
+  }
+
+  String _playerLabel(YummyPlayer player) {
+    return switch (player) {
+      YummyPlayer.aksor => 'Aksor',
+      YummyPlayer.kodik => 'Kodik',
     };
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'package:iris/features/player/presentation/playback/player_quality_choice.dart';
+import 'package:iris/features/player/presentation/playback/player_stream_server_choice.dart';
 import 'package:iris/features/player/presentation/playback/player_track_availability.dart';
 import 'package:iris/features/player/domain/entities/player_decoding_preferences.dart';
 import 'package:iris/features/player/domain/entities/subtitle_preferences.dart';
@@ -54,6 +55,18 @@ class PlayerQualitySetting {
   final ValueChanged<int?> onSelected;
 }
 
+/// The playing file's video server/mirror, offered while the episode has
+/// multiple servers to choose from.
+class PlayerStreamServerSetting {
+  const PlayerStreamServerSetting({
+    required this.choice,
+    required this.onSelected,
+  });
+
+  final ValueListenable<PlayerStreamServerChoice?> choice;
+  final ValueChanged<String> onSelected;
+}
+
 /// Opens the settings; on wide windows as a popover of [anchor], the
 /// settings button. Playback controls are shown when the session offers them.
 Future<void> showPlayerSubtitleSettingsSheet(
@@ -63,6 +76,7 @@ Future<void> showPlayerSubtitleSettingsSheet(
   BuildContext? anchor,
   PlayerSpeedSetting? speed,
   PlayerQualitySetting? quality,
+  PlayerStreamServerSetting? streamServer,
   ValueNotifier<BoxFit>? videoFit,
 }) {
   final subtitleCubit = context.read<PlayerSubtitlePreferencesCubit>();
@@ -93,6 +107,7 @@ Future<void> showPlayerSubtitleSettingsSheet(
             selectedSubtitleTrack: selected.subtitle,
             speed: speed,
             quality: quality,
+            streamServer: streamServer,
             videoFit: videoFit,
           ),
         ),
@@ -110,6 +125,7 @@ class PlayerSubtitleSettingsSheet extends StatelessWidget {
     this.selectedSubtitleTrack = const SubtitleTrack('auto', null, null),
     this.speed,
     this.quality,
+    this.streamServer,
     this.videoFit,
     super.key,
   });
@@ -118,6 +134,7 @@ class PlayerSubtitleSettingsSheet extends StatelessWidget {
   final SubtitleTrack selectedSubtitleTrack;
   final PlayerSpeedSetting? speed;
   final PlayerQualitySetting? quality;
+  final PlayerStreamServerSetting? streamServer;
   final ValueNotifier<BoxFit>? videoFit;
 
   @override
@@ -127,7 +144,10 @@ class PlayerSubtitleSettingsSheet extends StatelessWidget {
     final rule = DetailLayout.ruleColor(theme.colorScheme);
     final showAppearance = tracks.canStyleSubtitles(selectedSubtitleTrack);
     final hasPlaybackControls =
-        speed != null || quality != null || videoFit != null;
+        speed != null ||
+        quality != null ||
+        streamServer != null ||
+        videoFit != null;
     return PlayerPanel(
       title: l10n.playerSettingsTitle,
       child: Column(
@@ -138,6 +158,7 @@ class PlayerSubtitleSettingsSheet extends StatelessWidget {
             _PlaybackSection(
               speed: speed,
               quality: quality,
+              streamServer: streamServer,
               videoFit: videoFit,
               showBottomDivider: showAppearance,
             ),
@@ -162,12 +183,14 @@ class _PlaybackSection extends StatelessWidget {
   const _PlaybackSection({
     required this.speed,
     required this.quality,
+    required this.streamServer,
     required this.videoFit,
     required this.showBottomDivider,
   });
 
   final PlayerSpeedSetting? speed;
   final PlayerQualitySetting? quality;
+  final PlayerStreamServerSetting? streamServer;
   final ValueNotifier<BoxFit>? videoFit;
   final bool showBottomDivider;
 
@@ -175,18 +198,48 @@ class _PlaybackSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final quality = this.quality;
     if (quality == null) {
-      return _buildContent(context, choice: null);
+      return _buildWithServer(context, qualityChoice: null);
     }
     return ValueListenableBuilder<PlayerQualityChoice?>(
       valueListenable: quality.choice,
-      builder: (context, choice, _) => _buildContent(context, choice: choice),
+      builder: (context, choice, _) =>
+          _buildWithServer(context, qualityChoice: choice),
     );
   }
 
-  Widget _buildContent(BuildContext context, {PlayerQualityChoice? choice}) {
+  Widget _buildWithServer(
+    BuildContext context, {
+    required PlayerQualityChoice? qualityChoice,
+  }) {
+    final streamServer = this.streamServer;
+    if (streamServer == null) {
+      return _buildContent(
+        context,
+        qualityChoice: qualityChoice,
+        serverChoice: null,
+      );
+    }
+    return ValueListenableBuilder<PlayerStreamServerChoice?>(
+      valueListenable: streamServer.choice,
+      builder: (context, serverChoice, _) => _buildContent(
+        context,
+        qualityChoice: qualityChoice,
+        serverChoice: serverChoice,
+      ),
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context, {
+    PlayerQualityChoice? qualityChoice,
+    PlayerStreamServerChoice? serverChoice,
+  }) {
     final speed = this.speed;
     final videoFit = this.videoFit;
-    if (speed == null && choice == null && videoFit == null) {
+    if (speed == null &&
+        qualityChoice == null &&
+        serverChoice == null &&
+        videoFit == null) {
       return const SizedBox.shrink();
     }
     final l10n = AppLocalizations.of(context);
@@ -202,8 +255,13 @@ class _PlaybackSection extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         if (speed != null) _Speed(speed: speed),
-        if (choice != null)
-          _Quality(choice: choice, onSelected: quality!.onSelected),
+        if (qualityChoice != null)
+          _Quality(choice: qualityChoice, onSelected: quality!.onSelected),
+        if (serverChoice != null)
+          _StreamServer(
+            choice: serverChoice,
+            onSelected: streamServer!.onSelected,
+          ),
         if (videoFit != null)
           ValueListenableBuilder<BoxFit>(
             valueListenable: videoFit,
@@ -290,6 +348,30 @@ class _Quality extends StatelessWidget {
               value: height,
               label: l10n.onlineQualityHeight(height),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StreamServer extends StatelessWidget {
+  const _StreamServer({required this.choice, required this.onSelected});
+
+  final PlayerStreamServerChoice choice;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _Labelled(
+      label: l10n.playerStreamServerTitle,
+      child: SegmentedChoice<String>(
+        key: const Key('player_server_choice'),
+        selected: choice.selected,
+        onSelected: onSelected,
+        options: [
+          for (final server in choice.offered)
+            SegmentedOption(value: server, label: server),
         ],
       ),
     );
