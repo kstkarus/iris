@@ -39,13 +39,18 @@ class AllohaDataSource {
 
   AllohaEpisodes? _episodesFromHtml(String html) {
     final match = RegExp(
-      r"""const\s+fileList\s*=\s*JSON\.parse\('((?:\\.|[^'\\])*)'\s*\)""",
+      r"""const\s+fileList\s*=\s*JSON\.parse\(\s*(['"])((?:\\.|(?!\1)[^\\])*)\1\s*\)""",
       dotAll: true,
     ).firstMatch(html);
     if (match == null) return null;
+    final quote = match.group(1)!;
+    final raw = match.group(2)!;
+    final literal = quote == "'"
+        ? raw.replaceAll(r"\'", "'")
+        : raw.replaceAllMapped(RegExp(r'''\\(["'\\])'''), (m) => m.group(1)!);
     final Object? decoded;
     try {
-      decoded = jsonDecode(match.group(1)!.replaceAll(r"\'", "'"));
+      decoded = jsonDecode(literal);
     } on FormatException {
       throw const RemoteResponseException('Alloha episode list is invalid.');
     }
@@ -116,9 +121,10 @@ class AllohaDataSource {
     final viewport = document
         .querySelector('meta[name="viewporti"]')
         ?.attributes['content'];
-    final app = document
-        .querySelector('script[src*="/build/app."]')
-        ?.attributes['src'];
+    final app =
+        (document.querySelector('script[src*="/build/app."]') ??
+                document.querySelector('script[src*="/app."]'))
+            ?.attributes['src'];
     final token = player.queryParameters['token'];
     if (viewport == null ||
         viewport.isEmpty ||
@@ -133,17 +139,22 @@ class AllohaDataSource {
       throw const RemoteResponseException('Alloha player script is invalid.');
     }
     final guard = await _readGuard(appUri, referer: player.toString());
+    final pageParams = _parseUserParams(html);
     final fingerprint = sha256.convert(utf8.encode('fingerprint-alloha'));
     final Response<String> response;
     try {
       response = await _dio.postUri<String>(
-        player.replace(path: '/bnsi/movies/$videoId', query: ''),
+        player.resolve('/bnsi/movies/$videoId'),
         data: {
           'token': token,
           'av1': 'true',
           'autoplay': '0',
           'audio': '',
           'subtitle': '',
+          if (pageParams.refToken != null && pageParams.refToken!.isNotEmpty)
+            '_ref': pageParams.refToken,
+          if (pageParams.loadId != null && pageParams.loadId!.isNotEmpty)
+            'lid': pageParams.loadId,
         },
         options: Options(
           contentType: Headers.formUrlEncodedContentType,
@@ -151,7 +162,11 @@ class AllohaDataSource {
             'Origin': player.origin,
             'Referer': player.toString(),
             'User-Agent': allohaUserAgent,
+            'Accept-Language': allohaAcceptLanguage,
             'X-Requested-With': 'XMLHttpRequest',
+            'Sec-Fetch-Dest': 'empty',
+            'Sec-Fetch-Mode': 'cors',
+            'Sec-Fetch-Site': 'same-origin',
             'Borth': '$fingerprint|${_viewportSignature(viewport)}',
           },
         ),
@@ -206,14 +221,12 @@ class AllohaDataSource {
     for (final entry in jsonMap(source?['quality']).entries) {
       final quality = int.tryParse('${entry.key}');
       final backup = jsonString(reserve[entry.key]);
-      final primaryMirrors = jsonString(entry.value)
-          .split(' or ')
-          .where((value) => value.trim().isNotEmpty)
-          .map((value) => Uri.tryParse(value.trim()))
-          .whereType<Uri>();
+      final primaryMirrors = jsonString(
+        entry.value,
+      ).split(' or ').map(_parseAllohaUri).whereType<Uri>();
       final backupMirrors = backup
           .split(' or ')
-          .map((value) => Uri.tryParse(value.trim()))
+          .map(_parseAllohaUri)
           .whereType<Uri>()
           .where(isAllowedAllohaMediaUri);
       final mirrors = {...primaryMirrors, ...backupMirrors}.toList();
@@ -221,9 +234,15 @@ class AllohaDataSource {
         qualities[quality] = mirrors;
       }
     }
-    final subtitleUri = Uri.tryParse(jsonString(subtitle?['src']));
+    final subtitleUri = _parseAllohaUri(jsonString(subtitle?['src']));
     final socket = Uri.tryParse(jsonString(data['pnr']));
     final audioId = source?['audioId']?.toString() ?? '';
+    final playlistTokens = <String>[
+      if (data['pnc'] is List)
+        for (final item in data['pnc'] as List)
+          if (item is String && item.trim().isNotEmpty) item.trim(),
+    ];
+    final tokenWindowSeconds = jsonIntOrNull(data['pnw']) ?? 0;
     if (qualities.isEmpty ||
         subtitleUri == null ||
         socket == null ||
@@ -240,6 +259,9 @@ class AllohaDataSource {
         socketId: jsonString(data['pnk']),
         guard: guard,
         audioId: audioId,
+        playlistTokens: playlistTokens,
+        tokenWindowSeconds: tokenWindowSeconds,
+        fingerprint: '$fingerprint',
         qualities: qualities,
         subtitle: subtitleUri.replace(
           query: [
@@ -290,16 +312,18 @@ class AllohaDataSource {
       RegExp(r'\\x([0-9a-fA-F]{2})'),
       (match) => String.fromCharCode(int.parse(match.group(1)!, radix: 16)),
     );
-    // shortcut: expects a single long guard literal, update if Alloha changes its player.
+    // Prefer a single long guard literal; fall back to the 340-420 char alphanumeric API key.
     final guards = RegExp(
       r'''['"]([A-Za-z0-9+/=_-]{200,})['"]''',
-    ).allMatches(script).toList();
-    if (guards.length != 1) {
+    ).allMatches(script).map((match) => match.group(1)!).toList();
+    final guard = guards.length == 1
+        ? guards.single
+        : guards.where(RegExp(r'^[A-Za-z0-9]{340,420}$').hasMatch).firstOrNull;
+    if (guard == null) {
       throw const RemoteResponseException(
         'Alloha player guard is unavailable.',
       );
     }
-    final guard = guards.single.group(1)!;
     if (_guards.length >= _maxCachedGuards) {
       _guards.remove(_guards.keys.first);
     }
@@ -313,7 +337,11 @@ class AllohaDataSource {
       response = await _dio.getUri<String>(
         uri,
         options: Options(
-          headers: {'Referer': referer, 'User-Agent': allohaUserAgent},
+          headers: {
+            'Referer': referer,
+            'User-Agent': allohaUserAgent,
+            'Accept-Language': allohaAcceptLanguage,
+          },
         ),
       );
     } on DioException catch (error) {
@@ -328,6 +356,28 @@ class AllohaDataSource {
     }
     return response.data ?? '';
   }
+}
+
+({String? refToken, String? loadId}) _parseUserParams(String html) {
+  final block = RegExp(
+    r'userParam\s*=\s*\{[^}]*\}',
+    dotAll: true,
+  ).firstMatch(html)?.group(0);
+  if (block == null) return (refToken: null, loadId: null);
+  final refToken = RegExp(
+    r'''refToken\s*:\s*(['"])([^'"]*)\1''',
+  ).firstMatch(block)?.group(2);
+  final loadId = RegExp(
+    r'''loadId\s*:\s*(['"])([^'"]*)\1''',
+  ).firstMatch(block)?.group(2);
+  return (refToken: refToken, loadId: loadId);
+}
+
+Uri? _parseAllohaUri(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+  if (trimmed.startsWith('//')) return Uri.tryParse('https:$trimmed');
+  return Uri.tryParse(trimmed);
 }
 
 int? _extractHttpStatus(String message) {

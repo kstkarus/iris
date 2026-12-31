@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -424,6 +425,117 @@ void main() {
         requests.any((uri) => uri.path.endsWith('/child-b.m3u8')),
         isFalse,
       );
+    },
+  );
+
+  test(
+    'rotates pnc playlist tokens starting from the first token and updates on later config_update',
+    () async {
+      final controls = <String, List<String?>>{};
+      respond = (request) {
+        controls
+            .putIfAbsent(request.uri.path, () => [])
+            .add(request.headers['Accepts-Controls']?.toString());
+        if (request.uri.path == '/master.m3u8') {
+          return const FakeReply.text(
+            200,
+            '#EXTM3U\n#EXTINF:4,\nchunk.ts\n#EXT-X-ENDLIST\n',
+          );
+        }
+        if (request.uri.path == '/chunk.ts') {
+          return const FakeReply.text(200, 'ok');
+        }
+        return const FakeReply.text(404, '');
+      };
+
+      final links = await proxy.open(
+        player: Uri.parse('https://player.stravers.live/?token=test'),
+        socket: Uri.parse('wss://player.stravers.live/socket'),
+        socketId: 'test',
+        guard: 'guard',
+        audioId: '6',
+        playlistTokens: const ['pnc-a', 'pnc-b', 'pnc-c'],
+        tokenWindowSeconds: 90,
+        qualities: {
+          720: [Uri.parse('https://primary.example/master.m3u8')],
+        },
+        subtitle: Uri.parse('https://primary.example/sub.vtt'),
+      );
+
+      final playlistUri = Uri.parse(links.qualities[720]!);
+      final first = await fetch(playlistUri);
+      expect(first.status, 200);
+      // A config_update with playlist_hash overrides pnc; a later one without
+      // playlist_hash clears it and advances the pnc cursor once.
+      sockets.single.add(
+        jsonEncode({
+          'type': 'config_update',
+          'edge_hash': 'edge-2',
+          'playlist_hash': 'ws-hash',
+        }),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect((await fetch(playlistUri)).status, 200);
+
+      sockets.single.add(
+        jsonEncode({'type': 'config_update', 'edge_hash': 'edge-3'}),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect((await fetch(playlistUri)).status, 200);
+
+      final segUri = playlistUri.resolve(first.body.split('\n')[2]);
+      expect((await fetch(segUri)).status, 200);
+
+      // Initial check uses pnc-a, first fetch uses pnc-b, ws-hash overrides,
+      // then the follow-up update advances past pnc-c back to pnc-a.
+      expect(controls['/master.m3u8'], ['pnc-a', 'pnc-b', 'ws-hash', 'pnc-a']);
+      expect(controls['/chunk.ts'], ['edge-3']);
+    },
+  );
+
+  test(
+    'closes the WebSocket cleanly when the proxy closes mid-handshake',
+    () async {
+      final stalledServer = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      final receivedStart = Completer<void>();
+      final serverSocketClosed = Completer<void>();
+      stalledServer.listen((request) async {
+        final ws = await WebSocketTransformer.upgrade(request);
+        ws.listen(
+          (_) {
+            if (!receivedStart.isCompleted) receivedStart.complete();
+          },
+          onDone: () {
+            if (!serverSocketClosed.isCompleted) serverSocketClosed.complete();
+          },
+        );
+      });
+      addTearDown(() => stalledServer.close(force: true));
+
+      final stalledProxy = AllohaStreamProxy(
+        dio: dio,
+        connect: (_, _) =>
+            WebSocket.connect('ws://127.0.0.1:${stalledServer.port}'),
+      );
+      final opening = stalledProxy.open(
+        player: Uri.parse('https://player.stravers.live/?token=test'),
+        socket: Uri.parse('wss://player.stravers.live/socket'),
+        socketId: 'test',
+        guard: 'guard',
+        audioId: '6',
+        qualities: {
+          720: [Uri.parse('https://primary.example/master.m3u8')],
+        },
+        subtitle: Uri.parse('https://primary.example/sub.vtt'),
+      );
+      final failed = expectLater(opening, throwsA(isA<Object>()));
+      await receivedStart.future;
+      await stalledProxy.close();
+      await failed;
+      await serverSocketClosed.future.timeout(const Duration(seconds: 2));
     },
   );
 }

@@ -11,6 +11,8 @@ const allohaUserAgent =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:159.0) '
     'Gecko/20100101 Firefox/159.0';
 
+const allohaAcceptLanguage = 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7';
+
 typedef AllohaSocketConnect =
     Future<WebSocket> Function(Uri uri, Map<String, dynamic> headers);
 
@@ -59,6 +61,7 @@ class AllohaStreamProxy {
   final Dio _dio;
   final AllohaSocketConnect? _connect;
   final _sessions = <String, _Session>{};
+  final _opening = <_Session>{};
   Future<HttpServer>? _server;
 
   Future<({Map<int, String> qualities, String subtitle})> open({
@@ -69,6 +72,9 @@ class AllohaStreamProxy {
     required String audioId,
     required Map<int, List<Uri>> qualities,
     required Uri subtitle,
+    List<String> playlistTokens = const [],
+    int tokenWindowSeconds = 0,
+    String? fingerprint,
   }) async {
     if (socket.scheme != 'wss' ||
         socket.host != player.host ||
@@ -100,9 +106,15 @@ class AllohaStreamProxy {
       socketId: socketId,
       guard: guard,
       audioId: audioId,
+      playlistTokens: playlistTokens
+          .where((token) => token.isNotEmpty)
+          .toList(growable: false),
+      tokenWindowSeconds: tokenWindowSeconds,
+      fingerprint: fingerprint,
       allowed: allowed,
       localBase: Uri.parse('http://127.0.0.1:${server.port}/$id/'),
     );
+    _opening.add(session);
     try {
       await session.ensureConnected();
       final subtitleLink = session.add(subtitle).toString();
@@ -142,6 +154,7 @@ class AllohaStreamProxy {
               .toString();
         }
       }
+      if (session._closed) throw StateError('Alloha session closed.');
       _sessions[id] = session;
       if (_sessions.length > 32) {
         final oldest = _sessions.entries.reduce(
@@ -154,6 +167,8 @@ class AllohaStreamProxy {
     } catch (_) {
       await session.close();
       rethrow;
+    } finally {
+      _opening.remove(session);
     }
   }
 
@@ -183,10 +198,12 @@ class AllohaStreamProxy {
   }
 
   Future<void> close() async {
-    for (final session in _sessions.values) {
+    final sessions = [..._opening, ..._sessions.values];
+    _opening.clear();
+    _sessions.clear();
+    for (final session in sessions) {
       await session.close();
     }
-    _sessions.clear();
     final server = _server;
     _server = null;
     if (server != null) await (await server).close(force: true);
@@ -202,9 +219,17 @@ class _Session {
     required this.socketId,
     required this.guard,
     required this.audioId,
+    required this.playlistTokens,
+    required int tokenWindowSeconds,
+    required this.fingerprint,
     required this.allowed,
     required this.localBase,
-  });
+  }) : _windowMs = tokenWindowSeconds > 0 ? tokenWindowSeconds * 1000 : 0;
+
+  static const _heartbeatInterval = Duration(seconds: 30);
+  static const _minRefreshMs = 30000;
+  static const _refreshMarginMs = 30000;
+  static const _windowRefreshRatio = 0.9;
 
   final Dio dio;
   final AllohaSocketConnect? connect;
@@ -213,6 +238,9 @@ class _Session {
   final String socketId;
   final String guard;
   final String audioId;
+  final List<String> playlistTokens;
+  final String? fingerprint;
+  final int _windowMs;
   final Set<String> allowed;
   final Uri localBase;
   final resources = <String, Uri>{};
@@ -224,8 +252,15 @@ class _Session {
   DateTime lastUsed = DateTime.now();
   WebSocket? _socket;
   String? _edge;
+  String? _playlistHash;
+  int _playlistTokenCursor = 0;
+  int _configUpdates = 0;
+  int _ttlMs = 0;
+  DateTime? _lastTokenAt;
+  DateTime? _sessionStartedAt;
   Future<void>? _connecting;
   Timer? _idle;
+  Timer? _heartbeat;
   bool _closed = false;
 
   Uri add(Uri uri, {List<Uri> mirrors = const []}) {
@@ -282,16 +317,19 @@ class _Session {
     final ws = await connectAllohaSocket(connect, uri, {
       'Origin': player.origin,
       'User-Agent': allohaUserAgent,
+      'Accept-Language': allohaAcceptLanguage,
     });
     if (_closed) {
       await ws.close();
       throw StateError('Alloha session closed.');
     }
     _socket = ws;
+    _sessionStartedAt = DateTime.now();
     ws.pingInterval = const Duration(seconds: 20);
     final ready = Completer<void>();
     ws.listen(
       (message) {
+        if (!identical(_socket, ws)) return;
         try {
           final data = jsonDecode(message as String);
           if (data is Map &&
@@ -299,6 +337,22 @@ class _Session {
               data['edge_hash'] is String &&
               (data['edge_hash'] as String).isNotEmpty) {
             _edge = data['edge_hash'] as String;
+            _configUpdates++;
+            _lastTokenAt = DateTime.now();
+            final playlistHash = data['playlist_hash'];
+            if (playlistHash is String &&
+                playlistHash.isNotEmpty &&
+                playlistHash != 'null') {
+              _playlistHash = playlistHash;
+            } else {
+              _playlistHash = null;
+              if (_configUpdates > 1 && playlistTokens.isNotEmpty) {
+                _playlistTokenCursor++;
+              }
+            }
+            final rawTtl = data['ttl'];
+            final ttlSec = rawTtl is num ? rawTtl.toInt() : 0;
+            if (ttlSec > 0) _ttlMs = ttlSec * 1000;
             if (!ready.isCompleted) ready.complete();
           }
         } on Object {
@@ -309,10 +363,7 @@ class _Session {
         if (!ready.isCompleted) ready.completeError(error);
       },
       onDone: () {
-        if (identical(_socket, ws)) {
-          _socket = null;
-          _edge = null;
-        }
+        if (identical(_socket, ws)) _clearSocketState();
         if (!ready.isCompleted) {
           ready.completeError(
             FormatException(
@@ -322,24 +373,92 @@ class _Session {
         }
       },
     );
-    ws.add(
-      jsonEncode({
-        'type': 'playback_start',
-        'current_time': 0,
-        'resolution': '720',
-        'track_id': audioId,
-        'speed': 1,
-        'subtitle': -1,
-        'ts': DateTime.now().millisecondsSinceEpoch,
-      }),
-    );
-    await ready.future.timeout(const Duration(seconds: 15));
+    _sendSocketEvent(ws, 'playback_start', currentTime: 0);
+    try {
+      await ready.future.timeout(const Duration(seconds: 15));
+    } catch (_) {
+      if (identical(_socket, ws)) await _disconnect();
+      rethrow;
+    }
+    if (_closed || !identical(_socket, ws)) {
+      if (_closed) throw StateError('Alloha session closed.');
+      return;
+    }
+    _heartbeat?.cancel();
+    _heartbeat = Timer.periodic(_heartbeatInterval, (timer) {
+      final active = _socket;
+      if (_closed || active == null || !identical(active, ws)) {
+        timer.cancel();
+        return;
+      }
+      final elapsed = _sessionStartedAt == null
+          ? 0
+          : DateTime.now().difference(_sessionStartedAt!).inSeconds;
+      _sendSocketEvent(active, 'playing', currentTime: elapsed);
+      if (_needsTokenRefresh()) {
+        _sendSocketEvent(active, 'playback_start', currentTime: elapsed);
+      }
+    });
+  }
+
+  void _sendSocketEvent(WebSocket ws, String type, {required int currentTime}) {
+    try {
+      ws.add(
+        jsonEncode({
+          'type': type,
+          'current_time': currentTime,
+          'resolution': '720',
+          'track_id': audioId,
+          'speed': 1,
+          'subtitle': -1,
+          'ts': DateTime.now().millisecondsSinceEpoch,
+        }),
+      );
+    } on Object {
+      // Socket may have closed concurrently.
+    }
+  }
+
+  bool _needsTokenRefresh() {
+    if (_windowMs <= 0) return false;
+    if (_ttlMs > 0 && _ttlMs <= _windowMs) return false;
+    final last = _lastTokenAt;
+    if (last == null) return false;
+    final refreshAfterMs = _ttlMs > 0
+        ? max(_minRefreshMs, _windowMs - _refreshMarginMs)
+        : max(_minRefreshMs, (_windowMs * _windowRefreshRatio).round());
+    return DateTime.now().difference(last).inMilliseconds >= refreshAfterMs;
+  }
+
+  String? _controlsTokenFor(Uri uri) {
+    if (_isPlaylist(uri)) {
+      final hash = _playlistHash;
+      if (hash != null && hash.isNotEmpty) return hash;
+      if (playlistTokens.isNotEmpty) {
+        final token =
+            playlistTokens[_playlistTokenCursor % playlistTokens.length];
+        _playlistTokenCursor++;
+        return token;
+      }
+      return _edge ?? fingerprint;
+    }
+    return _edge ?? fingerprint;
+  }
+
+  void _clearSocketState() {
+    _heartbeat?.cancel();
+    _heartbeat = null;
+    _socket = null;
+    _edge = null;
+    _playlistHash = null;
+    _ttlMs = 0;
+    _configUpdates = 0;
+    _lastTokenAt = null;
   }
 
   Future<void> _disconnect() async {
     final ws = _socket;
-    _socket = null;
-    _edge = null;
+    _clearSocketState();
     if (ws != null) {
       try {
         await ws.close().timeout(const Duration(seconds: 2), onTimeout: () {});
@@ -356,6 +475,7 @@ class _Session {
     for (var attempt = 0; attempt < 2; attempt++) {
       await ensureConnected();
       final socket = _socket;
+      final controls = _controlsTokenFor(uri);
       final response = await dio.getUri<ResponseBody>(
         uri,
         options: Options(
@@ -366,8 +486,9 @@ class _Session {
             'Origin': player.origin,
             'Referer': player.toString(),
             'User-Agent': allohaUserAgent,
+            'Accept-Language': allohaAcceptLanguage,
             'Authorizations': 'Bearer $guard',
-            'Accepts-Controls': _edge,
+            'Accepts-Controls': ?controls,
             'Range': ?range,
           },
         ),
