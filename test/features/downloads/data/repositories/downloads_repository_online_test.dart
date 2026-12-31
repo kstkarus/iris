@@ -188,13 +188,21 @@ void main() {
     );
   });
 
-  test('offers a release\'s episodes to choose from', () async {
-    final source = await repository.prepareSource(magnet: _link);
+  test(
+    'offers a release\'s episodes without resolving download qualities up front',
+    () async {
+      final source = await repository.prepareSource(magnet: _link);
 
-    expect(source.files, _episodes);
-    expect(source.qualities, [720, 480]);
-    expect(online.listed, [OnlineSourceLink.tryParse(_link)]);
-  });
+      expect(source.files, _episodes);
+      expect(source.qualities, isEmpty);
+      expect(online.listed, [OnlineSourceLink.tryParse(_link)]);
+      expect(online.qualitiesLoaded, isEmpty);
+
+      final loaded = await repository.loadDownloadQualities(source: source);
+      expect(loaded, [720, 480]);
+      expect(online.qualitiesLoaded, [OnlineSourceLink.tryParse(_link)]);
+    },
+  );
 
   test(
     'saves the anime poster and titles with a newly queued online episode',
@@ -620,17 +628,28 @@ void main() {
 
 class _FakeOnlineDownloader implements OnlineEpisodeDownloader {
   final listed = <OnlineSourceLink>[];
+  final qualitiesLoaded = <OnlineSourceLink>[];
   final tasks = <_FakeTask>[];
   Completer<List<DownloadableFile>>? episodeList;
   List<int> qualities = const [720, 480];
 
   @override
   Future<({List<DownloadableFile> files, List<int> qualities})> episodes(
-    OnlineSourceLink link,
-  ) async {
+    OnlineSourceLink link, {
+    bool includeQualities = true,
+  }) async {
     listed.add(link);
     final files = await (episodeList?.future ?? Future.value(_episodes));
-    return (files: files, qualities: qualities);
+    return (
+      files: files,
+      qualities: includeQualities ? qualities : const <int>[],
+    );
+  }
+
+  @override
+  Future<List<int>> fetchQualities(OnlineSourceLink link) async {
+    qualitiesLoaded.add(link);
+    return qualities;
   }
 
   @override

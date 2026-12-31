@@ -191,19 +191,29 @@ class AnimejoyOnlineSourcesRepository implements OnlineSourcesRepository {
     final attempted = <String>{};
     Future<void> readPreferred(AnimejoyEpisodeDto? selected) async {
       if (selected == null) return;
-      for (final url in selected.playerUrls) {
-        if (!attempted.add(url)) continue;
-        try {
-          final links = await dataSource.links(url);
-          streams.addAll(links.map(mapVideoLink));
-        } on Object catch (error) {
-          firstError ??= error;
-          developer.log(
-            'An AnimeJoy player gave no links for episode $episodeId.',
-            name: 'iris.online.animejoy',
-            error: error,
-          );
-        }
+      final urls = [
+        for (final url in selected.playerUrls)
+          if (attempted.add(url)) url,
+      ];
+      if (urls.isEmpty) return;
+      final answers = await Future.wait(
+        urls.map((url) async {
+          try {
+            final links = await dataSource.links(url);
+            return (streams: links.map(mapVideoLink).toList(), error: null);
+          } on Object catch (error) {
+            developer.log(
+              'An AnimeJoy player gave no links for episode $episodeId.',
+              name: 'iris.online.animejoy',
+              error: error,
+            );
+            return (streams: const <OnlineStream>[], error: error);
+          }
+        }),
+      );
+      for (final answer in answers) {
+        streams.addAll(answer.streams);
+        if (answer.error != null) firstError ??= answer.error;
       }
     }
 
@@ -230,7 +240,9 @@ class AnimejoyOnlineSourcesRepository implements OnlineSourcesRepository {
     dataSource.requireSessionGeneration(generation);
     if (streams.isEmpty) {
       try {
-        episode = selectEpisode(await dataSource.episodes(articleId));
+        episode = selectEpisode(
+          await dataSource.episodes(articleId, includeAlloha: false),
+        );
         await readPreferred(episode);
         final fallback = episode?.kodik;
         if (streams.isEmpty && fallback != null) {

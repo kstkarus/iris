@@ -527,7 +527,7 @@ class DownloadsRepositoryImpl implements DownloadsRepository {
       throw UnsupportedError('Online episodes cannot be downloaded here.');
     }
     final (:files, :qualities) = await unlessCancelled(
-      downloader.episodes(release),
+      downloader.episodes(release, includeQualities: false),
       cancelled,
     );
     if (files.isEmpty) {
@@ -539,6 +539,22 @@ class DownloadsRepositoryImpl implements DownloadsRepository {
       files: List.unmodifiable(files),
       qualities: List.unmodifiable(qualities),
     );
+  }
+
+  @override
+  Future<List<int>> loadDownloadQualities({
+    required PreparedDownloadSource source,
+    Future<void>? cancelled,
+  }) async {
+    if (source.qualities.isNotEmpty) return source.qualities;
+    final downloader = _onlineDownloader;
+    final release = _preparedReleases[source.sourceToken];
+    if (downloader == null || release == null) return const [];
+    final heights = await unlessCancelled(
+      downloader.fetchQualities(release),
+      cancelled,
+    );
+    return List.unmodifiable(heights);
   }
 
   Future<void> restore() {

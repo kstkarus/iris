@@ -85,11 +85,12 @@ class OnlineEpisodeDownloader {
   final DateTime Function() _now;
 
   /// The release's episodes, as files to choose from (their sizes are not
-  /// known before they load), and the heights its first episode can be
-  /// loaded in, tallest first; none when that episode gave no answer.
+  /// known before they load), and optionally the heights its first episode
+  /// can be loaded in, tallest first; none when that episode gave no answer.
   Future<({List<DownloadableFile> files, List<int> qualities})> episodes(
-    OnlineSourceLink link,
-  ) async {
+    OnlineSourceLink link, {
+    bool includeQualities = true,
+  }) async {
     final release = await _release(link);
     final indices = onlineEpisodeFileIndices(release);
     return (
@@ -105,8 +106,13 @@ class OnlineEpisodeDownloader {
             duration: episode.duration,
           ),
       ],
-      qualities: await _qualities(release),
+      qualities: includeQualities ? await _qualities(release) : const <int>[],
     );
+  }
+
+  /// Downloadable picture heights of [link], inferred from its first episode.
+  Future<List<int>> fetchQualities(OnlineSourceLink link) async {
+    return _qualities(await _release(link));
   }
 
   /// A release's episodes come in the same heights, as far as the sites go:

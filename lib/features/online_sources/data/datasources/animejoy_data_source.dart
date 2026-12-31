@@ -17,18 +17,27 @@ class AnimejoyDataSource {
   AnimejoyDataSource({
     required Dio dio,
     AnimejoySession? session,
+    KodikDataSource? kodik,
     String baseUrl = animejoyBaseUrl,
+    Duration playlistCacheTtl = const Duration(seconds: 30),
+    DateTime Function() now = DateTime.now,
   }) : _dio = dio,
        _session = session,
-       _kodik = KodikDataSource(dio: dio),
+       _kodik = kodik ?? KodikDataSource(dio: dio),
        _alloha = AllohaDataSource(dio: dio),
-       _baseUri = session?.baseUri ?? Uri.parse(baseUrl);
+       _baseUri = session?.baseUri ?? Uri.parse(baseUrl),
+       _playlistCacheTtl = playlistCacheTtl,
+       _now = now;
 
   final Dio _dio;
   final AnimejoySession? _session;
   final KodikDataSource _kodik;
   final AllohaDataSource _alloha;
   final Uri _baseUri;
+  final Duration _playlistCacheTtl;
+  final DateTime Function() _now;
+  final _playlistCache = <int, _CachedPlaylist>{};
+  static const _maxCachedPlaylists = 32;
 
   int get sessionGeneration => _session?.generation ?? 0;
 
@@ -129,6 +138,33 @@ class AnimejoyDataSource {
     if (articleId <= 0) {
       throw const ResourceNotFoundException('Invalid Animejoy article id.');
     }
+    final playlistHtml = await _fetchPlaylistHtml(
+      articleId,
+      cancelToken: cancelToken,
+    );
+    return _parseEpisodes(
+      playlistHtml,
+      _baseUri,
+      _kodik,
+      _alloha,
+      includeKodik: includeKodik,
+      includeAlloha: includeAlloha,
+    );
+  }
+
+  Future<String> _fetchPlaylistHtml(
+    int articleId, {
+    CancelToken? cancelToken,
+  }) async {
+    final generation = sessionGeneration;
+    final cached = _playlistCache[articleId];
+    if (cached != null &&
+        cached.generation == generation &&
+        _now().difference(cached.storedAt) < _playlistCacheTtl) {
+      _playlistCache.remove(articleId);
+      _playlistCache[articleId] = cached;
+      return cached.html;
+    }
     final response = await _getText(
       _baseUri.replace(
         path: '/engine/ajax/playlists.php',
@@ -153,14 +189,19 @@ class AnimejoyDataSource {
         'Animejoy playlist response is invalid.',
       );
     }
-    return _parseEpisodes(
-      json['response'] as String,
-      _baseUri,
-      _kodik,
-      _alloha,
-      includeKodik: includeKodik,
-      includeAlloha: includeAlloha,
-    );
+    final html = json['response'] as String;
+    if (sessionGeneration == generation && _playlistCacheTtl > Duration.zero) {
+      _playlistCache.remove(articleId);
+      _playlistCache[articleId] = _CachedPlaylist(
+        html: html,
+        storedAt: _now(),
+        generation: generation,
+      );
+      while (_playlistCache.length > _maxCachedPlaylists) {
+        _playlistCache.remove(_playlistCache.keys.first);
+      }
+    }
+    return html;
   }
 
   Future<List<VideoLinkDto>> kodikLinks({
@@ -725,4 +766,16 @@ int _braceDepthAt(String source, int start, int end) {
     }
   }
   return quote == null ? depth : -1;
+}
+
+final class _CachedPlaylist {
+  const _CachedPlaylist({
+    required this.html,
+    required this.storedAt,
+    required this.generation,
+  });
+
+  final String html;
+  final DateTime storedAt;
+  final int generation;
 }

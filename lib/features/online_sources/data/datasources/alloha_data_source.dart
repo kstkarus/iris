@@ -24,6 +24,8 @@ class AllohaDataSource {
 
   final Dio _dio;
   final AllohaStreamProxy _proxy;
+  final _guards = <String, String>{};
+  static const _maxCachedGuards = 16;
 
   Future<AllohaEpisodes?> episodes(String playerUrl) async {
     final uri = Uri.tryParse(playerUrl);
@@ -129,21 +131,7 @@ class AllohaDataSource {
     if (appUri.origin != player.origin) {
       throw const RemoteResponseException('Alloha player script is invalid.');
     }
-    final script = (await _getText(appUri, referer: player.toString()))
-        .replaceAllMapped(
-          RegExp(r'\\x([0-9a-fA-F]{2})'),
-          (match) => String.fromCharCode(int.parse(match.group(1)!, radix: 16)),
-        );
-    // shortcut: expects a single long guard literal, update if Alloha changes its player.
-    final guards = RegExp(
-      r'''['"]([A-Za-z0-9+/=_-]{200,})['"]''',
-    ).allMatches(script).toList();
-    if (guards.length != 1) {
-      throw const RemoteResponseException(
-        'Alloha player guard is unavailable.',
-      );
-    }
-    final guard = guards.single.group(1)!;
+    final guard = await _readGuard(appUri, referer: player.toString());
     final fingerprint = sha256.convert(utf8.encode('fingerprint-alloha'));
     final Response<String> response;
     try {
@@ -285,6 +273,31 @@ class AllohaDataSource {
   }
 
   Future<void> close() => _proxy.close();
+
+  Future<String> _readGuard(Uri appUri, {required String referer}) async {
+    final key = appUri.toString();
+    final cached = _guards[key];
+    if (cached != null) return cached;
+    final script = (await _getText(appUri, referer: referer)).replaceAllMapped(
+      RegExp(r'\\x([0-9a-fA-F]{2})'),
+      (match) => String.fromCharCode(int.parse(match.group(1)!, radix: 16)),
+    );
+    // shortcut: expects a single long guard literal, update if Alloha changes its player.
+    final guards = RegExp(
+      r'''['"]([A-Za-z0-9+/=_-]{200,})['"]''',
+    ).allMatches(script).toList();
+    if (guards.length != 1) {
+      throw const RemoteResponseException(
+        'Alloha player guard is unavailable.',
+      );
+    }
+    final guard = guards.single.group(1)!;
+    if (_guards.length >= _maxCachedGuards) {
+      _guards.remove(_guards.keys.first);
+    }
+    _guards[key] = guard;
+    return guard;
+  }
 
   Future<String> _getText(Uri uri, {required String referer}) async {
     final Response<String> response;

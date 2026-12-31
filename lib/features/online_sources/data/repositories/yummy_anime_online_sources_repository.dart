@@ -76,29 +76,38 @@ class YummyAnimeOnlineSourcesRepository implements OnlineSourcesRepository {
     return release;
   }
 
-  /// Every player of the episode is asked, the better first; one that
-  /// fails leaves the others. The failure is thrown only when none
-  /// answered.
+  /// Every player of the episode is asked in parallel, keeping the better
+  /// player's streams first; one that fails leaves the others. The failure is
+  /// thrown only when none answered.
   @override
   Future<List<OnlineStream>> resolveStreams({
     required OnlineProvider provider,
     required String episodeId,
   }) async {
+    final targets = [
+      for (final url in decodeYummyEpisodeId(episodeId))
+        if (YummyPlayer.of(url) case final player?) (player: player, url: url),
+    ];
+    if (targets.isEmpty) return const [];
+    final answers = await Future.wait(
+      targets.map((target) async {
+        try {
+          final links = await _links(target.player, target.url);
+          return (streams: links.map(mapVideoLink).toList(), error: null);
+        } on Object catch (error) {
+          developer.log(
+            '${target.player.name} gave no links for ${target.url}: $error',
+            name: 'iris.online.yummy_anime',
+          );
+          return (streams: const <OnlineStream>[], error: error);
+        }
+      }),
+    );
     final streams = <OnlineStream>[];
     Object? firstError;
-    for (final url in decodeYummyEpisodeId(episodeId)) {
-      final player = YummyPlayer.of(url);
-      if (player == null) continue;
-      try {
-        final links = await _links(player, url);
-        streams.addAll(links.map(mapVideoLink));
-      } on Object catch (error) {
-        developer.log(
-          '${player.name} gave no links for $url: $error',
-          name: 'iris.online.yummy_anime',
-        );
-        firstError ??= error;
-      }
+    for (final answer in answers) {
+      streams.addAll(answer.streams);
+      if (answer.error != null) firstError ??= answer.error;
     }
     if (streams.isEmpty && firstError != null) throw firstError;
     return streams;

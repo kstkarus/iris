@@ -177,6 +177,28 @@ void main() {
     expect(qualities, isEmpty);
   });
 
+  test(
+    'can list episodes without resolving streams and load qualities on demand',
+    () async {
+      sources.streams = [
+        _hls('https://cdn.test/e1/1080.m3u8', quality: 1080),
+        _hls('https://cdn.test/e1/720.m3u8'),
+      ];
+      final dl = downloader((_) => const FakeReply(404));
+
+      final (:files, :qualities) = await dl.episodes(
+        _link,
+        includeQualities: false,
+      );
+      expect(files, hasLength(2));
+      expect(qualities, isEmpty);
+      expect(sources.resolved, isEmpty);
+
+      expect(await dl.fetchQualities(_link), [1080, 720]);
+      expect(sources.resolved, ['e1']);
+    },
+  );
+
   test('saves an external subtitle beside the downloaded video', () async {
     sources.streams = [
       const OnlineStream(

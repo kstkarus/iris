@@ -13,6 +13,13 @@ abstract interface class DownloadsRepository {
 
   Future<void> disposePreparedSource({required String sourceToken});
 
+  /// Downloadable picture heights for an online [source], tallest first;
+  /// empty for torrents or when the release offers no downloadable streams.
+  Future<List<int>> loadDownloadQualities({
+    required PreparedDownloadSource source,
+    Future<void>? cancelled,
+  });
+
   /// [quality] caps the picture height of an online episode (null: the
   /// best); a torrent file ignores it. The source stays prepared, so more
   /// of its files can be queued until it is disposed.

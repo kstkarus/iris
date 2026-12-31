@@ -36,6 +36,8 @@ class PlayerSourceCubit extends Cubit<PlayerSourceState> {
 
   PreparedDownloadSource? _source;
   Completer<void>? _preparation;
+  Completer<void>? _qualitiesCancellation;
+  bool _qualitiesRequested = false;
   StreamSubscription<Map<int, DownloadItem>>? _downloadsSubscription;
   Map<int, DownloadItem>? _downloads;
   bool _downloadsFailed = false;
@@ -79,9 +81,16 @@ class PlayerSourceCubit extends Cubit<PlayerSourceState> {
         throw const NoPlayableVideoException();
       }
       _source = source;
+      _qualitiesRequested = source == null || source.qualities.isNotEmpty;
       if (source != null && _downloadsFailed) _watchDownloads();
 
       final wanted = _qualityPreferences?.downloading;
+      final selecting =
+          args.initialDownloadMode &&
+          files.isNotEmpty &&
+          source != null &&
+          (_downloads == null ||
+              files.any((file) => _downloads![file.index] == null));
       emit(
         PlayerSourceReady(
           files,
@@ -90,14 +99,12 @@ class PlayerSourceCubit extends Cubit<PlayerSourceState> {
           quality: wanted == null || source == null
               ? null
               : closestQuality(source.qualities, wanted),
-          selecting:
-              args.initialDownloadMode &&
-              files.isNotEmpty &&
-              source != null &&
-              (_downloads == null ||
-                  files.any((file) => _downloads![file.index] == null)),
+          selecting: selecting,
         ),
       );
+      if (selecting && !_qualitiesRequested) {
+        unawaited(_loadDownloadQualities());
+      }
     } on FormatException {
       if (!preparation.isCompleted) {
         emit(
@@ -180,6 +187,52 @@ class PlayerSourceCubit extends Cubit<PlayerSourceState> {
     }
     _selectionAnchor = index;
     emit(current.copyWith(selecting: true, selected: {?index}));
+    if (!_qualitiesRequested) unawaited(_loadDownloadQualities());
+  }
+
+  Future<void> _loadDownloadQualities() async {
+    final source = _source;
+    if (_closing || source == null || _qualitiesRequested) return;
+    _qualitiesRequested = true;
+    final cancelled = _qualitiesCancellation = Completer<void>();
+    try {
+      final qualities = await _downloadsRepository.loadDownloadQualities(
+        source: source,
+        cancelled: cancelled.future,
+      );
+      if (_closing ||
+          cancelled.isCompleted ||
+          !identical(_source, source) ||
+          qualities.isEmpty) {
+        return;
+      }
+      final updatedSource = source.copyWith(
+        qualities: List.unmodifiable(qualities),
+      );
+      _source = updatedSource;
+      if (state case final PlayerSourceReady current) {
+        final wanted = _qualityPreferences?.downloading;
+        emit(
+          current.copyWith(
+            downloadSource: updatedSource,
+            quality: () => current.quality != null
+                ? closestQuality(qualities, current.quality)
+                : wanted == null
+                ? null
+                : closestQuality(qualities, wanted),
+          ),
+        );
+      }
+    } on PreparationCancelledException {
+      // Cancelled on close.
+    } on Object catch (error, stackTrace) {
+      if (identical(_source, source)) _qualitiesRequested = false;
+      _log('Unable to load online download qualities.', error, stackTrace);
+    } finally {
+      if (identical(_qualitiesCancellation, cancelled)) {
+        _qualitiesCancellation = null;
+      }
+    }
   }
 
   void cancelSelection() {
@@ -283,7 +336,9 @@ class PlayerSourceCubit extends Cubit<PlayerSourceState> {
           animeEnglish: args.animeTitles.english,
           sourceTitle: args.sourceTitle,
           posterUrl: args.posterUrl,
-          quality: initial.quality,
+          quality: source.qualities.isEmpty
+              ? _qualityPreferences?.downloading
+              : initial.quality,
         );
         // The live snapshot may come after the enqueue result.
         _downloads = {
@@ -356,6 +411,11 @@ class PlayerSourceCubit extends Cubit<PlayerSourceState> {
     _closing = true;
     _preparation?.complete();
     _preparation = null;
+    if (_qualitiesCancellation case final cancelled?
+        when !cancelled.isCompleted) {
+      cancelled.complete();
+    }
+    _qualitiesCancellation = null;
     // The already-requested files must reach the queue even if the page pops.
     await _batch;
     final source = _source;

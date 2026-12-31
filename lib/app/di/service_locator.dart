@@ -106,6 +106,7 @@ import 'package:iris/features/online_sources/data/datasources/kodik_data_source.
 import 'package:iris/features/online_sources/data/datasources/yummy_anime_data_source.dart';
 import 'package:iris/features/online_sources/data/repositories/anilibria_online_sources_repository.dart';
 import 'package:iris/features/online_sources/data/repositories/animejoy_online_sources_repository.dart';
+import 'package:iris/features/online_sources/data/repositories/cached_online_sources_repository.dart';
 import 'package:iris/features/online_sources/data/repositories/combined_online_sources_repository.dart';
 import 'package:iris/features/online_sources/data/repositories/mock_animejoy_account_repository.dart';
 import 'package:iris/features/online_sources/data/repositories/yummy_anime_online_sources_repository.dart';
@@ -507,6 +508,7 @@ Future<void> _registerReal() async {
     )
     ..registerLazySingleton<CombinedOnlineSourcesRepository>(() {
       final videoServers = createVideoServerDio();
+      final kodik = KodikDataSource(dio: videoServers);
       return CombinedOnlineSourcesRepository(
         // AniLibria first: its own release is better than a copy.
         providers: {
@@ -519,25 +521,35 @@ Future<void> _registerReal() async {
             dataSource: YummyAnimeDataSource(
               client: serviceLocator<YummyAnimeApiClient>(),
             ),
-            kodik: KodikDataSource(dio: videoServers),
+            kodik: kodik,
             aksor: AksorDataSource(dio: videoServers),
           ),
           OnlineProvider.animejoy: AnimejoyOnlineSourcesRepository(
             dataSource: AnimejoyDataSource(
               dio: videoServers,
               session: serviceLocator<AnimejoySession>(),
+              kodik: kodik,
             ),
           ),
         },
       );
     })
-    // One repository behind both: the search shows sites as they answer,
-    // the player opens what it found.
+    ..registerLazySingleton<CachedOnlineSourcesRepository>(
+      () => CachedOnlineSourcesRepository(
+        repository: serviceLocator<CombinedOnlineSourcesRepository>(),
+        search: serviceLocator<CombinedOnlineSourcesRepository>(),
+        sessionGeneration: (provider) => provider == OnlineProvider.animejoy
+            ? serviceLocator<AnimejoyAccountRepository>().generation
+            : null,
+      ),
+    )
+    // One cached repository behind both: the search fills the release cache
+    // as sites answer, so the episode list and player avoid re-fetching it.
     ..registerLazySingleton<OnlineSourcesRepository>(
-      () => serviceLocator<CombinedOnlineSourcesRepository>(),
+      () => serviceLocator<CachedOnlineSourcesRepository>(),
     )
     ..registerLazySingleton<OnlineReleasesSearch>(
-      () => serviceLocator<CombinedOnlineSourcesRepository>(),
+      () => serviceLocator<CachedOnlineSourcesRepository>(),
     )
     ..registerLazySingleton<PlayerRepository>(
       () => StreamingOrLocalPlayerRepository(

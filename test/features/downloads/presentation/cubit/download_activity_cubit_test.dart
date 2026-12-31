@@ -60,6 +60,12 @@ class _FakeDownloadsRepository implements DownloadsRepository {
       throw UnimplementedError();
 
   @override
+  Future<List<int>> loadDownloadQualities({
+    required PreparedDownloadSource source,
+    Future<void>? cancelled,
+  }) => throw UnimplementedError();
+
+  @override
   Future<void> downloadNext({required String id}) => throw UnimplementedError();
 
   @override

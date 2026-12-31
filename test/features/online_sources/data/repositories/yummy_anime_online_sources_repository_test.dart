@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -204,4 +205,67 @@ void main() {
     expect(yummyDubLabel('Озвучка AniDUB'), 'AniDUB');
     expect(yummyDubLabel('Субтитры Crunchyroll'), 'Субтитры Crunchyroll');
   });
+
+  test(
+    'resolves Aksor and Kodik in parallel while keeping Aksor first',
+    () async {
+      final aksorGate = Completer<void>();
+      final kodikStarted = Completer<void>();
+      final api = Dio(BaseOptions(baseUrl: 'https://api.yani.tv'))
+        ..httpClientAdapter = FakeHttpAdapter((options) {
+          final Object? data = switch (options.uri.path) {
+            '/anime/10661/videos' => _json('yummy_anime/videos_10661.json'),
+            _ => null,
+          };
+          return data == null ? const FakeReply(404) : FakeReply(200, data);
+        });
+      final players = createVideoServerDio()
+        ..httpClientAdapter = FakeHttpAdapter((options) async {
+          final uri = options.uri;
+          if (uri.host == 'player.aksor.tv') {
+            await aksorGate.future;
+            return FakeReply.text(200, readFixture('aksor/video.json'));
+          }
+          if (uri.host == 'kodikplayer.com') {
+            if (!kodikStarted.isCompleted) kodikStarted.complete();
+            final body = switch (uri.path) {
+              final p when p.startsWith('/assets/') => readFixture(
+                'kodik/player.js',
+              ),
+              '/ftor' => readFixture('kodik/api.json'),
+              _ => readFixture('kodik/page.html'),
+            };
+            return FakeReply.text(200, body);
+          }
+          return const FakeReply.text(404, '');
+        });
+      final repo = YummyAnimeOnlineSourcesRepository(
+        dataSource: YummyAnimeDataSource(client: YummyAnimeApiClient(dio: api)),
+        kodik: KodikDataSource(dio: players),
+        aksor: AksorDataSource(dio: players),
+      );
+      final release = await repo.fetchRelease(
+        provider: OnlineProvider.yummyAnime,
+        id: _anilibriaId,
+      );
+
+      final pending = repo.resolveStreams(
+        provider: OnlineProvider.yummyAnime,
+        episodeId: release.episodes.first.id,
+      );
+      await kodikStarted.future.timeout(const Duration(seconds: 2));
+      aksorGate.complete();
+      final streams = await pending;
+
+      expect(
+        [for (final s in streams) (s.quality, s.format)],
+        [
+          (1080, OnlineStreamFormat.dash),
+          (720, OnlineStreamFormat.hls),
+          (480, OnlineStreamFormat.hls),
+          (360, OnlineStreamFormat.hls),
+        ],
+      );
+    },
+  );
 }

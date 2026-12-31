@@ -542,6 +542,12 @@ void main() {
         requests.where((r) => r.uri.host == 'player.stravers.live'),
         isEmpty,
       );
+      expect(
+        requests.where((r) => r.uri.path == '/engine/ajax/playlists.php'),
+        isEmpty,
+        reason:
+            'reuses the cached playlists.php response across fallback passes',
+      );
     },
   );
 }

@@ -43,6 +43,12 @@ class MockDownloadsRepository implements DownloadsRepository {
   Future<void> disposePreparedSource({required String sourceToken}) async {}
 
   @override
+  Future<List<int>> loadDownloadQualities({
+    required PreparedDownloadSource source,
+    Future<void>? cancelled,
+  }) async => source.qualities;
+
+  @override
   Future<DownloadItem> enqueueDownload({
     required PreparedDownloadSource source,
     required DownloadableFile file,

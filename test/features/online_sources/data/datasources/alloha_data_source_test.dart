@@ -192,11 +192,13 @@ void main() {
     var highPrimaryAvailable = false;
     var highBackupAvailable = true;
     var reserveUrl = 'https://cdn.example/video.m3u8';
+    var appScriptRequests = 0;
     final dio = createVideoServerDio()
       ..httpClientAdapter = FakeHttpAdapter((request) {
         if (request.uri.host == 'player.stravers.live') {
           expect(request.headers['User-Agent'], allohaUserAgent);
           if (request.uri.path == '/build/app.test.js') {
+            appScriptRequests++;
             return FakeReply.text(200, "'$guard'");
           }
           if (request.uri.path == '/bnsi/movies/42') {
@@ -485,6 +487,11 @@ void main() {
       pathSegments: [local.pathSegments[0], '999', local.pathSegments[2]],
     );
     expect((await fetch(missing.toString())).status, 404);
+    expect(
+      appScriptRequests,
+      1,
+      reason: 'reuses the parsed guard for the same hashed app script URL',
+    );
   });
 }
 

@@ -69,11 +69,13 @@ class ReleaseDownloadsFixture extends MockDownloadsRepository {
   ReleaseDownloadsFixture({
     required this.files,
     this.qualities = const [],
+    this.lazyQualities,
     List<DownloadItem> downloads = const [],
   }) : _downloads = {for (final item in downloads) item.fileIndex: item};
 
   final List<DownloadableFile> files;
   final List<int> qualities;
+  final List<int>? lazyQualities;
   final Map<int, DownloadItem> _downloads;
   final _changes = StreamController<Map<int, DownloadItem>>.broadcast();
   final enqueued = <({int index, int? quality, String posterUrl})>[];
@@ -81,7 +83,9 @@ class ReleaseDownloadsFixture extends MockDownloadsRepository {
   final reject = <int>{};
   final filesMissingOnDisk = <int>{};
   Future<void>? enqueueGate;
+  Future<void>? qualitiesGate;
   int preparations = 0;
+  int qualityLoads = 0;
   int inventoryActions = 0;
 
   void update(DownloadItem item) {
@@ -105,6 +109,16 @@ class ReleaseDownloadsFixture extends MockDownloadsRepository {
   @override
   Future<void> disposePreparedSource({required String sourceToken}) async =>
       disposed.add(sourceToken);
+
+  @override
+  Future<List<int>> loadDownloadQualities({
+    required PreparedDownloadSource source,
+    Future<void>? cancelled,
+  }) async {
+    qualityLoads++;
+    await qualitiesGate;
+    return lazyQualities ?? source.qualities;
+  }
 
   @override
   Stream<Map<int, DownloadItem>> watchSourceDownloads({

@@ -80,6 +80,7 @@ final class PlayerSourceReady extends PlayerSourceState {
   }
 
   PlayerSourceReady copyWith({
+    PreparedDownloadSource? downloadSource,
     Map<int, DownloadItem>? downloads,
     int? Function()? quality,
     bool? selecting,
@@ -89,7 +90,7 @@ final class PlayerSourceReady extends PlayerSourceState {
   }) {
     return PlayerSourceReady(
       files,
-      downloadSource: downloadSource,
+      downloadSource: downloadSource ?? this.downloadSource,
       downloads: downloads ?? this.downloads,
       quality: quality == null ? this.quality : quality(),
       selecting: selecting ?? this.selecting,

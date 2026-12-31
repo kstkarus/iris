@@ -162,6 +162,45 @@ void main() {
     },
   );
 
+  test(
+    'loads online download qualities only when selection starts and keeps saved cap before then',
+    () async {
+      final gate = Completer<void>();
+      final downloads = ReleaseDownloadsFixture(
+        files: testReleaseFiles(2),
+        lazyQualities: const [1080, 720],
+      )..qualitiesGate = gate.future;
+      final preferences = MemoryOnlineQualityPreferences(downloading: 800);
+      final cubit = PlayerSourceCubit(
+        args: testReleaseArgs(online: true),
+        downloadsRepository: downloads,
+        playerRepository: StubPlayerRepository(),
+        qualityPreferences: preferences,
+      );
+      await cubit.loadSource();
+      PlayerSourceReady ready() => cubit.state as PlayerSourceReady;
+
+      expect(ready().downloadSource?.qualities, isEmpty);
+      expect(downloads.qualityLoads, 0);
+
+      // Single-episode download before qualities load honors the saved cap.
+      expect(await cubit.enqueue(singleIndex: 1), isTrue);
+      expect(downloads.enqueued.single.quality, 800);
+      expect(downloads.qualityLoads, 0);
+
+      cubit.startSelection();
+      expect(downloads.qualityLoads, 1);
+      gate.complete();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(ready().downloadSource?.qualities, [1080, 720]);
+      expect(ready().quality, 720);
+
+      await cubit.close();
+      await downloads.closeFixture();
+    },
+  );
+
   for (final single in [false, true]) {
     test(
       'close lets a pending ${single ? 'single enqueue' : 'batch'} finish before releasing its token',

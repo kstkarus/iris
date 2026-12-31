@@ -15,6 +15,13 @@ class PreparedDownloadSource {
   /// first; empty for a torrent, whose files come as they are.
   final List<int> qualities;
 
+  PreparedDownloadSource copyWith({List<int>? qualities}) =>
+      PreparedDownloadSource(
+        sourceToken: sourceToken,
+        files: files,
+        qualities: qualities ?? this.qualities,
+      );
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) {
