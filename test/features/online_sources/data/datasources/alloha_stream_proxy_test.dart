@@ -24,8 +24,13 @@ void main() {
     socketServer.listen((request) async {
       final socket = await WebSocketTransformer.upgrade(request);
       sockets.add(socket);
-      socket.listen((_) {
-        socket.add(jsonEncode({'type': 'config_update', 'edge_hash': 'edge'}));
+      socket.listen((message) {
+        final decoded = jsonDecode(message as String) as Map<String, dynamic>;
+        if (decoded['type'] == 'playback_start') {
+          socket.add(
+            jsonEncode({'type': 'config_update', 'edge_hash': 'edge'}),
+          );
+        }
       });
     });
     dio = Dio()
@@ -536,6 +541,189 @@ void main() {
       await stalledProxy.close();
       await failed;
       await serverSocketClosed.future.timeout(const Duration(seconds: 2));
+    },
+  );
+
+  test(
+    'reports active quality resolution and refreshes edge_hash when switching qualities',
+    () async {
+      final events = <Map<String, dynamic>>[];
+      final controlsByPath = <String, List<String?>>{};
+      final qualityServer = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      final qualitySockets = <WebSocket>[];
+      qualityServer.listen((request) async {
+        final ws = await WebSocketTransformer.upgrade(request);
+        qualitySockets.add(ws);
+        ws.listen((message) {
+          final event = jsonDecode(message as String) as Map<String, dynamic>;
+          events.add(event);
+          if (event['type'] == 'playback_start') {
+            ws.add(
+              jsonEncode({
+                'type': 'config_update',
+                'edge_hash': 'edge-${event['resolution']}',
+              }),
+            );
+          }
+        });
+      });
+      addTearDown(() async {
+        for (final ws in qualitySockets) {
+          await ws.close();
+        }
+        await qualityServer.close(force: true);
+      });
+
+      respond = (request) {
+        controlsByPath
+            .putIfAbsent(request.uri.path, () => [])
+            .add(request.headers['Accepts-Controls']?.toString());
+        if (request.uri.path == '/1080/master.m3u8') {
+          return const FakeReply.text(
+            200,
+            '#EXTM3U\n#EXTINF:4,\nseg1080.m4s\n#EXT-X-ENDLIST\n',
+          );
+        }
+        if (request.uri.path == '/720/master.m3u8') {
+          return const FakeReply.text(
+            200,
+            '#EXTM3U\n#EXTINF:4,\nseg720.m4s\n#EXT-X-ENDLIST\n',
+          );
+        }
+        if (request.uri.path == '/1080/seg1080.m4s' ||
+            request.uri.path == '/720/seg720.m4s') {
+          return const FakeReply.text(200, 'ok');
+        }
+        return const FakeReply.text(404, '');
+      };
+
+      final qualityProxy = AllohaStreamProxy(
+        dio: dio,
+        connect: (_, _) =>
+            WebSocket.connect('ws://127.0.0.1:${qualityServer.port}'),
+      );
+      addTearDown(qualityProxy.close);
+
+      final links = await qualityProxy.open(
+        player: Uri.parse('https://player.stravers.live/?token=test'),
+        socket: Uri.parse('wss://player.stravers.live/socket'),
+        socketId: 'test',
+        guard: 'guard',
+        audioId: '3',
+        qualities: {
+          1080: [Uri.parse('https://primary.example/1080/master.m3u8')],
+          720: [Uri.parse('https://primary.example/720/master.m3u8')],
+        },
+        subtitle: Uri.parse('https://primary.example/sub.vtt'),
+      );
+
+      final master1080 = await fetch(Uri.parse(links.qualities[1080]!));
+      expect(master1080.status, 200);
+      final seg1080 = Uri.parse(
+        links.qualities[1080]!,
+      ).resolve(master1080.body.split('\n')[2]);
+      expect((await fetch(seg1080)).status, 200);
+
+      final master720 = await fetch(Uri.parse(links.qualities[720]!));
+      expect(master720.status, 200);
+      final seg720 = Uri.parse(
+        links.qualities[720]!,
+      ).resolve(master720.body.split('\n')[2]);
+      expect((await fetch(seg720)).status, 200);
+
+      expect(events.map((e) => '${e['type']}:${e['resolution']}'), [
+        'playback_start:1080',
+        'resumed:1080',
+        'playback_start:720',
+      ]);
+      expect(controlsByPath['/1080/seg1080.m4s'], ['edge-1080']);
+      expect(controlsByPath['/720/seg720.m4s'], ['edge-720']);
+    },
+  );
+
+  test(
+    'stops reconnecting and responds 410 after a 4xxx fatal WebSocket close',
+    () async {
+      var connectionAttempts = 0;
+      final fatalServer = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      final fatalSockets = <WebSocket>[];
+      fatalServer.listen((request) async {
+        connectionAttempts++;
+        final ws = await WebSocketTransformer.upgrade(request);
+        fatalSockets.add(ws);
+        ws.listen((message) {
+          final event = jsonDecode(message as String) as Map<String, dynamic>;
+          if (event['type'] != 'playback_start') return;
+          if (connectionAttempts == 1) {
+            ws.add(jsonEncode({'type': 'config_update', 'edge_hash': 'edge1'}));
+          } else {
+            unawaited(ws.close(4005, 'session terminated'));
+          }
+        });
+      });
+      addTearDown(() async {
+        for (final ws in fatalSockets) {
+          await ws.close();
+        }
+        await fatalServer.close(force: true);
+      });
+
+      var rejectSegment = false;
+      respond = (request) {
+        if (request.uri.path == '/master.m3u8') {
+          return const FakeReply.text(
+            200,
+            '#EXTM3U\n#EXTINF:4,\nseg.m4s\n#EXT-X-ENDLIST\n',
+          );
+        }
+        if (request.uri.path == '/seg.m4s') {
+          return rejectSegment
+              ? const FakeReply.text(403, '')
+              : const FakeReply.text(200, 'ok');
+        }
+        return const FakeReply.text(404, '');
+      };
+
+      final fatalProxy = AllohaStreamProxy(
+        dio: dio,
+        connect: (_, _) =>
+            WebSocket.connect('ws://127.0.0.1:${fatalServer.port}'),
+      );
+      addTearDown(fatalProxy.close);
+
+      final links = await fatalProxy.open(
+        player: Uri.parse('https://player.stravers.live/?token=test'),
+        socket: Uri.parse('wss://player.stravers.live/socket'),
+        socketId: 'test',
+        guard: 'guard',
+        audioId: '3',
+        qualities: {
+          1080: [Uri.parse('https://primary.example/master.m3u8')],
+        },
+        subtitle: Uri.parse('https://primary.example/sub.vtt'),
+      );
+      final master = await fetch(Uri.parse(links.qualities[1080]!));
+      final segUri = Uri.parse(
+        links.qualities[1080]!,
+      ).resolve(master.body.split('\n')[2]);
+
+      rejectSegment = true;
+      expect((await fetch(segUri)).status, HttpStatus.gone);
+      expect(connectionAttempts, 2);
+
+      // Subsequent segment or playlist requests fail fast without reconnecting.
+      expect((await fetch(segUri)).status, HttpStatus.gone);
+      expect(
+        (await fetch(Uri.parse(links.qualities[1080]!))).status,
+        HttpStatus.gone,
+      );
+      expect(connectionAttempts, 2);
     },
   );
 }

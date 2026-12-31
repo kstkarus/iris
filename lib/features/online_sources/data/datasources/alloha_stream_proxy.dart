@@ -8,10 +8,10 @@ import 'package:dio/dio.dart';
 
 // Keep the player, WebSocket and signed media requests on the same browser profile.
 const allohaUserAgent =
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:159.0) '
-    'Gecko/20100101 Firefox/159.0';
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:138.0) '
+    'Gecko/20100101 Firefox/138.0';
 
-const allohaAcceptLanguage = 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7';
+const allohaAcceptLanguage = 'ru-RU,ru;q=0.8,en-US;q=0.5,en;q=0.3';
 
 typedef AllohaSocketConnect =
     Future<WebSocket> Function(Uri uri, Map<String, dynamic> headers);
@@ -97,7 +97,7 @@ class AllohaStreamProxy {
         HttpServer.bind(InternetAddress.loopbackIPv4, 0)..then((server) {
           server.listen(_serve);
         }));
-    final id = _randomHex(24);
+    final id = randomAllohaHex(24);
     final session = _Session(
       dio: _dio,
       connect: _connect,
@@ -106,6 +106,7 @@ class AllohaStreamProxy {
       socketId: socketId,
       guard: guard,
       audioId: audioId,
+      initialResolution: '${qualities.keys.first}',
       playlistTokens: playlistTokens
           .where((token) => token.isNotEmpty)
           .toList(growable: false),
@@ -124,13 +125,14 @@ class AllohaStreamProxy {
       Uri? playable;
       final unavailable = <int>{};
       for (final entry in qualities.entries) {
+        await session.selectResolution('${entry.key}');
         for (final uri in entry.value) {
           try {
             await session.check(uri);
             playable = uri;
             break;
           } on Object catch (error) {
-            if (session._edge == null) rethrow;
+            if (session._edge == null || session._terminated) rethrow;
             failure = error;
           }
         }
@@ -150,7 +152,7 @@ class AllohaStreamProxy {
             entry.value.firstOrNull;
         if (mirror != null) {
           links[entry.key] = session
-              .add(mirror, mirrors: entry.value)
+              .add(mirror, mirrors: entry.value, quality: entry.key)
               .toString();
         }
       }
@@ -181,6 +183,12 @@ class AllohaStreamProxy {
         request.response.statusCode = HttpStatus.notFound;
       } else {
         await session.serve(uri, request);
+      }
+    } on _AllohaSessionTerminated {
+      try {
+        request.response.statusCode = HttpStatus.gone;
+      } on Object {
+        // The client can disconnect after a response has started.
       }
     } catch (_) {
       try {
@@ -219,14 +227,17 @@ class _Session {
     required this.socketId,
     required this.guard,
     required this.audioId,
+    required String initialResolution,
     required this.playlistTokens,
     required int tokenWindowSeconds,
     required this.fingerprint,
     required this.allowed,
     required this.localBase,
-  }) : _windowMs = tokenWindowSeconds > 0 ? tokenWindowSeconds * 1000 : 0;
+  }) : _resolution = initialResolution,
+       _windowMs = tokenWindowSeconds > 0 ? tokenWindowSeconds * 1000 : 0;
 
   static const _heartbeatInterval = Duration(seconds: 30);
+  static const _resolutionSwitchTimeout = Duration(milliseconds: 500);
   static const _minRefreshMs = 30000;
   static const _refreshMarginMs = 30000;
   static const _windowRefreshRatio = 0.9;
@@ -245,12 +256,15 @@ class _Session {
   final Uri localBase;
   final resources = <String, Uri>{};
   final _resourceIds = <Uri, String>{};
+  final _resourceQualities = <Uri, int>{};
   final _alternatives = <Uri, Set<Uri>>{};
   final _preferredMirrors = <Uri, Uri>{};
   final _playlistParents =
       <Uri, Set<({Uri playlist, Uri source, String key})>>{};
   DateTime lastUsed = DateTime.now();
   WebSocket? _socket;
+  String _resolution;
+  String? _activeResolution;
   String? _edge;
   String? _playlistHash;
   int _playlistTokenCursor = 0;
@@ -259,16 +273,21 @@ class _Session {
   DateTime? _lastTokenAt;
   DateTime? _sessionStartedAt;
   Future<void>? _connecting;
+  Completer<void>? _pendingResolutionUpdate;
   Timer? _idle;
   Timer? _heartbeat;
   bool _closed = false;
+  bool _terminated = false;
 
-  Uri add(Uri uri, {List<Uri> mirrors = const []}) {
+  Uri add(Uri uri, {List<Uri> mirrors = const [], int? quality}) {
     if (!_allowed(uri, allowed)) {
       throw const FormatException('Invalid media URL.');
     }
     if (resources.length >= 10000) {
       throw const FormatException('Playlist is too large.');
+    }
+    if (quality != null) {
+      _resourceQualities[uri] = quality;
     }
     if (mirrors.isNotEmpty) {
       final alternatives = _alternatives.putIfAbsent(uri, () => <Uri>{});
@@ -276,6 +295,7 @@ class _Session {
         if (!_allowed(mirror, allowed)) {
           throw const FormatException('Invalid media URL.');
         }
+        if (quality != null) _resourceQualities[mirror] = quality;
         if (mirror != uri) alternatives.add(mirror);
       }
     }
@@ -292,6 +312,7 @@ class _Session {
 
   Future<void> ensureConnected() async {
     if (_closed) throw StateError('Alloha session closed.');
+    if (_terminated) throw const _AllohaSessionTerminated();
     lastUsed = DateTime.now();
     _idle?.cancel();
     _idle = Timer(const Duration(minutes: 3), () {
@@ -303,8 +324,43 @@ class _Session {
     ));
   }
 
+  Future<void> selectResolution(String resolution) async {
+    if (_closed) throw StateError('Alloha session closed.');
+    if (_terminated) throw const _AllohaSessionTerminated();
+    if (_resolution == resolution &&
+        _activeResolution == resolution &&
+        _edge != null) {
+      return;
+    }
+    _resolution = resolution;
+    await ensureConnected();
+    if (_activeResolution == resolution) return;
+    final ws = _socket;
+    if (ws == null) return;
+    _playlistHash = null;
+    if (_configUpdates > 0 && playlistTokens.isNotEmpty) {
+      _playlistTokenCursor++;
+    }
+    final updated = Completer<void>();
+    final previous = _pendingResolutionUpdate;
+    if (previous != null && !previous.isCompleted) previous.complete();
+    _pendingResolutionUpdate = updated;
+    _activeResolution = resolution;
+    _sendSocketEvent(ws, 'playback_start', currentTime: _elapsedSeconds());
+    try {
+      await updated.future.timeout(_resolutionSwitchTimeout);
+    } on TimeoutException {
+      // Match Alloha's 500ms quality-switch wait: continue if no reply arrives.
+    } finally {
+      if (identical(_pendingResolutionUpdate, updated)) {
+        _pendingResolutionUpdate = null;
+      }
+    }
+  }
+
   Future<void> _openSocket() async {
     await _disconnect();
+    if (_terminated) throw const _AllohaSessionTerminated();
     final now = DateTime.now().millisecondsSinceEpoch;
     final uri = socketUri.replace(
       queryParameters: {
@@ -324,8 +380,7 @@ class _Session {
       throw StateError('Alloha session closed.');
     }
     _socket = ws;
-    _sessionStartedAt = DateTime.now();
-    ws.pingInterval = const Duration(seconds: 20);
+    _sessionStartedAt ??= DateTime.now();
     final ready = Completer<void>();
     ws.listen(
       (message) {
@@ -354,6 +409,11 @@ class _Session {
             final ttlSec = rawTtl is num ? rawTtl.toInt() : 0;
             if (ttlSec > 0) _ttlMs = ttlSec * 1000;
             if (!ready.isCompleted) ready.complete();
+            final pending = _pendingResolutionUpdate;
+            if (pending != null && !pending.isCompleted) {
+              _pendingResolutionUpdate = null;
+              pending.complete();
+            }
           }
         } on Object {
           /* Ignore unrelated socket messages. */
@@ -363,17 +423,30 @@ class _Session {
         if (!ready.isCompleted) ready.completeError(error);
       },
       onDone: () {
+        final code = ws.closeCode;
+        // Server application close codes (e.g. 4005) reject this session
+        // permanently; retrying the same sid only triggers rate limits.
+        final fatal = code != null && code >= 4000 && code < 5000;
+        if (fatal) {
+          _terminated = true;
+          _idle?.cancel();
+        }
         if (identical(_socket, ws)) _clearSocketState();
         if (!ready.isCompleted) {
           ready.completeError(
-            FormatException(
-              'Alloha session closed (${ws.closeCode} ${ws.closeReason}).',
-            ),
+            fatal
+                ? _AllohaSessionTerminated(
+                    'Alloha session closed ($code ${ws.closeReason}).',
+                  )
+                : FormatException(
+                    'Alloha session closed ($code ${ws.closeReason}).',
+                  ),
           );
         }
       },
     );
-    _sendSocketEvent(ws, 'playback_start', currentTime: 0);
+    _activeResolution = _resolution;
+    _sendSocketEvent(ws, 'playback_start', currentTime: _elapsedSeconds());
     try {
       await ready.future.timeout(const Duration(seconds: 15));
     } catch (_) {
@@ -384,21 +457,25 @@ class _Session {
       if (_closed) throw StateError('Alloha session closed.');
       return;
     }
+    _sendSocketEvent(ws, 'resumed', currentTime: _elapsedSeconds());
     _heartbeat?.cancel();
     _heartbeat = Timer.periodic(_heartbeatInterval, (timer) {
       final active = _socket;
-      if (_closed || active == null || !identical(active, ws)) {
+      if (_closed || _terminated || active == null || !identical(active, ws)) {
         timer.cancel();
         return;
       }
-      final elapsed = _sessionStartedAt == null
-          ? 0
-          : DateTime.now().difference(_sessionStartedAt!).inSeconds;
+      final elapsed = _elapsedSeconds();
       _sendSocketEvent(active, 'playing', currentTime: elapsed);
       if (_needsTokenRefresh()) {
         _sendSocketEvent(active, 'playback_start', currentTime: elapsed);
       }
     });
+  }
+
+  int _elapsedSeconds() {
+    final started = _sessionStartedAt;
+    return started == null ? 0 : DateTime.now().difference(started).inSeconds;
   }
 
   void _sendSocketEvent(WebSocket ws, String type, {required int currentTime}) {
@@ -407,7 +484,7 @@ class _Session {
         jsonEncode({
           'type': type,
           'current_time': currentTime,
-          'resolution': '720',
+          'resolution': _resolution,
           'track_id': audioId,
           'speed': 1,
           'subtitle': -1,
@@ -449,11 +526,15 @@ class _Session {
     _heartbeat?.cancel();
     _heartbeat = null;
     _socket = null;
+    _activeResolution = null;
     _edge = null;
     _playlistHash = null;
     _ttlMs = 0;
     _configUpdates = 0;
     _lastTokenAt = null;
+    final pending = _pendingResolutionUpdate;
+    _pendingResolutionUpdate = null;
+    if (pending != null && !pending.isCompleted) pending.complete();
   }
 
   Future<void> _disconnect() async {
@@ -592,6 +673,8 @@ class _Session {
       if (matches.length == 1 && _allowed(matches.single, allowed)) {
         return matches.single;
       }
+    } on _AllohaSessionTerminated {
+      rethrow;
     } on Exception {
       if (!receivedResponse && _edge == null) rethrow;
     }
@@ -599,6 +682,10 @@ class _Session {
   }
 
   Future<void> serve(Uri uri, HttpRequest request) async {
+    final quality = _resourceQualities[uri];
+    if (quality != null) {
+      await selectResolution('$quality');
+    }
     final isPlaylist = _isPlaylist(uri);
     final candidates = isPlaylist
         ? _playlistCandidates(uri)
@@ -636,6 +723,8 @@ class _Session {
             ? HttpStatus.badGateway
             : status;
         await response.data?.stream.drain<void>();
+      } on _AllohaSessionTerminated {
+        rethrow;
       } on Exception {
         if (!receivedResponse && _edge == null) rethrow;
       }
@@ -769,7 +858,13 @@ bool _allowed(Uri uri, Set<String> hosts) {
       !host.endsWith('.internal');
 }
 
-String _randomHex(int bytes) {
+class _AllohaSessionTerminated extends FormatException {
+  const _AllohaSessionTerminated([
+    super.message = 'Alloha session terminated.',
+  ]);
+}
+
+String randomAllohaHex(int bytes) {
   final random = Random.secure();
   return List.generate(
     bytes,

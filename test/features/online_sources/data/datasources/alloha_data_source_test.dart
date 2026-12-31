@@ -148,11 +148,7 @@ void main() {
       {'User-Agent': allohaUserAgent},
     );
     addTearDown(socket.close);
-    expect(
-      await receivedAgent.future,
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:159.0) '
-      'Gecko/20100101 Firefox/159.0',
-    );
+    expect(await receivedAgent.future, allohaUserAgent);
     final echoed = socket.first;
     socket.add('ping');
     expect(await echoed, 'ping');
@@ -191,8 +187,13 @@ void main() {
       final socket = await WebSocketTransformer.upgrade(request);
       sockets.add(socket);
       socket.listen((message) {
-        starts.add(jsonDecode(message as String) as Map<String, dynamic>);
-        socket.add(jsonEncode({'type': 'config_update', 'edge_hash': 'edge'}));
+        final decoded = jsonDecode(message as String) as Map<String, dynamic>;
+        if (decoded['type'] == 'playback_start') {
+          starts.add(decoded);
+          socket.add(
+            jsonEncode({'type': 'config_update', 'edge_hash': 'edge'}),
+          );
+        }
       });
     });
     final fileList = {
@@ -351,7 +352,11 @@ void main() {
       return WebSocket.connect('ws://127.0.0.1:${socketServer.port}');
     }
 
-    final source = AllohaDataSource(dio: dio, connect: connect);
+    final source = AllohaDataSource(
+      dio: dio,
+      connect: connect,
+      generateFingerprint: () => expectedFingerprint,
+    );
     final client = HttpClient();
     addTearDown(() async {
       client.close(force: true);
@@ -531,7 +536,9 @@ void main() {
       socketServer.listen((request) async {
         final socket = await WebSocketTransformer.upgrade(request);
         sockets.add(socket);
-        socket.listen((_) {
+        socket.listen((message) {
+          final decoded = jsonDecode(message as String) as Map<String, dynamic>;
+          if (decoded['type'] != 'playback_start') return;
           socket.add(
             jsonEncode({
               'type': 'config_update',
@@ -653,6 +660,73 @@ void main() {
       );
       expect(controlsByPath['/seg.ts'], ['segment-edge-hash']);
       expect(controlsByPath['/sub.vtt'], ['segment-edge-hash']);
+    },
+  );
+
+  test(
+    'uses a fresh random 64-hex fingerprint per session and reports 429 when WS session is omitted',
+    () async {
+      final fileList = {
+        'type': 'movie',
+        'active': {'id': 42, 'id_translation': 79, 'translation': 'Субтитры'},
+      };
+      final page =
+          '<meta name="viewporti" content="abcdefghijklmnop">'
+          '<script src="/build/app.test.js"></script>'
+          "<script>const fileList = JSON.parse('${jsonEncode(fileList)}');</script>";
+      final guard = 'A' * 360;
+      final borthFingerprints = <String>[];
+      final dio = createVideoServerDio()
+        ..httpClientAdapter = FakeHttpAdapter((request) {
+          if (request.uri.path == '/build/app.test.js') {
+            return FakeReply.text(200, "'$guard'");
+          }
+          if (request.uri.path == '/bnsi/movies/42') {
+            final borth = request.headers['Borth'].toString();
+            borthFingerprints.add(borth.split('|').first);
+            return FakeReply(200, {
+              'pnr': null,
+              'pnk': null,
+              'hlsSource': [
+                {
+                  'label': '(Japanese) original',
+                  'audioId': 6,
+                  'quality': {'1080': 'https://cdn.example/master.m3u8'},
+                },
+              ],
+              'tracks': [
+                {
+                  'kind': 'captions',
+                  'language': 'rus',
+                  'src': 'https://cdn.example/sub.vtt',
+                  'default': true,
+                },
+              ],
+            });
+          }
+          return FakeReply.text(200, page);
+        });
+
+      final source = AllohaDataSource(dio: dio);
+      addTearDown(source.close);
+      for (var i = 0; i < 2; i++) {
+        await expectLater(
+          source.links(_player, videoId: 42),
+          throwsA(
+            isA<RemoteResponseException>().having(
+              (error) => error.statusCode,
+              'statusCode',
+              429,
+            ),
+          ),
+        );
+      }
+      expect(borthFingerprints, hasLength(2));
+      expect(
+        borthFingerprints,
+        everyElement(matches(RegExp(r'^[0-9a-f]{64}$'))),
+      );
+      expect(borthFingerprints[0], isNot(borthFingerprints[1]));
     },
   );
 }

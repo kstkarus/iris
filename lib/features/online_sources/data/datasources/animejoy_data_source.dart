@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 
 import 'package:dio/dio.dart';
 import 'package:html/dom.dart' as dom;
@@ -416,6 +417,11 @@ Future<List<AnimejoyEpisodeDto>> _parseEpisodes(
           error: null as Object?,
         );
       } on Object catch (error) {
+        developer.log(
+          'Alloha episodes failed for ${embed.url}.',
+          name: 'iris.online.animejoy',
+          error: error,
+        );
         return (embed: embed, data: null, error: error);
       }
     }),
@@ -450,6 +456,11 @@ Future<List<AnimejoyEpisodeDto>> _parseEpisodes(
           error: null as Object?,
         );
       } on Object catch (error) {
+        developer.log(
+          'Kodik episodes failed for ${embed.url}.',
+          name: 'iris.online.animejoy',
+          error: error,
+        );
         return (embed: embed, data: null, error: error);
       }
     }),

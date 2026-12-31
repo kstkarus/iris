@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:html/parser.dart' show parse;
 
@@ -19,14 +18,21 @@ typedef AllohaEpisodes = ({
 });
 
 class AllohaDataSource {
-  AllohaDataSource({required Dio dio, AllohaSocketConnect? connect})
-    : _dio = dio,
-      _proxy = AllohaStreamProxy(dio: dio, connect: connect);
+  AllohaDataSource({
+    required Dio dio,
+    AllohaSocketConnect? connect,
+    String Function()? generateFingerprint,
+  }) : _dio = dio,
+       _proxy = AllohaStreamProxy(dio: dio, connect: connect),
+       _generateFingerprint = generateFingerprint ?? _defaultAllohaFingerprint;
 
   final Dio _dio;
   final AllohaStreamProxy _proxy;
+  final String Function() _generateFingerprint;
   final _guards = <String, String>{};
   static const _maxCachedGuards = 16;
+
+  static String _defaultAllohaFingerprint() => randomAllohaHex(32);
 
   Future<AllohaEpisodes?> episodes(String playerUrl) async {
     final uri = Uri.tryParse(playerUrl);
@@ -140,7 +146,7 @@ class AllohaDataSource {
     }
     final guard = await _readGuard(appUri, referer: player.toString());
     final pageParams = _parseUserParams(html);
-    final fingerprint = sha256.convert(utf8.encode('fingerprint-alloha'));
+    final fingerprint = _generateFingerprint();
     final Response<String> response;
     try {
       response = await _dio.postUri<String>(
@@ -235,7 +241,9 @@ class AllohaDataSource {
       }
     }
     final subtitleUri = _parseAllohaUri(jsonString(subtitle?['src']));
-    final socket = Uri.tryParse(jsonString(data['pnr']));
+    final rawSocket = jsonString(data['pnr']).trim();
+    final socket = rawSocket.isEmpty ? null : Uri.tryParse(rawSocket);
+    final socketId = jsonString(data['pnk']).trim();
     final audioId = source?['audioId']?.toString() ?? '';
     final playlistTokens = <String>[
       if (data['pnc'] is List)
@@ -243,12 +251,15 @@ class AllohaDataSource {
           if (item is String && item.trim().isNotEmpty) item.trim(),
     ];
     final tokenWindowSeconds = jsonIntOrNull(data['pnw']) ?? 0;
-    if (qualities.isEmpty ||
-        subtitleUri == null ||
-        socket == null ||
-        audioId.isEmpty) {
+    if (qualities.isEmpty || subtitleUri == null || audioId.isEmpty) {
       throw const RemoteResponseException(
         'Alloha Japanese audio or Russian subtitles are unavailable.',
+      );
+    }
+    if (socket == null || socketId.isEmpty) {
+      throw const RemoteResponseException(
+        'Alloha video session was not issued.',
+        statusCode: 429,
       );
     }
     final ({Map<int, String> qualities, String subtitle}) result;
@@ -256,12 +267,12 @@ class AllohaDataSource {
       result = await _proxy.open(
         player: player,
         socket: socket,
-        socketId: jsonString(data['pnk']),
+        socketId: socketId,
         guard: guard,
         audioId: audioId,
         playlistTokens: playlistTokens,
         tokenWindowSeconds: tokenWindowSeconds,
-        fingerprint: '$fingerprint',
+        fingerprint: fingerprint,
         qualities: qualities,
         subtitle: subtitleUri.replace(
           query: [
