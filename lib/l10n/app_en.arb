@@ -138,6 +138,10 @@
   "watchSourcesTorrentsSection": "Torrents",
   "watchSourcesOnlineLoading": "Looking for online sources",
   "watchSourcesOnlineLoadError": "Online sources did not respond.",
+  "watchSourcesOnlineNetworkError": "Couldn’t connect to online sources. Check your network or VPN.",
+  "watchSourcesOnlineTimeoutError": "Online sources took too long to respond.",
+  "watchSourcesOnlineBlockedError": "Online sources refused the request. Try changing your VPN.",
+  "watchSourcesOnlineServerError": "Online sources are temporarily unavailable.",
   "onlineQualityTitle": "Quality",
   "onlineQualityAuto": "Auto",
   "onlineQualityHeight": "{height}p",
@@ -171,6 +175,7 @@
   "playerSourcePreparing": "Preparing torrent files",
   "playerSourceUnsupported": "Unsupported source.",
   "playerSourceUnableToPrepare": "Couldn’t open this source.",
+  "playerSourceUnavailable": "This release is no longer available on the server.",
   "playerSourceEpisodesTitle": "Choose an episode",
   "playerSourceEpisodesPreparing": "Loading episodes",
   "playerEpisodeMinutes": "{minutes} min",
@@ -183,7 +188,25 @@
   },
   "playerPreparing": "Preparing video",
   "playerBuffering": "Buffering",
+  "playerSwitchingBackupServer": "Switching to backup server",
   "playerWaitNoPeers": "No peers yet",
+  "playerWaitSlowGeneric": "Server is responding slowly",
+  "playerWaitSlowServer": "{server} is responding slowly",
+  "@playerWaitSlowServer": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "playerWaitSlowServerSwitchHint": "{server} is responding slowly. You can switch server in Settings.",
+  "@playerWaitSlowServerSwitchHint": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
   "playerWaitPeers": "{count, plural, =1{1 peer} other{{count} peers}}",
   "@playerWaitPeers": {
     "placeholders": {
@@ -234,6 +257,12 @@
   },
   "playerUnableToStart": "Unable to start playback.",
   "playerEpisodeNotFound": "Episode not found in this release.",
+  "playerErrorNetwork": "Couldn’t connect to the video server. Check your network or VPN.",
+  "playerErrorTimeout": "The video server took too long to respond.",
+  "playerErrorBlocked": "The video server refused access. Try another server or VPN.",
+  "playerErrorServer": "The video server is temporarily unavailable.",
+  "playerErrorNoStreams": "No video streams are available for this episode right now.",
+  "playerErrorUnsupportedFormat": "Couldn’t recognize the video stream.",
   "playerChooseEpisodeButton": "Choose episode",
   "playerUnableToPrepareFirstFrame": "Couldn’t display video.",
   "playerAudioTracksTitle": "Audio",

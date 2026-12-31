@@ -3,6 +3,7 @@ import 'package:iris/features/downloads/domain/entities/download_item.dart';
 import 'package:iris/features/downloads/domain/entities/prepared_download_source.dart';
 import 'package:iris/features/player/domain/entities/player_video_file.dart';
 import 'package:iris/features/player/domain/player_continue_target.dart';
+import 'package:iris/shared/network/remote_failure_reason.dart';
 import 'package:iris/shared/utils/equality.dart';
 
 sealed class PlayerSourceState {
@@ -131,9 +132,10 @@ final class PlayerSourceReady extends PlayerSourceState {
 enum PlayerSourceFailureType { unsupportedSource, unableToPrepare }
 
 final class PlayerSourceFailure extends PlayerSourceState {
-  const PlayerSourceFailure(this.type);
+  const PlayerSourceFailure(this.type, {this.reason});
 
   final PlayerSourceFailureType type;
+  final RemoteFailureReason? reason;
 
   @override
   bool operator ==(Object other) {
@@ -141,9 +143,11 @@ final class PlayerSourceFailure extends PlayerSourceState {
       return true;
     }
 
-    return other is PlayerSourceFailure && other.type == type;
+    return other is PlayerSourceFailure &&
+        other.type == type &&
+        other.reason == reason;
   }
 
   @override
-  int get hashCode => type.hashCode;
+  int get hashCode => Object.hash(type, reason);
 }

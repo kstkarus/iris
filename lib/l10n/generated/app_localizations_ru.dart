@@ -315,6 +315,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get watchSourcesOnlineLoadError => 'Онлайн-источники не ответили.';
 
   @override
+  String get watchSourcesOnlineNetworkError =>
+      'Не удалось подключиться к онлайн-источникам. Проверьте сеть или VPN.';
+
+  @override
+  String get watchSourcesOnlineTimeoutError =>
+      'Онлайн-источники слишком долго не отвечали.';
+
+  @override
+  String get watchSourcesOnlineBlockedError =>
+      'Онлайн-источники отклонили запрос. Попробуйте сменить VPN.';
+
+  @override
+  String get watchSourcesOnlineServerError =>
+      'Онлайн-источники временно недоступны.';
+
+  @override
   String get onlineQualityTitle => 'Качество';
 
   @override
@@ -373,6 +389,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get playerSourceUnableToPrepare => 'Не удалось открыть источник.';
 
   @override
+  String get playerSourceUnavailable =>
+      'Этот релиз больше недоступен на сервере.';
+
+  @override
   String get playerSourceEpisodesTitle => 'Выбор серии';
 
   @override
@@ -390,7 +410,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String get playerBuffering => 'Буферизация';
 
   @override
+  String get playerSwitchingBackupServer => 'Переключение на запасной сервер';
+
+  @override
   String get playerWaitNoPeers => 'Пиров пока нет';
+
+  @override
+  String get playerWaitSlowGeneric => 'Сервер отвечает медленно';
+
+  @override
+  String playerWaitSlowServer(String server) {
+    return 'Сервер $server отвечает медленно';
+  }
+
+  @override
+  String playerWaitSlowServerSwitchHint(String server) {
+    return 'Сервер $server отвечает медленно. Можно сменить сервер в настройках.';
+  }
 
   @override
   String playerWaitPeers(int count) {
@@ -435,6 +471,28 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get playerEpisodeNotFound => 'Серия не найдена в этом релизе.';
+
+  @override
+  String get playerErrorNetwork =>
+      'Не удалось подключиться к видеосерверу. Проверьте сеть или VPN.';
+
+  @override
+  String get playerErrorTimeout => 'Видеосервер слишком долго не отвечал.';
+
+  @override
+  String get playerErrorBlocked =>
+      'Видеосервер отклонил доступ. Попробуйте другой сервер или VPN.';
+
+  @override
+  String get playerErrorServer => 'Видеосервер временно недоступен.';
+
+  @override
+  String get playerErrorNoStreams =>
+      'Для этой серии сейчас нет доступных видеопотоков.';
+
+  @override
+  String get playerErrorUnsupportedFormat =>
+      'Не удалось распознать видеопоток.';
 
   @override
   String get playerChooseEpisodeButton => 'Выбрать серию';

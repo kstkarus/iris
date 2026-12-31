@@ -1,4 +1,5 @@
 import 'package:iris/features/online_sources/domain/entities/online_release.dart';
+import 'package:iris/shared/network/remote_failure_reason.dart';
 import 'package:iris/shared/utils/equality.dart';
 
 sealed class OnlineReleasesState {
@@ -45,11 +46,14 @@ final class OnlineReleasesEmpty extends OnlineReleasesState {
 }
 
 final class OnlineReleasesFailure extends OnlineReleasesState {
-  const OnlineReleasesFailure();
+  const OnlineReleasesFailure({this.reason = RemoteFailureReason.unknown});
+
+  final RemoteFailureReason reason;
 
   @override
-  bool operator ==(Object other) => other is OnlineReleasesFailure;
+  bool operator ==(Object other) =>
+      other is OnlineReleasesFailure && other.reason == reason;
 
   @override
-  int get hashCode => runtimeType.hashCode;
+  int get hashCode => reason.hashCode;
 }

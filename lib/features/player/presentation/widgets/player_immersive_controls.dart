@@ -81,6 +81,7 @@ class PlayerImmersiveControls extends StatefulWidget {
     required this.video,
     required this.statsPanel,
     this.startupLabel,
+    this.slowWaitHint,
     this.failure,
     required this.fullscreen,
     required this.onToggleFullscreen,
@@ -119,6 +120,9 @@ class PlayerImmersiveControls extends StatefulWidget {
   /// While the stream starts: what it waits for. A spinner takes the play
   /// button's place meanwhile.
   final String? startupLabel;
+
+  /// Optional muted note shown beneath [startupLabel] if startup takes long.
+  final String? slowWaitHint;
 
   /// Shown above the controls when playback failed, in place of the tap layer
   /// and the spinner. The centre buttons go too: they would drive a player
@@ -712,6 +716,7 @@ class _PlayerImmersiveControlsState extends State<PlayerImmersiveControls> {
             engine: widget.engine,
             color: accent,
             startupLabel: widget.startupLabel,
+            slowWaitHint: widget.slowWaitHint,
             playBox: metrics.playBox,
           ),
         ],

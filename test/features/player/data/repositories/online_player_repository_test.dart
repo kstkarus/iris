@@ -12,6 +12,7 @@ import 'package:iris/features/player/domain/entities/player_launch_update.dart';
 import 'package:iris/features/player/domain/entities/player_session.dart';
 import 'package:iris/features/player/domain/entities/player_video_file.dart';
 import 'package:iris/features/player/domain/repositories/player_repository.dart';
+import 'package:iris/shared/network/network_exceptions.dart';
 import 'package:iris/shared/torrent/preparation_cancelled_exception.dart';
 
 import '../../../../helpers/memory_online_quality_preferences.dart';
@@ -347,7 +348,9 @@ void main() {
         .startPlayback(sessionId: _link, fileIndex: 1)
         .toList();
 
-    expect(updates, const [PlayerLaunchFailureUpdate()]);
+    expect(updates, const [
+      PlayerLaunchFailureUpdate(reason: PlayerLaunchFailureReason.noStreams),
+    ]);
   });
 
   test('fails to start when the server does not answer', () async {
@@ -365,8 +368,46 @@ void main() {
         .startPlayback(sessionId: _link, fileIndex: 5)
         .toList();
 
-    expect(updates, const [PlayerLaunchFailureUpdate()]);
+    expect(updates, const [
+      PlayerLaunchFailureUpdate(
+        reason: PlayerLaunchFailureReason.episodeNotFound,
+      ),
+    ]);
     expect(sources.resolved, isEmpty);
+  });
+
+  test('classifies remote errors into typed launch failure reasons', () async {
+    final cases = <(Object, PlayerLaunchFailureReason)>[
+      (
+        const NetworkRequestException('offline'),
+        PlayerLaunchFailureReason.network,
+      ),
+      (
+        const NetworkRequestException('slow', isTimeout: true),
+        PlayerLaunchFailureReason.timeout,
+      ),
+      (
+        const RemoteResponseException('denied', statusCode: 403),
+        PlayerLaunchFailureReason.blocked,
+      ),
+      (
+        const RemoteResponseException('bad gateway', statusCode: 502),
+        PlayerLaunchFailureReason.serverError,
+      ),
+      (
+        const ResourceNotFoundException('deleted'),
+        PlayerLaunchFailureReason.noStreams,
+      ),
+    ];
+
+    for (final (error, expected) in cases) {
+      sources.resolveError = error;
+      final updates = await repository
+          .startPlayback(sessionId: _link, fileIndex: 1)
+          .toList();
+      expect(updates, [PlayerLaunchFailureUpdate(reason: expected)]);
+    }
+    sources.resolveError = null;
   });
 
   test('asks for the release again after the session ends', () async {
@@ -590,6 +631,7 @@ class _FakeOnlineSources implements OnlineSourcesRepository {
   final fetched = <(OnlineProvider, String)>[];
   final resolved = <String>[];
   bool failResolve = false;
+  Object? resolveError;
   List<OnlineStream> streams = const [
     OnlineStream(
       url: 'https://cdn.example.test/e1/1080.m3u8',
@@ -622,6 +664,7 @@ class _FakeOnlineSources implements OnlineSourcesRepository {
     required String episodeId,
   }) async {
     resolved.add(episodeId);
+    if (resolveError != null) throw resolveError!;
     if (failResolve) throw StateError('offline');
     return pendingStreams?.future ?? streams;
   }

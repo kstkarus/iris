@@ -477,6 +477,7 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
           ? _buildFailure(context, l10n, compact: true)
           : failure,
       startupLabel: _playerStartupLabel(l10n, engine),
+      slowWaitHint: _playerSlowWaitHint(l10n, engine),
       statsPanel: _buildStatsPanel(),
       fullscreen: _windowFullscreen,
       onToggleFullscreen: _toggleWindowFullscreen,
@@ -539,10 +540,10 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
     bool compact = false,
   }) {
     final engine = widget.engine;
-    final errorMessage =
-        engine.startupState.failure == PlayerEngineFailure.firstFrameTimeout
-        ? l10n.playerUnableToPrepareFirstFrame
-        : l10n.playerUnableToStart;
+    final errorMessage = _playerEngineFailureMessage(
+      l10n,
+      engine.startupState.failure,
+    );
     if (compact) {
       return Positioned(
         top: 52,
@@ -715,14 +716,51 @@ String? _playerStartupLabel(
   final state = engine.startupState;
   return switch (state.phase) {
     PlayerEnginePhase.failed => null,
-    PlayerEnginePhase.openingSource => l10n.playerPreparing,
-    PlayerEnginePhase.waitingForFirstFrame => l10n.playerBuffering,
+    PlayerEnginePhase.openingSource =>
+      state.failingOver
+          ? l10n.playerSwitchingBackupServer
+          : l10n.playerPreparing,
+    PlayerEnginePhase.waitingForFirstFrame =>
+      state.failingOver
+          ? l10n.playerSwitchingBackupServer
+          : l10n.playerBuffering,
     // Ready can come from the file's header alone; the stream may take
     // seconds more to show a picture, and a black screen would hide it.
     PlayerEnginePhase.ready =>
       engine.reconfiguring || !state.firstFrameRendered
           ? l10n.playerBuffering
           : null,
+  };
+}
+
+String? _playerSlowWaitHint(
+  AppLocalizations l10n,
+  MediaKitPlayerEngine engine,
+) {
+  if (engine.startupState.phase == PlayerEnginePhase.failed) return null;
+  final server = engine.activeServer;
+  if (server != null && server.isNotEmpty) {
+    return engine.streamServer.value != null
+        ? l10n.playerWaitSlowServerSwitchHint(server)
+        : l10n.playerWaitSlowServer(server);
+  }
+  return engine.isOnlineSession ? l10n.playerWaitSlowGeneric : null;
+}
+
+String _playerEngineFailureMessage(
+  AppLocalizations l10n,
+  PlayerEngineFailure failure,
+) {
+  return switch (failure) {
+    PlayerEngineFailure.firstFrameTimeout =>
+      l10n.playerUnableToPrepareFirstFrame,
+    PlayerEngineFailure.network => l10n.playerErrorNetwork,
+    PlayerEngineFailure.timeout => l10n.playerErrorTimeout,
+    PlayerEngineFailure.blocked => l10n.playerErrorBlocked,
+    PlayerEngineFailure.serverError => l10n.playerErrorServer,
+    PlayerEngineFailure.streamUnavailable => l10n.playerErrorNoStreams,
+    PlayerEngineFailure.unsupportedFormat => l10n.playerErrorUnsupportedFormat,
+    PlayerEngineFailure.generic => l10n.playerUnableToStart,
   };
 }
 

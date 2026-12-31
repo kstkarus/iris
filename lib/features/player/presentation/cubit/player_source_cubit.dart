@@ -15,6 +15,7 @@ import 'package:iris/features/player/domain/entities/player_video_file.dart';
 import 'package:iris/features/player/domain/repositories/player_repository.dart';
 import 'package:iris/features/player/presentation/cubit/player_source_state.dart';
 import 'package:iris/features/player/presentation/models/anime_player_source_args.dart';
+import 'package:iris/shared/network/remote_failure_reason.dart';
 import 'package:iris/shared/torrent/preparation_cancelled_exception.dart';
 import 'package:iris/shared/torrent/video_file_extensions.dart';
 
@@ -120,8 +121,12 @@ class PlayerSourceCubit extends Cubit<PlayerSourceState> {
     } on Object catch (error, stackTrace) {
       if (!preparation.isCompleted) {
         _log('Unable to prepare release.', error, stackTrace);
+        final reason = classifyRemoteError(error);
         emit(
-          const PlayerSourceFailure(PlayerSourceFailureType.unableToPrepare),
+          PlayerSourceFailure(
+            PlayerSourceFailureType.unableToPrepare,
+            reason: reason == RemoteFailureReason.unknown ? null : reason,
+          ),
         );
       }
     } finally {

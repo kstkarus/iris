@@ -679,7 +679,7 @@ void main() {
       ..nativeProperties['idle-active'] = 'yes';
     await tester.pump(const Duration(seconds: 3));
 
-    expect(find.text('Unable to start playback.'), findsOneWidget);
+    expect(find.text('Couldn’t recognize the video stream.'), findsOneWidget);
     expect(platformPlayer.pauseCount, 1);
   });
 
@@ -687,7 +687,12 @@ void main() {
     tester,
   ) async {
     final platformPlayer = await _failMidStream(tester);
-    expect(find.text('Unable to start playback.'), findsOneWidget);
+    expect(
+      find.text(
+        'Couldn’t connect to the video server. Check your network or VPN.',
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Try again'));
     await tester.pump();
@@ -711,7 +716,12 @@ void main() {
     final reopened = platformPlayer.lastOpened! as Media;
     expect(reopened.uri, _renewedUrl);
     expect(reopened.start, const Duration(minutes: 2));
-    expect(find.text('Unable to start playback.'), findsNothing);
+    expect(
+      find.text(
+        'Couldn’t connect to the video server. Check your network or VPN.',
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('a dropped file whose link is not renewed shows the failure', (
@@ -723,7 +733,12 @@ void main() {
 
     expect(repository.renewedSessions, hasLength(1));
     expect(platformPlayer.openCount, 1);
-    expect(find.text('Unable to start playback.'), findsOneWidget);
+    expect(
+      find.text(
+        'Couldn’t connect to the video server. Check your network or VPN.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a file that never played is not renewed on its own', (
@@ -746,11 +761,15 @@ void main() {
 
     platformPlayer
       ..emitError('HTTP error 403 Forbidden')
+      ..emitError('Failed to open https://video.example/1.m3u8')
       ..nativeProperties['idle-active'] = 'yes';
     await tester.pump(const Duration(seconds: 3));
 
     expect(repository.renewedSessions, isEmpty);
-    expect(find.text('Unable to start playback.'), findsOneWidget);
+    expect(
+      find.text('The video server refused access. Try another server or VPN.'),
+      findsOneWidget,
+    );
 
     // Retry, though, asks for a fresh link.
     await tester.tap(find.text('Try again'));
@@ -775,7 +794,10 @@ void main() {
     }
 
     expect(renewals, 3);
-    expect(find.text('Unable to start playback.'), findsOneWidget);
+    expect(
+      find.text('The video server refused access. Try another server or VPN.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an online episode offers its qualities in the settings and '
@@ -1597,6 +1619,7 @@ void main() {
       );
       expect(platformPlayer.openCount, 2);
       expect((platformPlayer.lastOpened! as Media).uri, kodikSession.streamUrl);
+      expect(find.text('Switching to backup server'), findsOneWidget);
 
       // Backup server also drops on startup: stop and show error without looping.
       platformPlayer
@@ -1607,6 +1630,37 @@ void main() {
       expect(repository.renewRequests, hasLength(1));
       expect(platformPlayer.openCount, 2);
       expect(find.text('Unable to start playback.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'slow online startup shows a server hint after 10 s with Settings prompt '
+    'when multiple servers exist',
+    (tester) async {
+      const aksorSession = PlayerSession(
+        sessionId: 'online:yummy_anime/10661:AniDUB',
+        streamUrl: 'https://aksor.example/1080.mpd',
+        qualities: [1080, 720],
+        quality: 1080,
+        servers: ['Aksor', 'Kodik'],
+        server: 'Aksor',
+      );
+      await tester.pumpWidget(
+        _wrapViewport(
+          firstFrameFuture: Completer<void>().future,
+          session: aksorSession,
+        ),
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('player_wait_slow_hint')), findsNothing);
+
+      await tester.pump(const Duration(seconds: 10));
+      expect(
+        find.text(
+          'Aksor is responding slowly. You can switch server in Settings.',
+        ),
+        findsOneWidget,
+      );
     },
   );
 
@@ -5404,7 +5458,12 @@ void main() {
           ..nativeProperties['idle-active'] = 'yes';
         await tester.pump(const Duration(seconds: 3));
 
-        expect(find.text('Unable to start playback.'), findsOneWidget);
+        expect(
+          find.text(
+            'Couldn’t connect to the video server. Check your network or VPN.',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Playing in picture in picture'), findsNothing);
         expect(find.byKey(const Key('player_back_button')), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -6125,7 +6184,7 @@ void main() {
         ..nativeProperties['idle-active'] = 'yes';
       await tester.pump(const Duration(seconds: 3));
 
-      expect(find.text('Unable to start playback.'), findsOneWidget);
+      expect(find.text('Couldn’t recognize the video stream.'), findsOneWidget);
       final compactError = tester.widget<Text>(
         find.byKey(const Key('player_picture_in_picture_failure')),
       );
@@ -6158,7 +6217,7 @@ void main() {
       );
       await tester.pump();
       expect(window.restores, 1);
-      expect(find.text('Unable to start playback.'), findsOneWidget);
+      expect(find.text('Couldn’t recognize the video stream.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

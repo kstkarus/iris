@@ -38,7 +38,10 @@ class AksorDataSource {
       throw const ResourceNotFoundException('Aksor has no such video.');
     }
     if (status < 200 || status >= 300) {
-      throw RemoteResponseException('Aksor answered $status.');
+      throw RemoteResponseException(
+        'Aksor answered $status.',
+        statusCode: status,
+      );
     }
     return parseAksorLinks(response.data ?? '');
   }

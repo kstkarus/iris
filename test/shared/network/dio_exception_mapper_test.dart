@@ -11,17 +11,22 @@ void main() {
       DioExceptionType.sendTimeout,
       DioExceptionType.receiveTimeout,
       DioExceptionType.transformTimeout,
-      DioExceptionType.connectionError,
     ]) {
       expect(
         mapDioException(_error(type, message: 'slow link')),
-        isA<NetworkRequestException>().having(
-          (exception) => exception.message,
-          'message',
-          'slow link',
-        ),
+        isA<NetworkRequestException>()
+            .having((exception) => exception.message, 'message', 'slow link')
+            .having((exception) => exception.isTimeout, 'isTimeout', isTrue),
       );
     }
+    expect(
+      mapDioException(
+        _error(DioExceptionType.connectionError, message: 'offline'),
+      ),
+      isA<NetworkRequestException>()
+          .having((exception) => exception.message, 'message', 'offline')
+          .having((exception) => exception.isTimeout, 'isTimeout', isFalse),
+    );
   });
 
   test('maps a bad response to a remote failure with its status code', () {

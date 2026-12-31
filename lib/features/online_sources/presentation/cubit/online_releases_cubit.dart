@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:iris/features/online_sources/domain/entities/online_release.dart';
 import 'package:iris/features/online_sources/domain/repositories/online_releases_search.dart';
 import 'package:iris/features/online_sources/presentation/cubit/online_releases_state.dart';
+import 'package:iris/shared/network/remote_failure_reason.dart';
 
 /// The anime's releases on video servers, looked up next to its torrents
 /// and shown as each server answers.
@@ -45,9 +46,9 @@ class OnlineReleasesCubit extends Cubit<OnlineReleasesState> {
               : OnlineReleasesLoaded(found),
         );
       }
-    } on Object {
+    } on Object catch (error) {
       if (!isClosed && identical(_activeSearch, active)) {
-        emit(const OnlineReleasesFailure());
+        emit(OnlineReleasesFailure(reason: classifyRemoteError(error)));
       }
     } finally {
       if (identical(_activeSearch, active)) _activeSearch = null;

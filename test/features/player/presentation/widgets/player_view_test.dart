@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:iris/features/player/domain/entities/anime_player_source.dart';
 import 'package:iris/features/player/domain/entities/player_launch_update.dart';
 import 'package:iris/features/player/domain/entities/player_session.dart';
 import 'package:iris/features/player/presentation/cubit/player_cubit.dart';
 import 'package:iris/features/player/presentation/cubit/player_state.dart';
 import 'package:iris/features/player/presentation/widgets/player_view.dart';
 import 'package:iris/features/player/presentation/widgets/player_viewport_factory.dart';
+import 'package:iris/features/player/presentation/widgets/player_wait_indicator.dart';
 
 import '../../../../helpers/test_app.dart';
 import '../../player_test_doubles.dart';
@@ -138,6 +140,59 @@ void main() {
     await tester.pumpWidget(_wrap(cubit: cubit, input: PlayerInputMode.touch));
 
     expect(find.text('input: touch'), findsOneWidget);
+  });
+
+  testWidgets('shows specific failure messages for typed launch failures', (
+    tester,
+  ) async {
+    final cases = <(PlayerLaunchFailureReason, String)>[
+      (
+        PlayerLaunchFailureReason.blocked,
+        'The video server refused access. Try another server or VPN.',
+      ),
+      (
+        PlayerLaunchFailureReason.timeout,
+        'The video server took too long to respond.',
+      ),
+      (
+        PlayerLaunchFailureReason.noStreams,
+        'No video streams are available for this episode right now.',
+      ),
+    ];
+
+    for (final (reason, expected) in cases) {
+      final cubit = FakePlayerCubit(
+        PlayerFailure(reason: reason),
+        source: fmaPlayerSource,
+      );
+      await tester.pumpWidget(_wrap(cubit: cubit));
+      expect(find.text(expected), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+    }
+  });
+
+  testWidgets('shows a slow-server hint while an online episode prepares', (
+    tester,
+  ) async {
+    const onlineSource = AnimePlayerSource(
+      animeId: '5114',
+      animeTitle: 'Fullmetal Alchemist',
+      sourceTitle: 'AniLibria',
+      sessionId: 'release',
+      fileIndex: 1,
+      fileName: 'Episode 1',
+      magnet: 'online:anilibria/9542',
+    );
+    final cubit = FakePlayerCubit(
+      const PlayerPreparing(),
+      source: onlineSource,
+    );
+
+    await tester.pumpWidget(_wrap(cubit: cubit));
+    expect(find.text('Server is responding slowly'), findsNothing);
+
+    await tester.pump(PlayerWaitLabel.slowHintDelay);
+    expect(find.text('Server is responding slowly'), findsOneWidget);
   });
 }
 

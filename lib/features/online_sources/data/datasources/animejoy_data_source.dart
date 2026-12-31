@@ -272,7 +272,10 @@ class AnimejoyDataSource {
       throw ResourceNotFoundException(notFoundMessage);
     }
     if (status < 200 || status >= 300) {
-      throw RemoteResponseException('Animejoy answered $status.');
+      throw RemoteResponseException(
+        'Animejoy answered $status.',
+        statusCode: status,
+      );
     }
     return response.data ?? '';
   }

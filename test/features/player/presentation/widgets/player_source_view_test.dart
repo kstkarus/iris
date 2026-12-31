@@ -8,6 +8,7 @@ import 'package:iris/features/player/domain/entities/player_video_file.dart';
 import 'package:iris/features/player/presentation/cubit/player_source_cubit.dart';
 import 'package:iris/features/player/presentation/cubit/player_source_state.dart';
 import 'package:iris/features/player/presentation/widgets/player_source_view.dart';
+import 'package:iris/shared/network/remote_failure_reason.dart';
 import 'package:iris/features/player/presentation/widgets/player_episode_grid.dart';
 import 'package:iris/features/player/presentation/widgets/player_episodes_list.dart';
 import 'package:iris/features/settings/domain/entities/app_settings.dart';
@@ -309,6 +310,24 @@ void main() {
     await tester.pumpWidget(_wrap(cubit: cubit));
 
     expect(find.text('Unsupported source.'), findsOneWidget);
+  });
+
+  testWidgets('shows specific remote failure reasons for episode lists', (
+    tester,
+  ) async {
+    final cubit = FakePlayerSourceCubit(
+      const PlayerSourceFailure(
+        PlayerSourceFailureType.unableToPrepare,
+        reason: RemoteFailureReason.timeout,
+      ),
+    );
+
+    await tester.pumpWidget(_wrap(cubit: cubit));
+
+    expect(
+      find.text('The video server took too long to respond.'),
+      findsOneWidget,
+    );
   });
   testWidgets(
     'shows Tenrai titles and filler/recap tags on rows and the continue card',

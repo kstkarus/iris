@@ -7,12 +7,14 @@ class _BufferingSpinner extends StatelessWidget {
     required this.engine,
     required this.color,
     required this.startupLabel,
+    required this.slowWaitHint,
     required this.playBox,
   });
 
   final MediaKitPlayerEngine engine;
   final Color color;
   final String? startupLabel;
+  final String? slowWaitHint;
 
   /// The play button's size, whose place the spinner takes.
   final double playBox;
@@ -62,6 +64,7 @@ class _BufferingSpinner extends StatelessWidget {
                     child: PlayerWaitLabel(
                       label: label,
                       stats: engine.playbackStats,
+                      slowHint: slowWaitHint,
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: Colors.white,
                       ),

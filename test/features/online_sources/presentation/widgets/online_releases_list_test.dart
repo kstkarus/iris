@@ -12,6 +12,7 @@ import 'package:iris/features/online_sources/domain/entities/online_release.dart
 import 'package:iris/features/online_sources/domain/repositories/online_releases_search.dart';
 import 'package:iris/features/online_sources/presentation/cubit/online_releases_cubit.dart';
 import 'package:iris/features/online_sources/presentation/widgets/online_releases_list.dart';
+import 'package:iris/shared/network/network_exceptions.dart';
 
 import '../../../../helpers/fake_watch_progress_repository.dart';
 import '../../../../helpers/test_app.dart';
@@ -148,6 +149,24 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('shows a specific reason when online sources fail', (
+    tester,
+  ) async {
+    final search = _StreamingOnlineSources();
+    await _pumpList(tester, search);
+
+    search.answers.addError(
+      const RemoteResponseException('forbidden', statusCode: 403),
+    );
+    await search.answers.close();
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Online sources refused the request. Try changing your VPN.'),
+      findsOneWidget,
+    );
+  });
 }
 
 Future<void> _pumpList(

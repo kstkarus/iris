@@ -9,6 +9,10 @@ Exception mapDioException(DioException error) {
     case DioExceptionType.sendTimeout:
     case DioExceptionType.receiveTimeout:
     case DioExceptionType.transformTimeout:
+      return NetworkRequestException(
+        error.message ?? 'The remote service timed out.',
+        isTimeout: true,
+      );
     case DioExceptionType.connectionError:
       return NetworkRequestException(
         error.message ?? 'Unable to reach the remote service.',

@@ -692,7 +692,7 @@ class PlayerCubit extends Cubit<PlayerState> {
       error: error,
       stackTrace: stackTrace,
     );
-    _emitIfOpen(const PlayerFailure());
+    _emitIfOpen(PlayerFailure(reason: playerLaunchFailureFromError(error)));
     await _finishLaunchAttempt(attemptId, cancelSubscription: true);
   }
 

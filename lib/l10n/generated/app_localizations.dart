@@ -656,6 +656,30 @@ abstract class AppLocalizations {
   /// **'Online sources did not respond.'**
   String get watchSourcesOnlineLoadError;
 
+  /// No description provided for @watchSourcesOnlineNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t connect to online sources. Check your network or VPN.'**
+  String get watchSourcesOnlineNetworkError;
+
+  /// No description provided for @watchSourcesOnlineTimeoutError.
+  ///
+  /// In en, this message translates to:
+  /// **'Online sources took too long to respond.'**
+  String get watchSourcesOnlineTimeoutError;
+
+  /// No description provided for @watchSourcesOnlineBlockedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Online sources refused the request. Try changing your VPN.'**
+  String get watchSourcesOnlineBlockedError;
+
+  /// No description provided for @watchSourcesOnlineServerError.
+  ///
+  /// In en, this message translates to:
+  /// **'Online sources are temporarily unavailable.'**
+  String get watchSourcesOnlineServerError;
+
   /// No description provided for @onlineQualityTitle.
   ///
   /// In en, this message translates to:
@@ -764,6 +788,12 @@ abstract class AppLocalizations {
   /// **'Couldn’t open this source.'**
   String get playerSourceUnableToPrepare;
 
+  /// No description provided for @playerSourceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This release is no longer available on the server.'**
+  String get playerSourceUnavailable;
+
   /// No description provided for @playerSourceEpisodesTitle.
   ///
   /// In en, this message translates to:
@@ -794,11 +824,35 @@ abstract class AppLocalizations {
   /// **'Buffering'**
   String get playerBuffering;
 
+  /// No description provided for @playerSwitchingBackupServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching to backup server'**
+  String get playerSwitchingBackupServer;
+
   /// No description provided for @playerWaitNoPeers.
   ///
   /// In en, this message translates to:
   /// **'No peers yet'**
   String get playerWaitNoPeers;
+
+  /// No description provided for @playerWaitSlowGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Server is responding slowly'**
+  String get playerWaitSlowGeneric;
+
+  /// No description provided for @playerWaitSlowServer.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} is responding slowly'**
+  String playerWaitSlowServer(String server);
+
+  /// No description provided for @playerWaitSlowServerSwitchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} is responding slowly. You can switch server in Settings.'**
+  String playerWaitSlowServerSwitchHint(String server);
 
   /// No description provided for @playerWaitPeers.
   ///
@@ -847,6 +901,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Episode not found in this release.'**
   String get playerEpisodeNotFound;
+
+  /// No description provided for @playerErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t connect to the video server. Check your network or VPN.'**
+  String get playerErrorNetwork;
+
+  /// No description provided for @playerErrorTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The video server took too long to respond.'**
+  String get playerErrorTimeout;
+
+  /// No description provided for @playerErrorBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The video server refused access. Try another server or VPN.'**
+  String get playerErrorBlocked;
+
+  /// No description provided for @playerErrorServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The video server is temporarily unavailable.'**
+  String get playerErrorServer;
+
+  /// No description provided for @playerErrorNoStreams.
+  ///
+  /// In en, this message translates to:
+  /// **'No video streams are available for this episode right now.'**
+  String get playerErrorNoStreams;
+
+  /// No description provided for @playerErrorUnsupportedFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t recognize the video stream.'**
+  String get playerErrorUnsupportedFormat;
 
   /// No description provided for @playerChooseEpisodeButton.
   ///

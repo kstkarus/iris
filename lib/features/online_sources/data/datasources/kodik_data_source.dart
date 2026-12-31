@@ -110,7 +110,10 @@ class KodikDataSource {
       response = await _post(page, payload);
     }
     if (!_isSuccess(response)) {
-      throw RemoteResponseException('Kodik answered ${response.statusCode}.');
+      throw RemoteResponseException(
+        'Kodik answered ${response.statusCode}.',
+        statusCode: response.statusCode,
+      );
     }
     return _resolveAliased720(parseKodikLinks(response.data ?? ''));
   }
@@ -212,7 +215,10 @@ class KodikDataSource {
   Future<String> _getText(Uri uri) async {
     final response = await _request(() => _dio.getUri<String>(uri));
     if (!_isSuccess(response)) {
-      throw RemoteResponseException('Kodik answered ${response.statusCode}.');
+      throw RemoteResponseException(
+        'Kodik answered ${response.statusCode}.',
+        statusCode: response.statusCode,
+      );
     }
     return response.data ?? '';
   }

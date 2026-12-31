@@ -311,6 +311,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watchSourcesOnlineLoadError => 'Online sources did not respond.';
 
   @override
+  String get watchSourcesOnlineNetworkError =>
+      'Couldn’t connect to online sources. Check your network or VPN.';
+
+  @override
+  String get watchSourcesOnlineTimeoutError =>
+      'Online sources took too long to respond.';
+
+  @override
+  String get watchSourcesOnlineBlockedError =>
+      'Online sources refused the request. Try changing your VPN.';
+
+  @override
+  String get watchSourcesOnlineServerError =>
+      'Online sources are temporarily unavailable.';
+
+  @override
   String get onlineQualityTitle => 'Quality';
 
   @override
@@ -369,6 +385,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerSourceUnableToPrepare => 'Couldn’t open this source.';
 
   @override
+  String get playerSourceUnavailable =>
+      'This release is no longer available on the server.';
+
+  @override
   String get playerSourceEpisodesTitle => 'Choose an episode';
 
   @override
@@ -386,7 +406,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerBuffering => 'Buffering';
 
   @override
+  String get playerSwitchingBackupServer => 'Switching to backup server';
+
+  @override
   String get playerWaitNoPeers => 'No peers yet';
+
+  @override
+  String get playerWaitSlowGeneric => 'Server is responding slowly';
+
+  @override
+  String playerWaitSlowServer(String server) {
+    return '$server is responding slowly';
+  }
+
+  @override
+  String playerWaitSlowServerSwitchHint(String server) {
+    return '$server is responding slowly. You can switch server in Settings.';
+  }
 
   @override
   String playerWaitPeers(int count) {
@@ -429,6 +465,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerEpisodeNotFound => 'Episode not found in this release.';
+
+  @override
+  String get playerErrorNetwork =>
+      'Couldn’t connect to the video server. Check your network or VPN.';
+
+  @override
+  String get playerErrorTimeout => 'The video server took too long to respond.';
+
+  @override
+  String get playerErrorBlocked =>
+      'The video server refused access. Try another server or VPN.';
+
+  @override
+  String get playerErrorServer =>
+      'The video server is temporarily unavailable.';
+
+  @override
+  String get playerErrorNoStreams =>
+      'No video streams are available for this episode right now.';
+
+  @override
+  String get playerErrorUnsupportedFormat =>
+      'Couldn’t recognize the video stream.';
 
   @override
   String get playerChooseEpisodeButton => 'Choose episode';

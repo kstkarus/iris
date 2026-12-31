@@ -160,7 +160,7 @@ class OnlinePlayerRepository implements PlayerRepository {
         allStreams: fetched.streams,
         preferredServer: session.preferredServer,
       );
-      if (resolved == null) throw StateError('The episode has no streams.');
+      if (resolved == null) throw const NoOnlineStreamsException();
       return (
         update: PlayerLaunchReadyUpdate(resolved),
         cachedStreams: fetched,
@@ -172,7 +172,12 @@ class OnlinePlayerRepository implements PlayerRepository {
         'Online episode $fileIndex of $sessionId did not start: $error',
         name: 'iris.player.online',
       );
-      return (update: const PlayerLaunchFailureUpdate(), cachedStreams: null);
+      return (
+        update: PlayerLaunchFailureUpdate(
+          reason: playerLaunchFailureFromError(error),
+        ),
+        cachedStreams: null,
+      );
     }
   }
 
@@ -334,7 +339,7 @@ class OnlinePlayerRepository implements PlayerRepository {
       allStreams: fetched.streams,
       preferredServer: preferred,
     );
-    if (built == null) throw StateError('The episode has no streams.');
+    if (built == null) throw const NoOnlineStreamsException();
     state.episodeStreams = fetched;
     state.failedUrls.clear();
     state.failedServers.clear();
@@ -373,7 +378,7 @@ class OnlinePlayerRepository implements PlayerRepository {
         allStreams: fetched.streams,
         preferredServer: state.preferredServer,
       );
-      if (built == null) throw StateError('The episode has no streams.');
+      if (built == null) throw const NoOnlineStreamsException();
     }
 
     state.episodeStreams = fetched;
@@ -428,7 +433,7 @@ class OnlinePlayerRepository implements PlayerRepository {
     if (generation != _sessionGeneration(release.provider)) {
       throw const AnimejoySessionChanged();
     }
-    if (streams.isEmpty) throw StateError('The episode has no streams.');
+    if (streams.isEmpty) throw const NoOnlineStreamsException();
     return (
       provider: release.provider,
       fileIndex: fileIndex,

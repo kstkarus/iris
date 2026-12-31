@@ -28,11 +28,15 @@ import 'package:iris/features/player/presentation/cubit/player_subtitle_preferen
 import 'package:iris/features/player/presentation/playback/player_engine.dart';
 import 'package:iris/features/player/presentation/playback/player_audio_fallback_resolver.dart';
 import 'package:iris/features/player/presentation/playback/player_buffer_margin.dart';
+import 'package:iris/features/player/presentation/playback/player_mpv_error_classifier.dart';
 import 'package:iris/features/player/presentation/playback/player_video_sized.dart';
 import 'package:iris/features/player/presentation/playback/player_subtitle_preferences_mapper.dart';
 import 'package:iris/features/player/presentation/playback/player_track_matcher.dart';
 import 'package:iris/features/player/presentation/playback/player_track_availability.dart';
 import 'package:iris/shared/utils/serial_queue.dart';
+
+export 'package:iris/features/player/presentation/playback/player_mpv_error_classifier.dart'
+    show PlayerEngineFailure;
 
 part 'media_kit_audio_transport.dart';
 
@@ -48,8 +52,6 @@ typedef MediaKitFirstFrameAwaiter =
 
 enum PlayerEnginePhase { openingSource, waitingForFirstFrame, ready, failed }
 
-enum PlayerEngineFailure { generic, firstFrameTimeout }
-
 /// Startup progress of the currently opened file.
 @immutable
 class PlayerEngineStartupState {
@@ -59,15 +61,17 @@ class PlayerEngineStartupState {
     required this.hasVideoTrack,
     required this.firstFrameRendered,
     required this.failure,
+    this.failingOver = false,
   });
 
-  const PlayerEngineStartupState.openingSource()
+  const PlayerEngineStartupState.openingSource({bool failingOver = false})
     : this(
         phase: PlayerEnginePhase.openingSource,
         hasDuration: false,
         hasVideoTrack: false,
         firstFrameRendered: false,
         failure: PlayerEngineFailure.generic,
+        failingOver: failingOver,
       );
 
   final PlayerEnginePhase phase;
@@ -75,6 +79,7 @@ class PlayerEngineStartupState {
   final bool hasVideoTrack;
   final bool firstFrameRendered;
   final PlayerEngineFailure failure;
+  final bool failingOver;
 
   PlayerEngineStartupState copyWith({
     PlayerEnginePhase? phase,
@@ -82,6 +87,7 @@ class PlayerEngineStartupState {
     bool? hasVideoTrack,
     bool? firstFrameRendered,
     PlayerEngineFailure? failure,
+    bool? failingOver,
   }) {
     return PlayerEngineStartupState(
       phase: phase ?? this.phase,
@@ -89,6 +95,7 @@ class PlayerEngineStartupState {
       hasVideoTrack: hasVideoTrack ?? this.hasVideoTrack,
       firstFrameRendered: firstFrameRendered ?? this.firstFrameRendered,
       failure: failure ?? this.failure,
+      failingOver: failingOver ?? this.failingOver,
     );
   }
 
@@ -99,7 +106,8 @@ class PlayerEngineStartupState {
         other.hasDuration == hasDuration &&
         other.hasVideoTrack == hasVideoTrack &&
         other.firstFrameRendered == firstFrameRendered &&
-        other.failure == failure;
+        other.failure == failure &&
+        other.failingOver == failingOver;
   }
 
   @override
@@ -109,6 +117,7 @@ class PlayerEngineStartupState {
     hasVideoTrack,
     firstFrameRendered,
     failure,
+    failingOver,
   );
 }
 
@@ -261,6 +270,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
   bool _hasPendingQualityRollback = false;
   bool _ignoreEofTrackReset = false;
   bool _ignoreEofTracksReset = false;
+  PlayerEngineFailure _lastMpvErrorFailure = PlayerEngineFailure.generic;
   Timer? _errorCheckTimer;
 
   /// Reads the decoder state while a file is open, whatever carries it:
@@ -409,6 +419,16 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
 
   PlayerEngineStartupState get startupState => _startupState;
 
+  /// Active video server/mirror for the playing online episode, if named.
+  String? get activeServer => _session?.server;
+
+  /// Whether the opened session plays from an online video server.
+  bool get isOnlineSession {
+    final session = _session;
+    return session != null &&
+        (session.server != null || session.qualities.isNotEmpty);
+  }
+
   /// A new native player is being created for changed preferences.
   bool get reconfiguring => _reconfiguring;
 
@@ -442,6 +462,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     availableTracks.value = const Tracks();
     _failedUrls.clear();
     _failedServers.clear();
+    _lastMpvErrorFailure = PlayerEngineFailure.generic;
     _requestedServer = null;
     _hasPendingQualityRollback = false;
     _pendingQualityRollback = null;
@@ -504,6 +525,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     int streamRequest, {
     bool failIfMissing = false,
     bool requireDifferentStream = false,
+    bool failingOver = false,
     PlayerEngineFailure failureOnGiveUp = PlayerEngineFailure.generic,
   }) async {
     if (_closed ||
@@ -532,6 +554,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
         streamRequest,
         failIfMissing: failIfMissing,
         requireDifferentStream: requireDifferentStream,
+        failingOver: failingOver,
         failureOnGiveUp: failureOnGiveUp,
       );
     }
@@ -556,7 +579,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
         name: 'iris.player.media',
       );
     }
-    await _openPlayback();
+    await _openPlayback(failingOver: failingOver);
   }
 
   /// Asks for another or fresh link; the caller decides whether it is still
@@ -761,6 +784,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
   Future<void> _reopenOnFreshLink({
     PlayerSessionRenewalReason reason = PlayerSessionRenewalReason.streamFailed,
     bool requireDifferentStream = false,
+    bool failingOver = false,
     PlayerEngineFailure failureOnGiveUp = PlayerEngineFailure.generic,
   }) async {
     final session = _session;
@@ -770,7 +794,9 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     _renewsOnFailure = false;
     _cancelStartupTimeout();
     _cancelErrorCheck();
-    _updateStartupState(const PlayerEngineStartupState.openingSource());
+    _updateStartupState(
+      PlayerEngineStartupState.openingSource(failingOver: failingOver),
+    );
     final renewed = await _renewSession(session, reason: reason);
     await _reopenAfterRenewal(
       session,
@@ -779,6 +805,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       streamRequest,
       failIfMissing: true,
       requireDifferentStream: requireDifferentStream,
+      failingOver: failingOver,
       failureOnGiveUp: failureOnGiveUp,
     );
   }
@@ -800,6 +827,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       await _reopenOnFreshLink(
         reason: PlayerSessionRenewalReason.streamFailed,
         requireDifferentStream: !_renewsOnFailure,
+        failingOver: hasUntriedServer,
         failureOnGiveUp: failure,
       );
       return;
@@ -933,6 +961,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     availableTracks.value = const Tracks();
     _failedUrls.clear();
     _failedServers.clear();
+    _lastMpvErrorFailure = PlayerEngineFailure.generic;
     _requestedServer = null;
     _hasPendingQualityRollback = false;
     _pendingQualityRollback = null;
@@ -1163,7 +1192,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     _attachPlayerListeners(player);
   }
 
-  Future<void> _openPlayback() async {
+  Future<void> _openPlayback({bool failingOver = false}) async {
     final session = _session;
     final player = _player;
     if (_closed || session == null || player == null) return;
@@ -1171,6 +1200,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     final startupGeneration = ++_startupGeneration;
     _ignoreEofTrackReset = false;
     _ignoreEofTracksReset = false;
+    _lastMpvErrorFailure = PlayerEngineFailure.generic;
     selectedTrack.value = const Track();
     availableTracks.value = const Tracks();
     _externalSubtitleReady = false;
@@ -1183,7 +1213,9 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       ..start();
     _cancelStartupTimeout();
     _cancelErrorCheck();
-    _updateStartupState(const PlayerEngineStartupState.openingSource());
+    _updateStartupState(
+      PlayerEngineStartupState.openingSource(failingOver: failingOver),
+    );
 
     developer.log(
       'Opening media source in media_kit. url=${session.streamUrl}',
@@ -1224,7 +1256,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
         stackTrace: stackTrace,
       );
       if (startupGeneration != _startupGeneration) return;
-      await _tryFailoverOrFail(PlayerEngineFailure.generic);
+      await _tryFailoverOrFail(classifyMpvError('$error'));
     }
   }
 
@@ -1799,6 +1831,10 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     }
     // Errors of a stopped file (between files) are not playback failures.
     if (_session == null) return;
+    final classified = classifyMpvError(error);
+    if (classified != PlayerEngineFailure.generic) {
+      _lastMpvErrorFailure = classified;
+    }
     // mpv logs a hiccup it gets over (a segment that did not load, a frame
     // that did not decode) as it logs one that ends the file: only a file
     // mpv let go of is a failure.
@@ -1835,7 +1871,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       'mpv dropped the file after an error.',
       name: 'iris.player.media',
     );
-    await _tryFailoverOrFail(PlayerEngineFailure.generic);
+    await _tryFailoverOrFail(_lastMpvErrorFailure);
   }
 
   void _reportProgress({bool flush = false}) {
@@ -1981,7 +2017,12 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     );
     _cancelStartupTimeout();
     _renewsOnFailure = true;
-    _updateStartupState(_startupState.copyWith(phase: PlayerEnginePhase.ready));
+    _updateStartupState(
+      _startupState.copyWith(
+        phase: PlayerEnginePhase.ready,
+        failingOver: false,
+      ),
+    );
     // A seek asked for during startup decides where playback is.
     if (_pendingSeek != null) _openTarget = null;
     _applyPendingSeek();
@@ -2038,7 +2079,11 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       );
     }
     _updateStartupState(
-      _startupState.copyWith(phase: PlayerEnginePhase.failed, failure: failure),
+      _startupState.copyWith(
+        phase: PlayerEnginePhase.failed,
+        failure: failure,
+        failingOver: false,
+      ),
     );
   }
 

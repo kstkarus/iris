@@ -12,6 +12,7 @@ import 'package:iris/features/online_sources/presentation/cubit/online_releases_
 import 'package:iris/features/online_sources/presentation/cubit/online_releases_state.dart';
 import 'package:iris/features/player/presentation/models/anime_player_source_args.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/network/remote_failure_reason.dart';
 import 'package:iris/shared/online/online_source_link.dart';
 import 'package:iris/shared/utils/watched_first.dart';
 import 'package:iris/shared/widgets/app_skeleton.dart';
@@ -81,12 +82,12 @@ class OnlineReleasesList extends StatelessWidget {
             'loaded',
             _rows(context, releases, standIns: searching ? 1 : 0),
           ),
-          OnlineReleasesFailure() => (
+          OnlineReleasesFailure(:final reason) => (
             'failure',
             Padding(
               padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
               child: RetryView(
-                message: l10n.watchSourcesOnlineLoadError,
+                message: _failureMessage(l10n, reason),
                 onRetry: () => context.read<OnlineReleasesCubit>().load(),
               ),
             ),
@@ -178,6 +179,17 @@ class OnlineReleasesList extends StatelessWidget {
         );
       },
     );
+  }
+
+  String _failureMessage(AppLocalizations l10n, RemoteFailureReason reason) {
+    return switch (reason) {
+      RemoteFailureReason.network => l10n.watchSourcesOnlineNetworkError,
+      RemoteFailureReason.timeout => l10n.watchSourcesOnlineTimeoutError,
+      RemoteFailureReason.blocked => l10n.watchSourcesOnlineBlockedError,
+      RemoteFailureReason.serverError => l10n.watchSourcesOnlineServerError,
+      RemoteFailureReason.unavailable ||
+      RemoteFailureReason.unknown => l10n.watchSourcesOnlineLoadError,
+    };
   }
 
   String _link(OnlineRelease release) => OnlineSourceLink(

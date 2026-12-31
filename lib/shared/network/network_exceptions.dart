@@ -1,7 +1,8 @@
 class NetworkRequestException implements Exception {
-  const NetworkRequestException(this.message);
+  const NetworkRequestException(this.message, {this.isTimeout = false});
 
   final String message;
+  final bool isTimeout;
 
   @override
   String toString() => 'NetworkRequestException: $message';

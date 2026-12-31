@@ -23,6 +23,7 @@ import 'package:iris/features/settings/presentation/anime_title_labels.dart';
 import 'package:iris/features/settings/presentation/cubit/app_settings_cubit.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/haptics/app_haptics.dart';
+import 'package:iris/shared/network/remote_failure_reason.dart';
 import 'package:iris/shared/widgets/adaptive/desktop_dossier_metrics.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
@@ -119,11 +120,11 @@ class PlayerSourceView extends StatelessWidget {
               onFileSelected: onFileSelected,
             ),
           ),
-          PlayerSourceFailure(:final type) => (
+          PlayerSourceFailure(:final type, :final reason) => (
             'failure',
             Padding(
               padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-              child: _FailureState(type: type),
+              child: _FailureState(type: type, reason: reason),
             ),
           ),
         };
@@ -1156,16 +1157,25 @@ class _ContinueBar extends StatelessWidget {
 }
 
 class _FailureState extends StatelessWidget {
-  const _FailureState({required this.type});
+  const _FailureState({required this.type, this.reason});
 
   final PlayerSourceFailureType type;
+  final RemoteFailureReason? reason;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final message = type == PlayerSourceFailureType.unsupportedSource
         ? l10n.playerSourceUnsupported
-        : l10n.playerSourceUnableToPrepare;
+        : switch (reason) {
+            RemoteFailureReason.network => l10n.playerErrorNetwork,
+            RemoteFailureReason.timeout => l10n.playerErrorTimeout,
+            RemoteFailureReason.blocked => l10n.playerErrorBlocked,
+            RemoteFailureReason.serverError => l10n.playerErrorServer,
+            RemoteFailureReason.unavailable => l10n.playerSourceUnavailable,
+            RemoteFailureReason.unknown ||
+            null => l10n.playerSourceUnableToPrepare,
+          };
 
     return RetryView(
       message: message,

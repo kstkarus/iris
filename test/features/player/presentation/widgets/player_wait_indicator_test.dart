@@ -91,6 +91,31 @@ void main() {
 
     expect(find.text('No peers yet'), findsOneWidget);
   });
+
+  testWidgets('the wait label shows a slow-server hint after 10 s when there '
+      'are no torrent stats', (tester) async {
+    final stats = ValueNotifier<PlayerPlaybackStats?>(null);
+    addTearDown(stats.dispose);
+
+    await tester.pumpWidget(
+      app(
+        PlayerWaitLabel(
+          label: 'Buffering',
+          stats: stats,
+          slowHint: 'Aksor is responding slowly',
+          style: null,
+        ),
+      ),
+    );
+
+    await tester.pump(PlayerWaitLabel.statsDelay);
+    expect(find.byKey(const Key('player_wait_slow_hint')), findsNothing);
+
+    await tester.pump(
+      PlayerWaitLabel.slowHintDelay - PlayerWaitLabel.statsDelay,
+    );
+    expect(find.text('Aksor is responding slowly'), findsOneWidget);
+  });
 }
 
 PlayerPlaybackStats _stats({

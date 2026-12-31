@@ -7,6 +7,7 @@ import 'package:html/parser.dart' show parse;
 
 import 'package:iris/features/online_sources/data/datasources/alloha_stream_proxy.dart';
 import 'package:iris/features/online_sources/data/models/video_link_dto.dart';
+import 'package:iris/shared/network/dio_exception_mapper.dart';
 import 'package:iris/shared/network/network_exceptions.dart';
 import 'package:iris/shared/utils/json_read.dart';
 
@@ -155,11 +156,14 @@ class AllohaDataSource {
           },
         ),
       );
-    } on DioException {
-      throw const NetworkRequestException('Unable to reach Alloha.');
+    } on DioException catch (error) {
+      throw mapDioException(error);
     }
     if (response.statusCode != 200) {
-      throw const RemoteResponseException('Alloha video request was refused.');
+      throw RemoteResponseException(
+        'Alloha video request was refused.',
+        statusCode: response.statusCode,
+      );
     }
     final Map<Object?, Object?> data;
     try {
@@ -246,14 +250,18 @@ class AllohaDataSource {
           ].join('&'),
         ),
       );
-    } on DioException {
-      throw const NetworkRequestException('Unable to reach Alloha.');
+    } on DioException catch (error) {
+      throw mapDioException(error);
     } on FormatException catch (error) {
       throw RemoteResponseException(
         'Alloha video session is unavailable: ${error.message}',
+        statusCode: _extractHttpStatus(error.message),
       );
     } on TimeoutException {
-      throw const RemoteResponseException('Alloha video session timed out.');
+      throw const NetworkRequestException(
+        'Alloha video session timed out.',
+        isTimeout: true,
+      );
     } on Object {
       throw const RemoteResponseException(
         'Alloha video session is unavailable.',
@@ -308,15 +316,23 @@ class AllohaDataSource {
           headers: {'Referer': referer, 'User-Agent': allohaUserAgent},
         ),
       );
-    } on DioException {
-      throw const NetworkRequestException('Unable to reach Alloha.');
+    } on DioException catch (error) {
+      throw mapDioException(error);
     }
     final status = response.statusCode ?? 0;
     if (status < 200 || status >= 300) {
-      throw RemoteResponseException('Alloha answered $status.');
+      throw RemoteResponseException(
+        'Alloha answered $status.',
+        statusCode: status,
+      );
     }
     return response.data ?? '';
   }
+}
+
+int? _extractHttpStatus(String message) {
+  final match = RegExp(r'\bHTTP (\d{3})\b').firstMatch(message);
+  return match == null ? null : int.tryParse(match.group(1)!);
 }
 
 String _viewportSignature(String value) {
