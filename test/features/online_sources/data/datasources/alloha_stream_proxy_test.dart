@@ -426,4 +426,53 @@ void main() {
       );
     },
   );
+
+  test(
+    'rotates pnc playlist tokens for manifests when playlist_hash is absent and keeps edge_hash for segments',
+    () async {
+      final controls = <String, List<String?>>{};
+      respond = (request) {
+        controls
+            .putIfAbsent(request.uri.path, () => [])
+            .add(request.headers['Accepts-Controls']?.toString());
+        if (request.uri.path == '/master.m3u8') {
+          return const FakeReply.text(
+            200,
+            '#EXTM3U\n#EXTINF:4,\nchunk.ts\n#EXT-X-ENDLIST\n',
+          );
+        }
+        if (request.uri.path == '/chunk.ts') {
+          return const FakeReply.text(200, 'ok');
+        }
+        return const FakeReply.text(404, '');
+      };
+
+      final links = await proxy.open(
+        player: Uri.parse('https://player.stravers.live/?token=test'),
+        socket: Uri.parse('wss://player.stravers.live/socket'),
+        socketId: 'test',
+        guard: 'guard',
+        audioId: '6',
+        playlistTokens: const ['pnc-a', 'pnc-b'],
+        tokenWindowSeconds: 90,
+        qualities: {
+          720: [Uri.parse('https://primary.example/master.m3u8')],
+        },
+        subtitle: Uri.parse('https://primary.example/sub.vtt'),
+      );
+
+      final playlistUri = Uri.parse(links.qualities[720]!);
+      final first = await fetch(playlistUri);
+      expect(first.status, 200);
+      final second = await fetch(playlistUri);
+      expect(second.status, 200);
+      final segUri = playlistUri.resolve(first.body.split('\n')[2]);
+      expect((await fetch(segUri)).status, 200);
+
+      // Initial check + two playlist fetches rotate through pnc-a/pnc-b;
+      // the config_update without playlist_hash advances the cursor once.
+      expect(controls['/master.m3u8'], ['pnc-b', 'pnc-a', 'pnc-b']);
+      expect(controls['/chunk.ts'], ['edge']);
+    },
+  );
 }

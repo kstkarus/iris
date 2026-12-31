@@ -493,6 +493,138 @@ void main() {
       reason: 'reuses the parsed guard for the same hashed app script URL',
     );
   });
+
+  test(
+    'sends userParam _ref/lid, separates playlist_hash from edge_hash, normalizes protocol-relative URLs, and picks 340-420 char API key',
+    () async {
+      final socketServer = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      final sockets = <WebSocket>[];
+      socketServer.listen((request) async {
+        final socket = await WebSocketTransformer.upgrade(request);
+        sockets.add(socket);
+        socket.listen((_) {
+          socket.add(
+            jsonEncode({
+              'type': 'config_update',
+              'edge_hash': 'segment-edge-hash',
+              'playlist_hash': 'manifest-playlist-hash',
+              'ttl': 60,
+            }),
+          );
+        });
+      });
+      final fileList = {
+        'type': 'movie',
+        'active': {'id': 42, 'id_translation': 79, 'translation': 'Субтитры'},
+      };
+      final page =
+          '<meta name="viewporti" content="abcdefghijklmnop">'
+          '<script src="/app.9c1d61e2.js"></script>'
+          "<script>const userParam = {token: 'page-tok', domain: 'otakujoy.fun', refToken: 'ref-123', loadId: 'lid-456'};"
+          "const fileList = JSON.parse('${jsonEncode(fileList)}');</script>";
+      final apiKey = 'A' * 360;
+      final decoyLongString = '${'z' * 220}+';
+      Map<String, dynamic>? postedBody;
+      final controlsByPath = <String, List<String?>>{};
+      final dio = createVideoServerDio()
+        ..httpClientAdapter = FakeHttpAdapter((request) {
+          if (request.uri.host == 'player.stravers.live') {
+            if (request.uri.path == '/app.9c1d61e2.js') {
+              return FakeReply.text(
+                200,
+                "const other = '$decoyLongString'; const key = '$apiKey';",
+              );
+            }
+            if (request.uri.path == '/bnsi/movies/42') {
+              postedBody = Map<String, dynamic>.from(
+                request.data as Map<Object?, Object?>,
+              );
+              return FakeReply(200, {
+                'pnr': 'wss://player.stravers.live/socket',
+                'pnk': 'session',
+                'pnw': 90,
+                'pnc': ['pnc-token-1', 'pnc-token-2'],
+                'hlsSource': [
+                  {
+                    'label': '(Japanese) original',
+                    'audioId': 6,
+                    'quality': {'720': '//cdn.example/master.m3u8'},
+                  },
+                ],
+                'tracks': [
+                  {
+                    'kind': 'captions',
+                    'language': 'rus',
+                    'src': '//cdn.example/sub.vtt',
+                    'default': true,
+                  },
+                ],
+              });
+            }
+            return FakeReply.text(200, page);
+          }
+          controlsByPath
+              .putIfAbsent(request.uri.path, () => [])
+              .add(request.headers['Accepts-Controls']?.toString());
+          expect(request.headers['Authorizations'], 'Bearer $apiKey');
+          if (request.uri.path == '/master.m3u8') {
+            return const FakeReply.text(
+              200,
+              '#EXTM3U\n#EXTINF:4,\nseg.ts\n#EXT-X-ENDLIST\n',
+            );
+          }
+          if (request.uri.path == '/sub.vtt') {
+            return const FakeReply.text(200, 'WEBVTT\n\n');
+          }
+          if (request.uri.path == '/seg.ts') {
+            return const FakeReply.text(200, 'segment-bytes');
+          }
+          return const FakeReply.text(404, '');
+        });
+
+      final source = AllohaDataSource(
+        dio: dio,
+        connect: (_, _) =>
+            WebSocket.connect('ws://127.0.0.1:${socketServer.port}'),
+      );
+      final client = HttpClient();
+      addTearDown(() async {
+        client.close(force: true);
+        await source.close();
+        for (final socket in sockets) {
+          await socket.close();
+        }
+        await socketServer.close(force: true);
+      });
+
+      final links = await source.links(_player, videoId: 42);
+      expect(postedBody?['_ref'], 'ref-123');
+      expect(postedBody?['lid'], 'lid-456');
+
+      final playlistReq = await client.getUrl(Uri.parse(links.single.url));
+      final playlistRes = await playlistReq.close();
+      final playlistBody = await utf8.decoder.bind(playlistRes).join();
+      expect(playlistRes.statusCode, 200);
+
+      final segUrl = Uri.parse(
+        links.single.url,
+      ).resolve(playlistBody.split('\n')[2]);
+      final segReq = await client.getUrl(segUrl);
+      final segRes = await segReq.close();
+      expect(segRes.statusCode, 200);
+      expect(await utf8.decoder.bind(segRes).join(), 'segment-bytes');
+
+      expect(
+        controlsByPath['/master.m3u8'],
+        everyElement('manifest-playlist-hash'),
+      );
+      expect(controlsByPath['/seg.ts'], ['segment-edge-hash']);
+      expect(controlsByPath['/sub.vtt'], ['segment-edge-hash']);
+    },
+  );
 }
 
 class _LateSocket implements WebSocket {
