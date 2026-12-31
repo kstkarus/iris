@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:html/parser.dart' show parse;
 
 import 'package:iris/features/online_sources/data/models/video_link_dto.dart';
+import 'package:iris/shared/logging/app_log.dart';
 import 'package:iris/shared/network/dio_exception_mapper.dart';
 import 'package:iris/shared/network/network_exceptions.dart';
 
@@ -52,6 +53,13 @@ class KodikDataSource {
       'option[data-translation-type][selected]',
     );
     if (selected?.attributes['data-translation-type'] != 'subtitles') {
+      final title = document.querySelector('title')?.text.trim() ?? '';
+      appLog.log(
+        'Kodik returned no selected subtitle option for ${page.host}${page.path} '
+        '(selectedType=${selected?.attributes['data-translation-type']}, title=$title)',
+        name: 'iris.online.kodik',
+        level: 'WARN',
+      );
       return null;
     }
     final translationId = selected?.attributes['data-id'] ?? '';

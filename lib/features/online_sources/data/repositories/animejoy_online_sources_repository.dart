@@ -1,5 +1,3 @@
-import 'dart:developer' as developer;
-
 import 'package:dio/dio.dart' show CancelToken;
 
 import 'package:iris/features/online_sources/data/datasources/animejoy_data_source.dart';
@@ -10,6 +8,7 @@ import 'package:iris/features/online_sources/domain/entities/online_provider.dar
 import 'package:iris/features/online_sources/domain/entities/online_release.dart';
 import 'package:iris/features/online_sources/domain/entities/online_stream.dart';
 import 'package:iris/features/online_sources/domain/repositories/online_sources_repository.dart';
+import 'package:iris/shared/logging/app_log.dart';
 import 'package:iris/shared/network/network_exceptions.dart';
 import 'package:iris/shared/network/search_all.dart';
 
@@ -208,9 +207,10 @@ class AnimejoyOnlineSourcesRepository implements OnlineSourcesRepository {
               error: null,
             );
           } on Object catch (error) {
-            developer.log(
-              'An AnimeJoy player gave no links for episode $episodeId.',
+            appLog.log(
+              'An AnimeJoy player gave no links for episode $episodeId ($url).',
               name: 'iris.online.animejoy',
+              level: 'WARN',
               error: error,
             );
             return (streams: const <OnlineStream>[], error: error);

@@ -34,6 +34,7 @@ PlayerRenderingConfiguration buildPlayerRenderingConfiguration(
       libass: preferences.libassEnabled,
       libassAndroidFont: subtitleLibassFontAssetPath,
       libassAndroidFontName: subtitleLibassFontFamilyName,
+      logLevel: MPVLogLevel.warn,
     ),
     subtitleViewConfiguration: buildSubtitleViewConfiguration(preferences),
     videoControllerConfiguration: buildVideoControllerConfiguration(

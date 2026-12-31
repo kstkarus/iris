@@ -1,5 +1,3 @@
-import 'dart:developer' as developer;
-
 import 'package:iris/features/online_sources/data/datasources/aksor_data_source.dart';
 import 'package:iris/features/online_sources/data/datasources/kodik_data_source.dart';
 import 'package:iris/features/online_sources/data/datasources/yummy_anime_data_source.dart';
@@ -10,6 +8,7 @@ import 'package:iris/features/online_sources/domain/entities/online_provider.dar
 import 'package:iris/features/online_sources/domain/entities/online_release.dart';
 import 'package:iris/features/online_sources/domain/entities/online_stream.dart';
 import 'package:iris/features/online_sources/domain/repositories/online_sources_repository.dart';
+import 'package:iris/shared/logging/app_log.dart';
 import 'package:iris/shared/network/network_exceptions.dart';
 import 'package:iris/shared/network/search_all.dart';
 
@@ -101,9 +100,11 @@ class YummyAnimeOnlineSourcesRepository implements OnlineSourcesRepository {
             error: null,
           );
         } on Object catch (error) {
-          developer.log(
-            '${target.player.name} gave no links for ${target.url}: $error',
+          appLog.log(
+            '${target.player.name} gave no links for ${target.url}',
             name: 'iris.online.yummy_anime',
+            level: 'WARN',
+            error: error,
           );
           return (streams: const <OnlineStream>[], error: error);
         }

@@ -33,6 +33,7 @@ import 'package:iris/features/player/presentation/playback/player_video_sized.da
 import 'package:iris/features/player/presentation/playback/player_subtitle_preferences_mapper.dart';
 import 'package:iris/features/player/presentation/playback/player_track_matcher.dart';
 import 'package:iris/features/player/presentation/playback/player_track_availability.dart';
+import 'package:iris/shared/logging/app_log.dart';
 import 'package:iris/shared/utils/serial_queue.dart';
 
 export 'package:iris/features/player/presentation/playback/player_mpv_error_classifier.dart'
@@ -574,7 +575,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       _refreshStreamServerChoice();
     }
     if (failIfMissing) {
-      developer.log(
+      appLog.log(
         'Reopening the file on a renewed link at $_openPosition.',
         name: 'iris.player.media',
       );
@@ -596,10 +597,11 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
         server: server,
       );
     } catch (error) {
-      developer.log(
+      appLog.log(
         'The stream link could not be renewed.',
         name: 'iris.player.media',
         error: error,
+        level: 'WARN',
       );
       return null;
     }
@@ -735,7 +737,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     _session = renewed;
     _refreshQualityChoice();
     _refreshStreamServerChoice();
-    developer.log(
+    appLog.log(
       'Reopening the file (server=${_session?.server ?? 'default'}, '
       'quality=${_session?.quality}p) at $_openPosition.',
       name: 'iris.player.media',
@@ -997,9 +999,10 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     // mpv may still hold the local stream connection; tearing that stream
     // down now could block in a native send(). Disposing the player is
     // guaranteed to close it, at the cost of a new native player.
-    developer.log(
+    appLog.log(
       'mpv did not release the stream in time; recreating the player.',
       name: 'iris.player.media',
+      level: 'WARN',
     );
     await _disposePlayer();
     if (_closed || fileGeneration != _fileGeneration) return;
@@ -1012,11 +1015,12 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     try {
       await player.stop();
     } catch (error, stackTrace) {
-      developer.log(
+      appLog.log(
         'media_kit failed to stop playback.',
         name: 'iris.player.media',
         error: error,
         stackTrace: stackTrace,
+        level: 'WARN',
       );
       return false;
     }
@@ -1217,8 +1221,11 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       PlayerEngineStartupState.openingSource(failingOver: failingOver),
     );
 
-    developer.log(
-      'Opening media source in media_kit. url=${session.streamUrl}',
+    appLog.log(
+      'Opening media source in media_kit. '
+      'server=${session.server ?? 'default'} '
+      'quality=${session.quality ?? 'auto'} '
+      'url=${session.streamUrl}',
       name: 'iris.player.media',
     );
     try {
@@ -1247,17 +1254,18 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       _externalSubtitleReady = true;
       _attachExternalSubtitle(player.state.tracks);
 
-      developer.log(
+      appLog.log(
         'media_kit opened the stream successfully. Waiting for first frame or timeline metadata.',
         name: 'iris.player.media',
       );
       _transitionToWaitingForFirstFrame(startupGeneration);
     } catch (error, stackTrace) {
-      developer.log(
+      appLog.log(
         'media_kit failed to open the stream.',
         name: 'iris.player.media',
         error: error,
         stackTrace: stackTrace,
+        level: 'ERROR',
       );
       if (startupGeneration != _startupGeneration) return;
       await _tryFailoverOrFail(classifyMpvError('$error'));
@@ -1410,7 +1418,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       do {
         _recreateQueued = false;
         _startupGeneration++;
-        developer.log(
+        appLog.log(
           'Recreating media_kit player because native rendering preferences changed. libass=${_subtitlePreferences.libassEnabled} hwdec=${_decodingPreferences.hwdecMode.name}',
           name: 'iris.player.media',
         );
@@ -1749,19 +1757,30 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
           }
         }
       } on Object catch (error, stackTrace) {
-        developer.log(
+        appLog.log(
           'Failed to load external subtitles.',
           name: 'iris.player.media',
           error: error,
           stackTrace: stackTrace,
+          level: 'WARN',
         );
       }
     }());
   }
 
   void _onLog(PlayerLog log) {
-    if (_closed ||
-        _session == null ||
+    if (_closed) return;
+    final level = log.level.toLowerCase();
+    if (level == 'warn' || level == 'error' || level == 'fatal') {
+      final prefix = log.prefix.trim();
+      appLog.record(
+        log.text,
+        name: prefix.isEmpty ? 'mpv' : 'mpv.$prefix',
+        level: level.toUpperCase(),
+        collapseRepeats: true,
+      );
+    }
+    if (_session == null ||
         !_hwdecTextureFallbackArmed ||
         _hwdecTextureFallbackApplied) {
       return;
@@ -1791,18 +1810,20 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
         startupGeneration != _startupGeneration) {
       return;
     }
-    developer.log(
+    appLog.log(
       'Hardware texture initialization failed; falling back to software decoding for the current file.',
       name: 'iris.player.media',
+      level: 'WARN',
     );
     try {
       await _setMpvProperty(platform, 'hwdec', 'no');
     } catch (error, stackTrace) {
-      developer.log(
+      appLog.log(
         'Failed to switch to software decoding after hardware texture failure.',
         name: 'iris.player.media',
         error: error,
         stackTrace: stackTrace,
+        level: 'ERROR',
       );
       return;
     }
@@ -1816,9 +1837,11 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
 
   void _onError(String error) {
     if (_closed) return;
-    developer.log(
+    appLog.log(
       'media_kit emitted player error: $error',
       name: 'iris.player.media',
+      level: 'ERROR',
+      collapseRepeats: true,
     );
     final fallback = resolveAudioFallbackTrack(
       errorMessage: error,
@@ -1826,9 +1849,10 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       selectedAudioTrack: player.state.track.audio,
     );
     if (fallback != null && !_recoveringAudioTrack) {
-      developer.log(
+      appLog.log(
         'Attempting audio fallback after decoder error. selected=${player.state.track.audio.codec} fallback=${fallback.codec} fallbackId=${fallback.id}',
         name: 'iris.player.media',
+        level: 'WARN',
       );
       unawaited(_recoverFromUnsupportedAudio(fallback));
       return;
@@ -1865,15 +1889,16 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     }
     if (_closed || startupGeneration != _startupGeneration) return;
     if (idle != 'yes') {
-      developer.log(
+      appLog.log(
         'mpv kept the file after an error; playback goes on.',
         name: 'iris.player.media',
       );
       return;
     }
-    developer.log(
+    appLog.log(
       'mpv dropped the file after an error.',
       name: 'iris.player.media',
+      level: 'ERROR',
     );
     await _tryFailoverOrFail(_lastMpvErrorFailure);
   }
@@ -1936,16 +1961,17 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
           allowsStartingMediaPlayback) {
         await setPlaying(true, fade: false);
       }
-      developer.log(
+      appLog.log(
         'Audio fallback applied successfully. codec=${fallbackTrack.codec} trackId=${fallbackTrack.id}',
         name: 'iris.player.media',
       );
     } catch (error, stackTrace) {
-      developer.log(
+      appLog.log(
         'Audio fallback failed.',
         name: 'iris.player.media',
         error: error,
         stackTrace: stackTrace,
+        level: 'ERROR',
       );
       if (!_closed) _fail(PlayerEngineFailure.generic);
     } finally {
@@ -1971,7 +1997,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       await _firstFrameAwaiter(videoController);
       if (_closed || startupGeneration != _startupGeneration) return;
 
-      developer.log(
+      appLog.log(
         'media_kit rendered the first frame successfully. '
         't=${(_startupClock.elapsedMilliseconds / 1000).toStringAsFixed(1)}s',
         name: 'iris.player.media',
@@ -1980,11 +2006,12 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
       _markReadyIfPrepared();
     } catch (error, stackTrace) {
       if (_closed || startupGeneration != _startupGeneration) return;
-      developer.log(
+      appLog.log(
         'media_kit failed while waiting for the first frame.',
         name: 'iris.player.media',
         error: error,
         stackTrace: stackTrace,
+        level: 'ERROR',
       );
       _fail(PlayerEngineFailure.generic);
     }
@@ -1998,11 +2025,22 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     }
 
     await _logCacheBufferingState('first frame timeout');
-    developer.log(
-      'media_kit startup timed out before the first frame was ready. hasDuration=${_startupState.hasDuration} hasVideoTrack=${_startupState.hasVideoTrack} firstFrameRendered=${_startupState.firstFrameRendered}',
+    final failure =
+        isOnlineSession &&
+            !_startupState.hasDuration &&
+            !_startupState.hasVideoTrack
+        ? PlayerEngineFailure.timeout
+        : PlayerEngineFailure.firstFrameTimeout;
+    appLog.log(
+      'media_kit startup timed out before the first frame was ready. '
+      'failure=${failure.name} '
+      'hasDuration=${_startupState.hasDuration} '
+      'hasVideoTrack=${_startupState.hasVideoTrack} '
+      'firstFrameRendered=${_startupState.firstFrameRendered}',
       name: 'iris.player.media',
+      level: 'ERROR',
     );
-    await _tryFailoverOrFail(PlayerEngineFailure.firstFrameTimeout);
+    await _tryFailoverOrFail(failure);
   }
 
   void _markReadyIfPrepared() {
@@ -2015,7 +2053,7 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
     final readinessReason = _startupState.firstFrameRendered
         ? 'first-frame'
         : 'timeline-fallback';
-    developer.log(
+    appLog.log(
       'media_kit playback is ready. reason=$readinessReason firstFrameRendered=${_startupState.firstFrameRendered} hasDuration=${_startupState.hasDuration} hasVideoTrack=${_startupState.hasVideoTrack}',
       name: 'iris.player.media',
     );
@@ -2068,6 +2106,12 @@ class MediaKitPlayerEngine extends ChangeNotifier implements PlayerEngine {
   }
 
   void _fail(PlayerEngineFailure failure) {
+    appLog.log(
+      'Playback failed. failure=${failure.name} '
+      'server=${_session?.server ?? 'default'}',
+      name: 'iris.player.media',
+      level: 'ERROR',
+    );
     _cancelStartupTimeout();
     _cancelErrorCheck();
     final player = _player;

@@ -6,6 +6,7 @@ import 'package:html/parser.dart' show parse;
 
 import 'package:iris/features/online_sources/data/datasources/alloha_stream_proxy.dart';
 import 'package:iris/features/online_sources/data/models/video_link_dto.dart';
+import 'package:iris/shared/logging/app_log.dart';
 import 'package:iris/shared/network/dio_exception_mapper.dart';
 import 'package:iris/shared/network/network_exceptions.dart';
 import 'package:iris/shared/utils/json_read.dart';
@@ -40,7 +41,21 @@ class AllohaDataSource {
       throw const ResourceNotFoundException('Unsupported Alloha player URL.');
     }
     final html = await _getText(uri, referer: 'https://otakujoy.fun/');
-    return _episodesFromHtml(html);
+    final parsed = _episodesFromHtml(html);
+    if (parsed == null) {
+      final hasFileList = html.contains('fileList');
+      final title = RegExp(
+        r'<title[^>]*>([^<]*)</title>',
+        caseSensitive: false,
+      ).firstMatch(html)?.group(1)?.trim();
+      appLog.log(
+        'Alloha returned no subtitle episodes for ${uri.host} '
+        '(htmlLen=${html.length}, hasFileList=$hasFileList, title=${title ?? ''})',
+        name: 'iris.online.alloha',
+        level: 'WARN',
+      );
+    }
+    return parsed;
   }
 
   AllohaEpisodes? _episodesFromHtml(String html) {
@@ -181,6 +196,11 @@ class AllohaDataSource {
       throw mapDioException(error);
     }
     if (response.statusCode != 200) {
+      appLog.log(
+        'Alloha /bnsi/movies/$videoId refused (HTTP ${response.statusCode}) on ${player.host}',
+        name: 'iris.online.alloha',
+        level: 'WARN',
+      );
       throw RemoteResponseException(
         'Alloha video request was refused.',
         statusCode: response.statusCode,
@@ -257,6 +277,11 @@ class AllohaDataSource {
       );
     }
     if (socket == null || socketId.isEmpty) {
+      appLog.log(
+        'Alloha /bnsi/movies/$videoId omitted WS session (pnr=${rawSocket.isNotEmpty}, pnk=${socketId.isNotEmpty})',
+        name: 'iris.online.alloha',
+        level: 'WARN',
+      );
       throw const RemoteResponseException(
         'Alloha video session was not issued.',
         statusCode: 429,
@@ -286,16 +311,32 @@ class AllohaDataSource {
     } on DioException catch (error) {
       throw mapDioException(error);
     } on FormatException catch (error) {
+      appLog.log(
+        'Alloha proxy open failed on ${player.host}: ${error.message}',
+        name: 'iris.online.alloha',
+        level: 'WARN',
+      );
       throw RemoteResponseException(
         'Alloha video session is unavailable: ${error.message}',
         statusCode: _extractHttpStatus(error.message),
       );
     } on TimeoutException {
+      appLog.log(
+        'Alloha proxy open timed out on ${player.host}',
+        name: 'iris.online.alloha',
+        level: 'WARN',
+      );
       throw const NetworkRequestException(
         'Alloha video session timed out.',
         isTimeout: true,
       );
-    } on Object {
+    } on Object catch (error) {
+      appLog.log(
+        'Alloha proxy open failed on ${player.host}',
+        name: 'iris.online.alloha',
+        level: 'WARN',
+        error: error,
+      );
       throw const RemoteResponseException(
         'Alloha video session is unavailable.',
       );

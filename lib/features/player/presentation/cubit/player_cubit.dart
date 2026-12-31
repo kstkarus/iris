@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:developer' as developer;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:iris/shared/logging/app_log.dart';
 
 import 'package:iris/entities/watch_progress/domain/watch_progress.dart';
 import 'package:iris/entities/watch_progress/domain/watch_progress_repository.dart';
@@ -120,7 +120,7 @@ class PlayerCubit extends Cubit<PlayerState> {
     if (_closing) return;
     final activeLaunch = _launchCompleter;
     if (_launchSubscription != null && activeLaunch != null) {
-      developer.log(
+      appLog.log(
         'Ignoring duplicate playback start while another launch is active.',
         name: 'iris.player.cubit',
       );
@@ -130,16 +130,17 @@ class PlayerCubit extends Cubit<PlayerState> {
 
     final source = _source;
     _ownedSessionId = source.sessionId.trim().isEmpty ? null : source.sessionId;
-    developer.log(
+    appLog.log(
       'Starting playback flow. animeId=${source.animeId} title=${source.animeTitle} source=${source.sourceTitle} sessionId=${source.sessionId} fileIndex=${source.fileIndex}',
       name: 'iris.player.cubit',
     );
     _emitIfOpen(PlayerPreparing(keepsPlayer: _engineOpened));
 
     if (source.sessionId.trim().isEmpty) {
-      developer.log(
+      appLog.log(
         'Playback aborted because sessionId is empty.',
         name: 'iris.player.cubit',
+        level: 'WARN',
       );
       _emitIfOpen(const PlayerFailure());
       return;
@@ -167,11 +168,12 @@ class PlayerCubit extends Cubit<PlayerState> {
           );
       await completer.future;
     } catch (error, stackTrace) {
-      developer.log(
+      appLog.log(
         'Playback failed with unexpected error.',
         name: 'iris.player.cubit',
         error: error,
         stackTrace: stackTrace,
+        level: 'ERROR',
       );
       _emitIfOpen(const PlayerFailure());
       await _finishLaunchAttempt(attemptId);
@@ -490,16 +492,18 @@ class PlayerCubit extends Cubit<PlayerState> {
     try {
       await release().timeout(engineReleaseTimeout);
     } on TimeoutException {
-      developer.log(
+      appLog.log(
         'Media player did not release the stream in time; continuing.',
         name: 'iris.player.cubit',
+        level: 'WARN',
       );
     } catch (error, stackTrace) {
-      developer.log(
+      appLog.log(
         'Media player failed to release the stream.',
         name: 'iris.player.cubit',
         error: error,
         stackTrace: stackTrace,
+        level: 'ERROR',
       );
     }
   }
@@ -611,11 +615,12 @@ class PlayerCubit extends Cubit<PlayerState> {
   }
 
   void _logStorageError(String message, Object error, StackTrace stackTrace) {
-    developer.log(
+    appLog.log(
       message,
       name: 'iris.player.cubit',
       error: error,
       stackTrace: stackTrace,
+      level: 'WARN',
     );
   }
 
@@ -634,7 +639,7 @@ class PlayerCubit extends Cubit<PlayerState> {
         }
       case PlayerLaunchReadyUpdate(:final session):
         _ownedSessionId = session.sessionId;
-        developer.log(
+        appLog.log(
           'Playback session prepared successfully. sessionId=${session.sessionId} url=${session.streamUrl}',
           name: 'iris.player.cubit',
         );
@@ -658,9 +663,10 @@ class PlayerCubit extends Cubit<PlayerState> {
         unawaited(opening);
         await _finishLaunchAttempt(attemptId, cancelSubscription: true);
       case PlayerLaunchFailureUpdate(:final reason):
-        developer.log(
+        appLog.log(
           'Playback launch completed with domain failure. reason=$reason',
           name: 'iris.player.cubit',
+          level: 'WARN',
         );
         _emitIfOpen(PlayerFailure(reason: reason));
         await _finishLaunchAttempt(attemptId, cancelSubscription: true);
@@ -686,11 +692,12 @@ class PlayerCubit extends Cubit<PlayerState> {
       return;
     }
 
-    developer.log(
+    appLog.log(
       'Playback failed with unexpected error.',
       name: 'iris.player.cubit',
       error: error,
       stackTrace: stackTrace,
+      level: 'ERROR',
     );
     _emitIfOpen(PlayerFailure(reason: playerLaunchFailureFromError(error)));
     await _finishLaunchAttempt(attemptId, cancelSubscription: true);
@@ -746,14 +753,14 @@ class PlayerCubit extends Cubit<PlayerState> {
   Future<void> _disposeOwnedSession() async {
     final sessionId = _ownedSessionId;
     if (sessionId == null) {
-      developer.log(
+      appLog.log(
         'Player cubit has no owned session to dispose.',
         name: 'iris.player.cubit',
       );
       return;
     }
 
-    developer.log(
+    appLog.log(
       'Disposing owned playback session. sessionId=$sessionId',
       name: 'iris.player.cubit',
     );

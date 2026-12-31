@@ -1,8 +1,9 @@
-import 'dart:developer' as developer;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:iris/app/app.dart';
 import 'package:iris/app/bootstrap/episode_sync_lifecycle.dart';
@@ -24,21 +25,24 @@ import 'package:iris/features/settings/domain/entities/app_settings.dart';
 import 'package:iris/features/settings/domain/repositories/app_settings_repository.dart';
 import 'package:iris/features/settings/presentation/cubit/animejoy_account_cubit.dart';
 import 'package:iris/features/settings/presentation/cubit/app_settings_cubit.dart';
+import 'package:iris/shared/logging/app_log.dart';
 import 'package:iris/shared/utils/playback_runtime_initializer.dart';
 
 Future<Widget> createApp({bool useMocks = false, Locale? locale}) async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!useMocks) {
+    unawaited(_recordInstalledVersion());
     // Without a torrent engine the catalog, the lists and online sources
     // still work; torrents fail where they are played or downloaded.
     try {
       await PlaybackRuntimeInitializer.ensureInitialized();
     } on Object catch (error, stackTrace) {
-      developer.log(
+      appLog.log(
         'Playback runtime failed to start.',
         name: 'iris.player.runtime',
         error: error,
         stackTrace: stackTrace,
+        level: 'ERROR',
       );
     }
   }
@@ -110,4 +114,15 @@ Future<Widget> createApp({bool useMocks = false, Locale? locale}) async {
       ),
     ),
   );
+}
+
+Future<void> _recordInstalledVersion() async {
+  try {
+    final info = await PackageInfo.fromPlatform();
+    appLog.appVersion = info.buildNumber.isEmpty
+        ? info.version
+        : '${info.version}+${info.buildNumber}';
+  } on Object {
+    // Diagnostic metadata only.
+  }
 }

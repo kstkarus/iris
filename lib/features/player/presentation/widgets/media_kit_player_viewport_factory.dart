@@ -24,6 +24,7 @@ import 'package:iris/features/player/presentation/widgets/player_subtitle_settin
 import 'package:iris/features/player/presentation/widgets/player_track_selector_sheet.dart';
 import 'package:iris/features/player/presentation/widgets/player_viewport_factory.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/logging/copy_diagnostic_logs.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/window/picture_in_picture.dart';
@@ -589,16 +590,37 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      textStyle: const TextStyle(
-                        fontFamily: DetailLayout.sansFont,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          textStyle: const TextStyle(
+                            fontFamily: DetailLayout.sansFont,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        onPressed: () => unawaited(engine.retry()),
+                        child: Text(l10n.commonRetry),
                       ),
-                    ),
-                    onPressed: () => unawaited(engine.retry()),
-                    child: Text(l10n.commonRetry),
+                      OutlinedButton(
+                        key: const Key('player_copy_logs_button'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: playerPlateText,
+                          side: const BorderSide(color: playerPlateBorder),
+                          textStyle: const TextStyle(
+                            fontFamily: DetailLayout.sansFont,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        onPressed: () => unawaited(copyDiagnosticLogs(context)),
+                        child: Text(l10n.commonCopyLogs),
+                      ),
+                    ],
                   ),
                 ],
               ),

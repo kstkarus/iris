@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:developer' as developer;
 
 import 'package:dio/dio.dart';
 import 'package:html/dom.dart' as dom;
@@ -11,6 +10,7 @@ import 'package:iris/features/online_sources/data/datasources/alloha_data_source
 import 'package:iris/features/online_sources/data/models/animejoy_dto.dart';
 import 'package:iris/features/online_sources/data/models/video_link_dto.dart';
 import 'package:iris/features/online_sources/domain/repositories/animejoy_account_repository.dart';
+import 'package:iris/shared/logging/app_log.dart';
 import 'package:iris/shared/network/dio_exception_mapper.dart';
 import 'package:iris/shared/network/network_exceptions.dart';
 
@@ -148,6 +148,7 @@ class AnimejoyDataSource {
       _baseUri,
       _kodik,
       _alloha,
+      articleId: articleId,
       includeKodik: includeKodik,
       includeAlloha: includeAlloha,
     );
@@ -273,6 +274,11 @@ class AnimejoyDataSource {
       throw ResourceNotFoundException(notFoundMessage);
     }
     if (status < 200 || status >= 300) {
+      appLog.log(
+        'AnimeJoy HTTP $status for $uri',
+        name: 'iris.online.animejoy',
+        level: 'WARN',
+      );
       throw RemoteResponseException(
         'Animejoy answered $status.',
         statusCode: status,
@@ -329,6 +335,7 @@ Future<List<AnimejoyEpisodeDto>> _parseEpisodes(
   Uri baseUri,
   KodikDataSource kodik,
   AllohaDataSource alloha, {
+  required int articleId,
   required bool includeKodik,
   required bool includeAlloha,
 }) async {
@@ -417,9 +424,10 @@ Future<List<AnimejoyEpisodeDto>> _parseEpisodes(
           error: null as Object?,
         );
       } on Object catch (error) {
-        developer.log(
-          'Alloha episodes failed for ${embed.url}.',
+        appLog.log(
+          'Alloha episodes failed for article=$articleId url=${embed.url}',
           name: 'iris.online.animejoy',
+          level: 'WARN',
           error: error,
         );
         return (embed: embed, data: null, error: error);
@@ -427,12 +435,14 @@ Future<List<AnimejoyEpisodeDto>> _parseEpisodes(
     }),
   );
   Object? allohaFailure;
+  var allohaEpisodes = 0;
   for (final item in loadedAlloha) {
     final data = item.data;
     if (data == null) {
       allohaFailure ??= item.error;
       continue;
     }
+    allohaEpisodes += data.videoIds.length;
     final parent = item.embed.translation;
     final group = (
       translation: parent.isEmpty ? data.translation : parent,
@@ -456,9 +466,10 @@ Future<List<AnimejoyEpisodeDto>> _parseEpisodes(
           error: null as Object?,
         );
       } on Object catch (error) {
-        developer.log(
-          'Kodik episodes failed for ${embed.url}.',
+        appLog.log(
+          'Kodik episodes failed for article=$articleId url=${embed.url}',
           name: 'iris.online.animejoy',
+          level: 'WARN',
           error: error,
         );
         return (embed: embed, data: null, error: error);
@@ -466,12 +477,14 @@ Future<List<AnimejoyEpisodeDto>> _parseEpisodes(
     }),
   );
   Object? kodikFailure;
+  var kodikEpisodes = 0;
   for (final item in loaded) {
     final data = item.data;
     if (data == null) {
       kodikFailure ??= item.error;
       continue;
     }
+    kodikEpisodes += data.videoIds.length;
     final parent = item.embed.translation;
     final group = (
       translation: parent.isEmpty
@@ -498,6 +511,14 @@ Future<List<AnimejoyEpisodeDto>> _parseEpisodes(
       );
     }
     if (episodes.isEmpty) groups.remove(group);
+  }
+  if (includeAlloha || includeKodik) {
+    appLog.log(
+      'Article $articleId playlist: groups=${groups.length}, '
+      'allohaEmbeds=${allohaEmbeds.length}(eps=$allohaEpisodes), '
+      'kodikEmbeds=${kodikEmbeds.length}(eps=$kodikEpisodes)',
+      name: 'iris.online.animejoy',
+    );
   }
   if (groups.isEmpty && (allohaFailure ?? kodikFailure) != null) {
     throw (allohaFailure ?? kodikFailure)!;

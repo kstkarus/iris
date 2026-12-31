@@ -266,6 +266,18 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get commonRetry;
 
+  /// No description provided for @commonCopyLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy logs'**
+  String get commonCopyLogs;
+
+  /// No description provided for @commonLogsCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs copied'**
+  String get commonLogsCopied;
+
   /// No description provided for @commonSignIn.
   ///
   /// In en, this message translates to:
@@ -3601,6 +3613,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unknown'**
   String get settingsAppVersionUnknown;
+
+  /// No description provided for @settingsDiagnosticsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get settingsDiagnosticsLabel;
+
+  /// No description provided for @settingsDiagnosticsCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent network and player events, without passwords or tokens'**
+  String get settingsDiagnosticsCaption;
 
   /// No description provided for @settingsCheckUpdates.
   ///

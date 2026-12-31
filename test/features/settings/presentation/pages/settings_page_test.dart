@@ -22,6 +22,7 @@ import 'package:iris/features/settings/presentation/widgets/about_app_section.da
 import 'package:iris/features/settings/presentation/widgets/animejoy_account_section.dart';
 import 'package:iris/features/settings/presentation/widgets/settings_dialog.dart';
 import 'package:iris/features/settings/presentation/widgets/shikimori_account_row.dart';
+import 'package:iris/shared/logging/app_log.dart';
 import 'package:iris/shared/network/network_exceptions.dart';
 import 'package:iris/shared/widgets/pixel_noise.dart';
 import 'package:iris/shared/widgets/segmented_bar.dart';
@@ -960,6 +961,47 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('About section copies sanitized diagnostic logs to clipboard', (
+    tester,
+  ) async {
+    appLog.clear();
+    addTearDown(appLog.clear);
+    appLog.record(
+      'Article 10 playlist: groups=[1], allohaEmbeds=1, kodikEmbeds=0',
+      name: 'iris.animejoy',
+    );
+
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    await pumpSettings(tester);
+    final copyButton = find.byKey(AboutAppSection.copyLogsButtonKey);
+    await tester.ensureVisible(copyButton);
+    await tester.pumpAndSettle();
+    await tester.tap(copyButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Logs copied'), findsOneWidget);
+    expect(copied, contains('Iris diagnostic log'));
+    expect(copied, contains('App: 1.5.1'));
+    expect(copied, contains('[iris.animejoy] Article 10 playlist'));
+    expect(tester.takeException(), isNull);
+  });
 }
 
 class _UpdateDownloads extends Fake implements AppUpdateDownloadRepository {

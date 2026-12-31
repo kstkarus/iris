@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -6,6 +8,7 @@ import 'package:iris/features/app_update/presentation/cubit/app_update_state.dar
 import 'package:iris/features/app_update/presentation/widgets/update_notice.dart';
 import 'package:iris/features/settings/presentation/widgets/settings_row.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/logging/copy_diagnostic_logs.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
@@ -15,6 +18,7 @@ class AboutAppSection extends StatelessWidget {
 
   static const checkUpdatesButtonKey = Key('settings_check_updates_button');
   static const openUpdateButtonKey = Key('settings_open_update_button');
+  static const copyLogsButtonKey = Key('settings_copy_logs_button');
 
   final VoidCallback? onOpenUpdate;
   final OpenExternalUrl? openExternalUrl;
@@ -155,6 +159,27 @@ class AboutAppSection extends StatelessWidget {
                   child: AppUpdateProgressBar(state: state),
                 )
               : const SizedBox.shrink(),
+        ),
+        SettingsRow(
+          action: TextButton(
+            key: copyLogsButtonKey,
+            onPressed: () => unawaited(
+              copyDiagnosticLogs(context, appVersion: installed?.toString()),
+            ),
+            style: settingsActionStyle(context),
+            child: Text(l10n.commonCopyLogs, textAlign: TextAlign.center),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text(l10n.settingsDiagnosticsLabel, style: labelStyle),
+              Text(
+                l10n.settingsDiagnosticsCaption,
+                style: SettingsRow.captionStyle(theme),
+              ),
+            ],
+          ),
         ),
       ],
     );

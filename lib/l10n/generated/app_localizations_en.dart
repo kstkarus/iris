@@ -99,6 +99,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonRetry => 'Try again';
 
   @override
+  String get commonCopyLogs => 'Copy logs';
+
+  @override
+  String get commonLogsCopied => 'Logs copied';
+
+  @override
   String get commonSignIn => 'Sign in';
 
   @override
@@ -2077,6 +2083,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppVersionUnknown => 'Unknown';
+
+  @override
+  String get settingsDiagnosticsLabel => 'Diagnostics';
+
+  @override
+  String get settingsDiagnosticsCaption =>
+      'Recent network and player events, without passwords or tokens';
 
   @override
   String get settingsCheckUpdates => 'Check';

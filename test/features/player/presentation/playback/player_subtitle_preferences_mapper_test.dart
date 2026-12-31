@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'package:iris/features/player/domain/entities/player_decoding_preferences.dart';
@@ -33,6 +34,7 @@ void main() {
 
     expect(configuration.playerConfiguration.libass, isTrue);
     expect(configuration.playerConfiguration.bufferSize, 256 * 1024 * 1024);
+    expect(configuration.playerConfiguration.logLevel, MPVLogLevel.warn);
     expect(
       configuration.playerConfiguration.libassAndroidFont,
       subtitleLibassFontAssetPath,

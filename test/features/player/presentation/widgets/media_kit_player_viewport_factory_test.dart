@@ -36,6 +36,7 @@ import 'package:iris/features/player/presentation/widgets/player_overlay_prefere
 import 'package:iris/features/player/presentation/widgets/player_track_selector_sheet.dart';
 import 'package:iris/features/player/presentation/widgets/player_wait_indicator.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
+import 'package:iris/shared/logging/app_log.dart';
 import 'package:iris/shared/widgets/segmented_choice.dart';
 import 'package:iris/shared/window/picture_in_picture.dart';
 import 'package:iris/shared/window/ios_picture_in_picture.dart';
@@ -1794,8 +1795,103 @@ void main() {
 
     expect(find.text('Couldn’t display video.'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Copy logs'), findsOneWidget);
     expect(platformPlayer.pauseCount, 1);
   });
+
+  testWidgets(
+    'reports a video-server timeout when an online stream never returns headers',
+    (tester) async {
+      final platformPlayer = _FakePlatformPlayer(
+        configuration: const PlayerConfiguration(),
+      );
+
+      await tester.pumpWidget(
+        _wrapViewport(
+          platformPlayer: platformPlayer,
+          firstFrameFuture: Completer<void>().future,
+          session: const PlayerSession(
+            sessionId: 'online-session:1',
+            streamUrl: 'https://video.example/1080.m3u8',
+            qualities: [720, 1080],
+            quality: 1080,
+            server: 'Aksor',
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 46));
+
+      expect(
+        find.text('The video server took too long to respond.'),
+        findsOneWidget,
+      );
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Copy logs'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'records mpv warnings in diagnostic logs and copies them from the error plate',
+    (tester) async {
+      appLog.clear();
+      addTearDown(appLog.clear);
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+
+      final platformPlayer = _FakePlatformPlayer(
+        configuration: const PlayerConfiguration(),
+      );
+
+      await tester.pumpWidget(
+        _wrapViewport(
+          platformPlayer: platformPlayer,
+          firstFrameFuture: Completer<void>().future,
+          session: const PlayerSession(
+            sessionId: 'online-session:2',
+            streamUrl: 'https://video.example/master.m3u8?token=topsecret',
+            qualities: [1080],
+            quality: 1080,
+            server: 'Alloha',
+          ),
+        ),
+      );
+      await tester.pump();
+      platformPlayer.emitLog(
+        const PlayerLog(
+          prefix: 'ffmpeg',
+          level: 'warn',
+          text:
+              'Connection timed out on https://video.example/seg.ts?token=topsecret',
+        ),
+      );
+      await tester.pump(const Duration(seconds: 46));
+
+      await tester.tap(find.byKey(const Key('player_copy_logs_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Logs copied'), findsOneWidget);
+      expect(copied, isNotNull);
+      expect(copied, contains('Iris diagnostic log'));
+      expect(copied, contains('[mpv.ffmpeg] Connection timed out'));
+      expect(copied, contains('token=<redacted>'));
+      expect(copied, isNot(contains('topsecret')));
+    },
+  );
 
   testWidgets(
     'shows only startup status on the overlay while waiting for the first frame',

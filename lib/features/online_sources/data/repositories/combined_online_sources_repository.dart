@@ -8,6 +8,7 @@ import 'package:iris/features/online_sources/domain/entities/online_release.dart
 import 'package:iris/features/online_sources/domain/entities/online_stream.dart';
 import 'package:iris/features/online_sources/domain/repositories/online_releases_search.dart';
 import 'package:iris/features/online_sources/domain/repositories/online_sources_repository.dart';
+import 'package:iris/shared/logging/app_log.dart';
 import 'package:iris/shared/network/network_exceptions.dart';
 
 /// Every provider at once, in [providers]' order. A dub two providers have
@@ -69,7 +70,10 @@ class CombinedOnlineSourcesRepository
           unawaited(controller.close());
           return;
         }
-        for (final (index, repository) in repositories.indexed) {
+        final entries = providers.entries.toList(growable: false);
+        for (final (index, entry) in entries.indexed) {
+          final provider = entry.key;
+          final repository = entry.value;
           unawaited(
             Future.sync(
                   () => repository is AnimejoyOnlineSourcesRepository
@@ -85,12 +89,23 @@ class CombinedOnlineSourcesRepository
                 )
                 .then(
                   (releases) {
+                    appLog.log(
+                      '${provider.name} found ${releases.length} releases for shiki=$shikimoriId: '
+                      '${releases.map((r) => '${r.dub}(${r.episodes.length})').join(', ')}',
+                      name: 'iris.online.search',
+                    );
                     answers[index] = releases;
                     if (!controller.isClosed && releases.isNotEmpty) {
                       controller.add(_merge(answers));
                     }
                   },
                   onError: (Object error) {
+                    appLog.log(
+                      '${provider.name} search failed for shiki=$shikimoriId.',
+                      name: 'iris.online.search',
+                      level: 'WARN',
+                      error: error,
+                    );
                     failure ??= error;
                   },
                 )

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'package:iris/shared/logging/app_log.dart';
 
 import 'package:iris/features/player/domain/entities/anime_player_source.dart';
 import 'package:iris/features/player/domain/entities/player_launch_update.dart';
@@ -67,6 +70,44 @@ void main() {
 
     await tester.tap(find.text('Try again'));
     expect(cubit.loadCalls, 1);
+  });
+
+  testWidgets('copies diagnostic logs from the launch failure screen', (
+    tester,
+  ) async {
+    appLog.clear();
+    addTearDown(appLog.clear);
+    appLog.record('Alloha returned 429', name: 'iris.alloha', level: 'WARN');
+
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    final cubit = FakePlayerCubit(
+      const PlayerFailure(reason: PlayerLaunchFailureReason.blocked),
+      source: fmaPlayerSource,
+    );
+
+    await tester.pumpWidget(_wrap(cubit: cubit));
+    await tester.tap(find.byKey(const Key('player_copy_logs_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Logs copied'), findsOneWidget);
+    expect(copied, contains('Iris diagnostic log'));
+    expect(copied, contains('[WARN] [iris.alloha] Alloha returned 429'));
   });
 
   testWidgets(

@@ -100,6 +100,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get commonRetry => 'Повторить';
 
   @override
+  String get commonCopyLogs => 'Скопировать логи';
+
+  @override
+  String get commonLogsCopied => 'Логи скопированы';
+
+  @override
   String get commonSignIn => 'Войти';
 
   @override
@@ -2112,6 +2118,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsAppVersionUnknown => 'Неизвестна';
+
+  @override
+  String get settingsDiagnosticsLabel => 'Диагностика';
+
+  @override
+  String get settingsDiagnosticsCaption =>
+      'Последние события сети и плеера без паролей и токенов';
 
   @override
   String get settingsCheckUpdates => 'Проверить';

@@ -9,6 +9,7 @@ import 'package:iris/features/player/presentation/cubit/player_state.dart';
 import 'package:iris/features/player/presentation/widgets/player_viewport_factory.dart';
 import 'package:iris/features/player/presentation/widgets/player_wait_indicator.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/logging/copy_diagnostic_logs.dart';
 import 'package:iris/shared/online/online_source_link.dart';
 import 'package:iris/shared/widgets/status_views.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
@@ -174,12 +175,6 @@ class _FailureState extends StatelessWidget {
       PlayerLaunchFailureReason.generic ||
       PlayerLaunchFailureReason.episodeNotFound => l10n.playerUnableToStart,
     };
-    if (chooseEpisode == null) {
-      return RetryView(
-        message: message,
-        onRetry: () => context.read<PlayerCubit>().loadPlayback(),
-      );
-    }
     return MessageView(
       message: message,
       action: Wrap(
@@ -191,9 +186,15 @@ class _FailureState extends StatelessWidget {
             onPressed: () => context.read<PlayerCubit>().loadPlayback(),
             child: Text(l10n.commonRetry),
           ),
+          if (chooseEpisode != null)
+            OutlinedButton(
+              onPressed: chooseEpisode,
+              child: Text(l10n.playerChooseEpisodeButton),
+            ),
           OutlinedButton(
-            onPressed: chooseEpisode,
-            child: Text(l10n.playerChooseEpisodeButton),
+            key: const Key('player_copy_logs_button'),
+            onPressed: () => unawaited(copyDiagnosticLogs(context)),
+            child: Text(l10n.commonCopyLogs),
           ),
         ],
       ),

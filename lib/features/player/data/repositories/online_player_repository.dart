@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:developer' as developer;
+
+import 'package:iris/shared/logging/app_log.dart';
 
 import 'package:iris/features/online_sources/domain/entities/online_provider.dart';
 import 'package:iris/features/online_sources/domain/entities/online_release.dart';
@@ -72,7 +73,17 @@ class OnlinePlayerRepository implements PlayerRepository {
     final OnlineRelease release;
     try {
       release = await _release(session, cancelled: cancelled);
-    } on Object {
+    } on PreparationCancelledException {
+      if (identical(_sessions[sessionId], session)) {
+        _sessions.remove(sessionId);
+      }
+      rethrow;
+    } on Object catch (error) {
+      appLog.log(
+        'Online release $sessionId did not prepare: $error',
+        name: 'iris.player.online',
+        level: 'WARN',
+      );
       if (identical(_sessions[sessionId], session)) {
         _sessions.remove(sessionId);
       }
@@ -168,9 +179,10 @@ class OnlinePlayerRepository implements PlayerRepository {
     } on PreparationCancelledException {
       return (update: const PlayerLaunchFailureUpdate(), cachedStreams: null);
     } on Object catch (error) {
-      developer.log(
+      appLog.log(
         'Online episode $fileIndex of $sessionId did not start: $error',
         name: 'iris.player.online',
+        level: 'WARN',
       );
       return (
         update: PlayerLaunchFailureUpdate(
@@ -266,7 +278,7 @@ class OnlinePlayerRepository implements PlayerRepository {
       if (fetched != null) state.episodeStreams = fetched;
     }
 
-    developer.log(
+    appLog.log(
       'Switched stream of online episode $fileIndex of $sessionId '
       '(server=${built.server ?? 'default'}, quality=${built.quality}p, '
       'cached=${fetched == null}).',
@@ -310,10 +322,11 @@ class OnlinePlayerRepository implements PlayerRepository {
             ..clear()
             ..addAll(failedServers);
           state.preferredServer = nextServer;
-          developer.log(
+          appLog.log(
             'Failing over online episode $fileIndex of ${session.sessionId} '
             'from ${session.server ?? 'default'} to ${nextServer ?? 'mirror'}.',
             name: 'iris.player.online',
+            level: 'WARN',
           );
           return PlayerSession(
             sessionId: session.sessionId,
@@ -345,7 +358,7 @@ class OnlinePlayerRepository implements PlayerRepository {
     state.failedUrls.clear();
     state.failedServers.clear();
     if (exhaustedPool) state.preferredServer = null;
-    developer.log(
+    appLog.log(
       'Renewed the link of online episode $fileIndex of ${session.sessionId}.',
       name: 'iris.player.online',
     );
@@ -385,7 +398,7 @@ class OnlinePlayerRepository implements PlayerRepository {
     state.episodeStreams = fetched;
     state.failedUrls.clear();
     state.failedServers.clear();
-    developer.log(
+    appLog.log(
       'Renewed the link of online episode $fileIndex of $sessionId.',
       name: 'iris.player.online',
     );

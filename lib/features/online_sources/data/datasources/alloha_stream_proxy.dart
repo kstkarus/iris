@@ -6,6 +6,8 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
+import 'package:iris/shared/logging/app_log.dart';
+
 // Keep the player, WebSocket and signed media requests on the same browser profile.
 const allohaUserAgent =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:138.0) '
@@ -427,6 +429,13 @@ class _Session {
         // Server application close codes (e.g. 4005) reject this session
         // permanently; retrying the same sid only triggers rate limits.
         final fatal = code != null && code >= 4000 && code < 5000;
+        if (fatal || !_closed) {
+          appLog.log(
+            'Alloha WS closed on ${player.host} (code=$code, fatal=$fatal, res=$_resolution)',
+            name: 'iris.online.alloha',
+            level: fatal ? 'WARN' : 'INFO',
+          );
+        }
         if (fatal) {
           _terminated = true;
           _idle?.cancel();
@@ -578,6 +587,11 @@ class _Session {
               response.statusCode == 403 ||
               response.statusCode == 410) &&
           attempt == 0) {
+        appLog.log(
+          'Alloha CDN HTTP ${response.statusCode} on ${uri.host} (res=$_resolution), reconnecting WS',
+          name: 'iris.online.alloha',
+          level: 'WARN',
+        );
         await response.data?.stream.drain<void>();
         if (identical(_socket, socket)) await _disconnect();
         continue;
