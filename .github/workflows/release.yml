@@ -237,7 +237,9 @@ jobs:
 
   ios:
     needs: [notes, checks]
-    runs-on: macos-15
+    # macos-15 (arm64) runners frequently time out waiting in queue; Intel
+    # hosts still cross-compile the same arm64 iOS IPA reliably.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
