@@ -326,11 +326,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get watchSourcesOnlineTimeoutError =>
-      'Онлайн-источники слишком долго не отвечали.';
+      'Онлайн-источники не ответили вовремя.';
 
   @override
   String get watchSourcesOnlineBlockedError =>
-      'Онлайн-источники отклонили запрос. Попробуйте сменить VPN.';
+      'Онлайн-источники ограничили доступ. Попробуйте включить или сменить VPN.';
 
   @override
   String get watchSourcesOnlineServerError =>
@@ -395,8 +395,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get playerSourceUnableToPrepare => 'Не удалось открыть источник.';
 
   @override
-  String get playerSourceUnavailable =>
-      'Этот релиз больше недоступен на сервере.';
+  String get playerSourceUnavailable => 'Релиз больше недоступен.';
 
   @override
   String get playerSourceEpisodesTitle => 'Выбор серии';
@@ -431,7 +430,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String playerWaitSlowServerSwitchHint(String server) {
-    return 'Сервер $server отвечает медленно. Можно сменить сервер в настройках.';
+    return 'Сервер $server отвечает медленно. Можно выбрать другой в настройках.';
   }
 
   @override
@@ -483,18 +482,18 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось подключиться к видеосерверу. Проверьте сеть или VPN.';
 
   @override
-  String get playerErrorTimeout => 'Видеосервер слишком долго не отвечал.';
+  String get playerErrorTimeout => 'Видеосервер не ответил вовремя.';
 
   @override
   String get playerErrorBlocked =>
-      'Видеосервер отклонил доступ. Попробуйте другой сервер или VPN.';
+      'Видеосервер ограничил доступ. Попробуйте другой сервер или VPN.';
 
   @override
   String get playerErrorServer => 'Видеосервер временно недоступен.';
 
   @override
   String get playerErrorNoStreams =>
-      'Для этой серии сейчас нет доступных видеопотоков.';
+      'Для этой серии сейчас нет доступного видео.';
 
   @override
   String get playerErrorUnsupportedFormat =>
@@ -2121,10 +2120,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsDiagnosticsLabel => 'Диагностика';
-
-  @override
-  String get settingsDiagnosticsCaption =>
-      'Последние события сети и плеера без паролей и токенов';
 
   @override
   String get settingsCheckUpdates => 'Проверить';

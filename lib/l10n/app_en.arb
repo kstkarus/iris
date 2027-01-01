@@ -142,7 +142,7 @@
   "watchSourcesOnlineLoadError": "Online sources did not respond.",
   "watchSourcesOnlineNetworkError": "Couldn’t connect to online sources. Check your network or VPN.",
   "watchSourcesOnlineTimeoutError": "Online sources took too long to respond.",
-  "watchSourcesOnlineBlockedError": "Online sources refused the request. Try changing your VPN.",
+  "watchSourcesOnlineBlockedError": "Online sources refused access. Try using or switching your VPN.",
   "watchSourcesOnlineServerError": "Online sources are temporarily unavailable.",
   "onlineQualityTitle": "Quality",
   "onlineQualityAuto": "Auto",
@@ -177,7 +177,7 @@
   "playerSourcePreparing": "Preparing torrent files",
   "playerSourceUnsupported": "Unsupported source.",
   "playerSourceUnableToPrepare": "Couldn’t open this source.",
-  "playerSourceUnavailable": "This release is no longer available on the server.",
+  "playerSourceUnavailable": "This release is no longer available.",
   "playerSourceEpisodesTitle": "Choose an episode",
   "playerSourceEpisodesPreparing": "Loading episodes",
   "playerEpisodeMinutes": "{minutes} min",
@@ -201,7 +201,7 @@
       }
     }
   },
-  "playerWaitSlowServerSwitchHint": "{server} is responding slowly. You can switch server in Settings.",
+  "playerWaitSlowServerSwitchHint": "{server} is responding slowly. You can choose another server in Settings.",
   "@playerWaitSlowServerSwitchHint": {
     "placeholders": {
       "server": {
@@ -263,7 +263,7 @@
   "playerErrorTimeout": "The video server took too long to respond.",
   "playerErrorBlocked": "The video server refused access. Try another server or VPN.",
   "playerErrorServer": "The video server is temporarily unavailable.",
-  "playerErrorNoStreams": "No video streams are available for this episode right now.",
+  "playerErrorNoStreams": "No video is available for this episode right now.",
   "playerErrorUnsupportedFormat": "Couldn’t recognize the video stream.",
   "playerChooseEpisodeButton": "Choose episode",
   "playerUnableToPrepareFirstFrame": "Couldn’t display video.",
@@ -1194,7 +1194,6 @@
   "settingsAppVersion": "Version",
   "settingsAppVersionUnknown": "Unknown",
   "settingsDiagnosticsLabel": "Diagnostics",
-  "settingsDiagnosticsCaption": "Recent network and player events, without passwords or tokens",
   "settingsCheckUpdates": "Check",
   "settingsUpdateChecking": "Checking",
   "settingsUpdateUpToDate": "Up to date",

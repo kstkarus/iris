@@ -683,7 +683,7 @@ abstract class AppLocalizations {
   /// No description provided for @watchSourcesOnlineBlockedError.
   ///
   /// In en, this message translates to:
-  /// **'Online sources refused the request. Try changing your VPN.'**
+  /// **'Online sources refused access. Try using or switching your VPN.'**
   String get watchSourcesOnlineBlockedError;
 
   /// No description provided for @watchSourcesOnlineServerError.
@@ -803,7 +803,7 @@ abstract class AppLocalizations {
   /// No description provided for @playerSourceUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'This release is no longer available on the server.'**
+  /// **'This release is no longer available.'**
   String get playerSourceUnavailable;
 
   /// No description provided for @playerSourceEpisodesTitle.
@@ -863,7 +863,7 @@ abstract class AppLocalizations {
   /// No description provided for @playerWaitSlowServerSwitchHint.
   ///
   /// In en, this message translates to:
-  /// **'{server} is responding slowly. You can switch server in Settings.'**
+  /// **'{server} is responding slowly. You can choose another server in Settings.'**
   String playerWaitSlowServerSwitchHint(String server);
 
   /// No description provided for @playerWaitPeers.
@@ -941,7 +941,7 @@ abstract class AppLocalizations {
   /// No description provided for @playerErrorNoStreams.
   ///
   /// In en, this message translates to:
-  /// **'No video streams are available for this episode right now.'**
+  /// **'No video is available for this episode right now.'**
   String get playerErrorNoStreams;
 
   /// No description provided for @playerErrorUnsupportedFormat.
@@ -3619,12 +3619,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Diagnostics'**
   String get settingsDiagnosticsLabel;
-
-  /// No description provided for @settingsDiagnosticsCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Recent network and player events, without passwords or tokens'**
-  String get settingsDiagnosticsCaption;
 
   /// No description provided for @settingsCheckUpdates.
   ///

@@ -163,7 +163,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Online sources refused the request. Try changing your VPN.'),
+      find.text(
+        'Online sources refused access. Try using or switching your VPN.',
+      ),
       findsOneWidget,
     );
   });

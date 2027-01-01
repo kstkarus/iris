@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:iris/features/player/domain/entities/player_launch_update.dart';
 import 'package:iris/features/player/presentation/cubit/player_cubit.dart';
 import 'package:iris/features/player/presentation/cubit/player_state.dart';
+import 'package:iris/features/player/presentation/widgets/player_colors.dart';
 import 'package:iris/features/player/presentation/widgets/player_viewport_factory.dart';
 import 'package:iris/features/player/presentation/widgets/player_wait_indicator.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
@@ -56,6 +57,7 @@ class PlayerView extends StatelessWidget {
           case PlayerInitial() || PlayerPreparing():
             status = _LoadingState(
               isOnline: OnlineSourceLink.tryParse(cubit.source.magnet) != null,
+              input: input,
             );
           case PlayerFailure(:final reason):
             status = _FailureState(
@@ -88,54 +90,37 @@ class PlayerView extends StatelessWidget {
   }
 }
 
-class _LoadingState extends StatefulWidget {
-  const _LoadingState({required this.isOnline});
+class _LoadingState extends StatelessWidget {
+  const _LoadingState({required this.isOnline, required this.input});
 
   final bool isOnline;
-
-  @override
-  State<_LoadingState> createState() => _LoadingStateState();
-}
-
-class _LoadingStateState extends State<_LoadingState> {
-  Timer? _slowTimer;
-  bool _slow = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _armSlowTimer();
-  }
-
-  @override
-  void didUpdateWidget(covariant _LoadingState oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isOnline != oldWidget.isOnline) {
-      _slowTimer?.cancel();
-      _slow = false;
-      _armSlowTimer();
-    }
-  }
-
-  void _armSlowTimer() {
-    if (!widget.isOnline) return;
-    _slowTimer = Timer(PlayerWaitLabel.slowHintDelay, () {
-      if (mounted) setState(() => _slow = true);
-    });
-  }
-
-  @override
-  void dispose() {
-    _slowTimer?.cancel();
-    super.dispose();
-  }
+  final PlayerInputMode input;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return LoadingView(
-      label: l10n.playerPreparing,
-      details: _slow ? [l10n.playerWaitSlowGeneric] : const [],
+    final theme = Theme.of(context);
+    final playBox = input == PlayerInputMode.touch ? 64.0 : 96.0;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Center(
+          child: BlockRunner(
+            color: playerAccentColor(theme.colorScheme),
+            trackColor: Colors.white24,
+          ),
+        ),
+        Center(
+          child: Padding(
+            padding: EdgeInsets.only(top: playBox + 52),
+            child: PlayerWaitLabel(
+              label: l10n.playerPreparing,
+              slowHint: isOnline ? l10n.playerWaitSlowGeneric : null,
+              style: theme.textTheme.titleMedium?.copyWith(color: Colors.white),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

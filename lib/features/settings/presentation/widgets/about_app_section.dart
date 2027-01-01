@@ -169,17 +169,7 @@ class AboutAppSection extends StatelessWidget {
             style: settingsActionStyle(context),
             child: Text(l10n.commonCopyLogs, textAlign: TextAlign.center),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 4,
-            children: [
-              Text(l10n.settingsDiagnosticsLabel, style: labelStyle),
-              Text(
-                l10n.settingsDiagnosticsCaption,
-                style: SettingsRow.captionStyle(theme),
-              ),
-            ],
-          ),
+          child: Text(l10n.settingsDiagnosticsLabel, style: labelStyle),
         ),
       ],
     );

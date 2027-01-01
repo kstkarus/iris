@@ -16,7 +16,6 @@ import 'package:iris/features/player/presentation/playback/media_kit_player_engi
 import 'package:iris/features/player/presentation/playback/player_engine.dart';
 import 'package:iris/features/player/presentation/widgets/player_adaptive_layout.dart';
 import 'package:iris/features/player/presentation/playback/player_buffer_margin.dart';
-import 'package:iris/features/player/presentation/widgets/player_colors.dart';
 import 'package:iris/features/player/presentation/widgets/player_immersive_controls.dart';
 import 'package:iris/features/player/presentation/widgets/player_overlay_preferences.dart';
 import 'package:iris/features/player/presentation/widgets/player_playback_stats_indicator.dart';
@@ -569,62 +568,36 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: playerPlateBackground,
-              border: Border.all(color: playerPlateBorder),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                errorMessage,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  fontFamily: DetailLayout.sansFont,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 12,
                 children: [
-                  Text(
-                    errorMessage,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
-                      fontSize: 15,
-                      color: playerPlateText,
-                    ),
+                  FilledButton(
+                    onPressed: () => unawaited(engine.retry()),
+                    child: Text(l10n.commonRetry),
                   ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          textStyle: const TextStyle(
-                            fontFamily: DetailLayout.sansFont,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        onPressed: () => unawaited(engine.retry()),
-                        child: Text(l10n.commonRetry),
-                      ),
-                      OutlinedButton(
-                        key: const Key('player_copy_logs_button'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: playerPlateText,
-                          side: const BorderSide(color: playerPlateBorder),
-                          textStyle: const TextStyle(
-                            fontFamily: DetailLayout.sansFont,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        onPressed: () => unawaited(copyDiagnosticLogs(context)),
-                        child: Text(l10n.commonCopyLogs),
-                      ),
-                    ],
+                  OutlinedButton(
+                    key: const Key('player_copy_logs_button'),
+                    onPressed: () => unawaited(copyDiagnosticLogs(context)),
+                    child: Text(l10n.commonCopyLogs),
                   ),
                 ],
               ),
-            ),
+            ],
           ),
         ),
       ),

@@ -1696,7 +1696,7 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
       expect(
         find.text(
-          'Aksor is responding slowly. You can switch server in Settings.',
+          'Aksor is responding slowly. You can choose another server in Settings.',
         ),
         findsOneWidget,
       );

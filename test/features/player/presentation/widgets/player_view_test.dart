@@ -197,7 +197,7 @@ void main() {
       ),
       (
         PlayerLaunchFailureReason.noStreams,
-        'No video streams are available for this episode right now.',
+        'No video is available for this episode right now.',
       ),
     ];
 

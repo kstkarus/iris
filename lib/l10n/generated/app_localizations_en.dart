@@ -326,7 +326,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watchSourcesOnlineBlockedError =>
-      'Online sources refused the request. Try changing your VPN.';
+      'Online sources refused access. Try using or switching your VPN.';
 
   @override
   String get watchSourcesOnlineServerError =>
@@ -391,8 +391,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerSourceUnableToPrepare => 'Couldn’t open this source.';
 
   @override
-  String get playerSourceUnavailable =>
-      'This release is no longer available on the server.';
+  String get playerSourceUnavailable => 'This release is no longer available.';
 
   @override
   String get playerSourceEpisodesTitle => 'Choose an episode';
@@ -427,7 +426,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String playerWaitSlowServerSwitchHint(String server) {
-    return '$server is responding slowly. You can switch server in Settings.';
+    return '$server is responding slowly. You can choose another server in Settings.';
   }
 
   @override
@@ -489,7 +488,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerErrorNoStreams =>
-      'No video streams are available for this episode right now.';
+      'No video is available for this episode right now.';
 
   @override
   String get playerErrorUnsupportedFormat =>
@@ -2086,10 +2085,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDiagnosticsLabel => 'Diagnostics';
-
-  @override
-  String get settingsDiagnosticsCaption =>
-      'Recent network and player events, without passwords or tokens';
 
   @override
   String get settingsCheckUpdates => 'Check';
