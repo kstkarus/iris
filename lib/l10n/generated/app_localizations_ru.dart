@@ -2196,6 +2196,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get catalogShelfLastSeason => 'Прошлый сезон';
 
   @override
+  String get catalogShelfFriends => 'У друзей';
+
+  @override
+  String catalogShelfSimilarTo(String title) {
+    return 'Похожее на «$title»';
+  }
+
+  @override
+  String get catalogShelfAnother => 'Другое';
+
+  @override
   String get catalogShelfDiscover => 'Случайная подборка';
 
   @override

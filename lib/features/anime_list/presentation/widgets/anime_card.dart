@@ -10,12 +10,14 @@ class AnimeCard extends StatelessWidget {
   const AnimeCard({
     required this.item,
     this.showUserRateBadge = true,
+    this.footer,
     this.onTap,
     super.key,
   });
 
   final AnimeListItem item;
   final bool showUserRateBadge;
+  final Widget? footer;
   final VoidCallback? onTap;
 
   @override
@@ -23,6 +25,7 @@ class AnimeCard extends StatelessWidget {
     anime: item.anime,
     userRate: item.userRate,
     showUserRateBadge: showUserRateBadge,
+    footer: footer,
     onTap: onTap,
   );
 }

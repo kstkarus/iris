@@ -477,6 +477,7 @@ Future<void> _registerReal() async {
     ..registerLazySingleton<RemoteCatalogShowcaseDataSource>(
       () => RemoteCatalogShowcaseDataSource(
         client: serviceLocator<ShikimoriGraphQlClient>(),
+        rest: serviceLocator<ShikimoriRestClient>(),
       ),
     )
     ..registerLazySingleton<RemoteAnimeDetailsDataSource>(
@@ -511,6 +512,7 @@ Future<void> _registerReal() async {
     ..registerLazySingleton<CatalogShowcaseRepository>(
       () => RemoteCatalogShowcaseRepository(
         dataSource: serviceLocator<RemoteCatalogShowcaseDataSource>(),
+        friendsRepository: serviceLocator<FriendsRepository>(),
       ),
     )
     ..registerLazySingleton<SimilarAnimeRepository>(

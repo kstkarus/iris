@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:iris/entities/anime/domain/anime_summary.dart';
+import 'package:iris/entities/anime/domain/anime_titles.dart';
+import 'package:iris/entities/friend/data/mock_friends_repository.dart';
+import 'package:iris/entities/friend/domain/friend.dart';
 import 'package:iris/entities/user_rate/data/mock_user_rate_repository.dart';
 import 'package:iris/entities/user_rate/domain/user_rate.dart';
 import 'package:iris/features/anime_list/data/datasources/mock_anime_list_data_source.dart';
@@ -79,6 +82,64 @@ class MockCatalogShowcaseRepository implements CatalogShowcaseRepository {
     return [
       for (final item in [...catalogItems, ...ongoing, ...discoverExtra])
         if (item.userRate?.status == UserRateStatus.planned) item,
+    ];
+  }
+
+  @override
+  Future<CatalogShelf?> fetchFriendsShelf({required String userId}) async {
+    final items = _attachRates(_mockDiscoverExtra, signedIn: true);
+    if (items.isEmpty) return null;
+    final friend = MockFriendsRepository.all.first;
+    return CatalogShelf(
+      id: CatalogShelfId.friends,
+      items: items,
+      friendRates: {
+        for (final (index, item) in items.indexed)
+          item.anime.id: FriendRate(
+            friend: friend,
+            rate: UserRate(
+              id: 'mock_friend_rate_$index',
+              status: index == 0
+                  ? UserRateStatus.completed
+                  : UserRateStatus.watching,
+              episodes: index == 0 ? item.anime.episodes : 5,
+              score: index == 0 ? 9 : 8,
+            ),
+          ),
+      },
+    );
+  }
+
+  @override
+  Future<List<CatalogShelfAnchor>> fetchSimilarAnchors({
+    required String userId,
+  }) async => const [
+    CatalogShelfAnchor(
+      id: '52991',
+      titles: AnimeTitles(
+        name: 'Sousou no Frieren',
+        russian: 'Провожающая в последний путь Фрирен',
+        english: 'Frieren: Beyond Journey’s End',
+      ),
+    ),
+    CatalogShelfAnchor(
+      id: '5114',
+      titles: AnimeTitles(
+        name: 'Fullmetal Alchemist: Brotherhood',
+        russian: 'Стальной алхимик: Братство',
+        english: 'Fullmetal Alchemist: Brotherhood',
+      ),
+    ),
+  ];
+
+  @override
+  Future<List<AnimeListItem>> fetchSimilarForAnchor({
+    required String anchorId,
+  }) async {
+    final items = _attachRates(_mockDiscoverExtra, signedIn: true);
+    return [
+      for (final item in items)
+        if (item.userRate == null && item.anime.id != anchorId) item,
     ];
   }
 

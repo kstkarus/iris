@@ -1225,6 +1225,16 @@
   "catalogShelfFromPlanned": "From Planned",
   "catalogShelfThisSeason": "This season",
   "catalogShelfLastSeason": "Last season",
+  "catalogShelfFriends": "From friends",
+  "catalogShelfSimilarTo": "Similar to “{title}”",
+  "@catalogShelfSimilarTo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "catalogShelfAnother": "Another",
   "catalogShelfDiscover": "Random picks",
   "catalogShelfUpcoming": "Coming soon",
   "catalogShelfShuffle": "Shuffle",

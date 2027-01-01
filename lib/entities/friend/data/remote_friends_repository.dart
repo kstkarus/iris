@@ -67,7 +67,13 @@ class RemoteFriendsRepository implements FriendsRepository {
     if (id == null || nickname is! String) return null;
     final image = json['image'];
     final avatar = image is Map ? image['x160'] : json['avatar'];
-    return Friend(id: '$id', nickname: nickname, avatarUrl: jsonString(avatar));
+    final lastOnlineAt = DateTime.tryParse(jsonString(json['last_online_at']));
+    return Friend(
+      id: '$id',
+      nickname: nickname,
+      avatarUrl: jsonString(avatar),
+      lastOnlineAt: lastOnlineAt,
+    );
   }
 
   static Future<T> _kept<T>(

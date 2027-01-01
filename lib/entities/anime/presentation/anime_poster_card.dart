@@ -20,6 +20,7 @@ class AnimePosterCard extends StatelessWidget {
     required this.anime,
     this.userRate,
     this.showUserRateBadge = true,
+    this.footer,
     this.onTap,
     super.key,
   });
@@ -30,6 +31,10 @@ class AnimePosterCard extends StatelessWidget {
   /// Set to false when every card in the enclosing list shares the same
   /// status (e.g. the "From Planned" shelf) so the badge isn't tautological.
   final bool showUserRateBadge;
+
+  /// Optional extra row below the metadata facts (e.g. friend context on the
+  /// "From friends" showcase shelf).
+  final Widget? footer;
   final VoidCallback? onTap;
 
   @override
@@ -158,6 +163,10 @@ class AnimePosterCard extends StatelessWidget {
                   ),
               ],
             ),
+            if (footer case final footer?) ...[
+              const SizedBox(height: 8),
+              footer,
+            ],
           ],
         ),
       ),

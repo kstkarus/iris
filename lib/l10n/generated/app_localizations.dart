@@ -3764,6 +3764,24 @@ abstract class AppLocalizations {
   /// **'Last season'**
   String get catalogShelfLastSeason;
 
+  /// No description provided for @catalogShelfFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'From friends'**
+  String get catalogShelfFriends;
+
+  /// No description provided for @catalogShelfSimilarTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Similar to “{title}”'**
+  String catalogShelfSimilarTo(String title);
+
+  /// No description provided for @catalogShelfAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Another'**
+  String get catalogShelfAnother;
+
   /// No description provided for @catalogShelfDiscover.
   ///
   /// In en, this message translates to:

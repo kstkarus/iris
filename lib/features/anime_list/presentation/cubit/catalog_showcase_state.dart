@@ -7,6 +7,7 @@ class CatalogShowcaseState {
     this.isInitialLoading = false,
     this.isRefreshing = false,
     this.isShufflingDiscover = false,
+    this.isSwitchingSimilarAnchor = false,
     this.hasLoadedOnce = false,
     this.hasError = false,
     this.accountId,
@@ -16,6 +17,7 @@ class CatalogShowcaseState {
   final bool isInitialLoading;
   final bool isRefreshing;
   final bool isShufflingDiscover;
+  final bool isSwitchingSimilarAnchor;
   final bool hasLoadedOnce;
   final bool hasError;
   final String? accountId;
@@ -27,6 +29,7 @@ class CatalogShowcaseState {
     bool? isInitialLoading,
     bool? isRefreshing,
     bool? isShufflingDiscover,
+    bool? isSwitchingSimilarAnchor,
     bool? hasLoadedOnce,
     bool? hasError,
     String? accountId,
@@ -36,6 +39,8 @@ class CatalogShowcaseState {
     isInitialLoading: isInitialLoading ?? this.isInitialLoading,
     isRefreshing: isRefreshing ?? this.isRefreshing,
     isShufflingDiscover: isShufflingDiscover ?? this.isShufflingDiscover,
+    isSwitchingSimilarAnchor:
+        isSwitchingSimilarAnchor ?? this.isSwitchingSimilarAnchor,
     hasLoadedOnce: hasLoadedOnce ?? this.hasLoadedOnce,
     hasError: hasError ?? this.hasError,
     accountId: clearAccountId ? null : (accountId ?? this.accountId),
@@ -48,6 +53,7 @@ class CatalogShowcaseState {
       other.isInitialLoading == isInitialLoading &&
       other.isRefreshing == isRefreshing &&
       other.isShufflingDiscover == isShufflingDiscover &&
+      other.isSwitchingSimilarAnchor == isSwitchingSimilarAnchor &&
       other.hasLoadedOnce == hasLoadedOnce &&
       other.hasError == hasError &&
       other.accountId == accountId;
@@ -58,6 +64,7 @@ class CatalogShowcaseState {
     isInitialLoading,
     isRefreshing,
     isShufflingDiscover,
+    isSwitchingSimilarAnchor,
     hasLoadedOnce,
     hasError,
     accountId,

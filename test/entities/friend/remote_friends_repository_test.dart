@@ -29,6 +29,7 @@ void main() {
         'nickname': 'zero',
         'avatar': 'https://shikimori.io/x48/942.png',
         'image': {'x160': 'https://shikimori.io/x160/942.png'},
+        'last_online_at': '2027-01-01T10:38:06.000Z',
       },
       {'id': 7, 'nickname': 'seven'},
       {'nickname': 'no id'},
@@ -38,13 +39,14 @@ void main() {
     final list = await friends.friends('1');
     await friends.friends('1');
 
-    expect(list, const [
+    expect(list, [
       Friend(
         id: '942',
         nickname: 'zero',
         avatarUrl: 'https://shikimori.io/x160/942.png',
+        lastOnlineAt: DateTime.utc(2027, 1, 1, 10, 38, 6),
       ),
-      Friend(id: '7', nickname: 'seven', avatarUrl: ''),
+      const Friend(id: '7', nickname: 'seven', avatarUrl: ''),
     ]);
     expect(adapter.requests, hasLength(1));
     expect(adapter.requests.single.path, '/api/users/1/friends');

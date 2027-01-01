@@ -732,6 +732,16 @@
   "catalogShelfFromPlanned": "Из запланированного",
   "catalogShelfThisSeason": "В этом сезоне",
   "catalogShelfLastSeason": "Прошлый сезон",
+  "catalogShelfFriends": "У друзей",
+  "catalogShelfSimilarTo": "Похожее на «{title}»",
+  "@catalogShelfSimilarTo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "catalogShelfAnother": "Другое",
   "catalogShelfDiscover": "Случайная подборка",
   "catalogShelfUpcoming": "Скоро выйдут",
   "catalogShelfShuffle": "Перемешать",

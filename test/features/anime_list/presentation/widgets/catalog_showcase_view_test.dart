@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:iris/entities/anime/domain/anime_summary.dart';
+import 'package:iris/entities/anime/domain/anime_titles.dart';
+import 'package:iris/entities/friend/domain/friend.dart';
 import 'package:iris/entities/user_rate/domain/user_rate.dart';
 import 'package:iris/features/anime_list/domain/entities/anime_list_item.dart';
 import 'package:iris/features/anime_list/domain/entities/anime_list_page_result.dart';
@@ -20,6 +22,7 @@ import 'package:iris/features/anime_list/presentation/bloc/anime_search_bloc.dar
 import 'package:iris/features/anime_list/presentation/cubit/catalog_showcase_cubit.dart';
 import 'package:iris/features/anime_list/presentation/cubit/search_history_cubit.dart';
 import 'package:iris/features/anime_list/presentation/pages/catalog_showcase_page.dart';
+import 'package:iris/shared/widgets/app_skeleton.dart';
 import 'package:iris/shared/widgets/search_toolbar.dart';
 
 import '../../../../helpers/test_app.dart';
@@ -98,6 +101,37 @@ void main() {
               sort: AnimeListSortOption.score,
               filters: AnimeListFilters(minScore: 7),
             ),
+          ),
+          CatalogShelf(
+            id: CatalogShelfId.friends,
+            items: [item('5', 'Vinland Saga')],
+            friendRates: const {
+              '5': FriendRate(
+                friend: Friend(
+                  id: 'f1',
+                  nickname: 'ОченьДлинныйНикДруга',
+                  avatarUrl: '',
+                ),
+                rate: UserRate(
+                  id: 'fr1',
+                  status: UserRateStatus.watching,
+                  episodes: 10,
+                  score: 10,
+                ),
+              ),
+            },
+          ),
+          CatalogShelf(
+            id: CatalogShelfId.similarTo,
+            items: [item('6', 'Mushishi')],
+            anchor: const CatalogShelfAnchor(
+              id: 'a1',
+              titles: AnimeTitles(
+                name: 'Sousou no Frieren',
+                russian: 'Провожающая в последний путь Фрирен (очень длинное)',
+              ),
+            ),
+            canSwitchAnchor: true,
           ),
           CatalogShelf(
             id: CatalogShelfId.discover,
@@ -356,6 +390,107 @@ void main() {
       expect(repository.fetchCount, 3);
     },
   );
+
+  testWidgets(
+    'renders From friends footer and switches Similar-to anchor via Another',
+    (tester) async {
+      setTestWindowSize(tester, TestWindowSizes.desktop);
+      const anchor1 = CatalogShelfAnchor(
+        id: 'a1',
+        titles: AnimeTitles(name: 'Frieren', english: 'Frieren'),
+      );
+      const anchor2 = CatalogShelfAnchor(
+        id: 'a2',
+        titles: AnimeTitles(name: 'Mob Psycho', english: 'Mob Psycho'),
+      );
+      final switchGate = Completer<List<AnimeListItem>>();
+      final repository = _FakeShowcaseRepository(
+        shelves: [
+          CatalogShelf(
+            id: CatalogShelfId.lastSeason,
+            items: [item('1', 'Dandadan')],
+          ),
+        ],
+        shuffled: const [],
+        friendsShelf: CatalogShelf(
+          id: CatalogShelfId.friends,
+          items: [
+            AnimeListItem(
+              anime: item('2', 'Vinland Saga').anime,
+              userRate: const UserRate(
+                id: 'mine',
+                status: UserRateStatus.planned,
+                episodes: 0,
+              ),
+            ),
+          ],
+          friendRates: const {
+            '2': FriendRate(
+              friend: Friend(id: 'f1', nickname: 'Sasha', avatarUrl: ''),
+              rate: UserRate(
+                id: 'fr2',
+                status: UserRateStatus.completed,
+                episodes: 12,
+                score: 9,
+              ),
+            ),
+          },
+        ),
+        similarAnchors: const [anchor1, anchor2],
+        similarByAnchor: {
+          'a1': [item('10', 'Mushishi')],
+        },
+        similarSwitchCompleter: switchGate,
+      );
+      final cubit = CatalogShowcaseCubit(repository: repository)
+        ..syncAuth(restoring: false, accountId: '42');
+      addTearDown(cubit.close);
+
+      await tester.pumpWidget(_wrap(cubit));
+      await tester.pumpAndSettle();
+
+      // Friends shelf renders both the friend's footer and user's own badge.
+      expect(find.text('From friends'), findsOneWidget);
+      expect(find.text('Sasha'), findsOneWidget);
+      expect(find.text('9/10'), findsOneWidget);
+      expect(find.text('Planned'), findsOneWidget);
+
+      // Similar-to shelf renders static prefix outside AppSkeleton and wraps
+      // only the quoted anchor name in AppSkeleton while switching.
+      expect(find.text('Similar to '), findsOneWidget);
+      expect(find.text('“Frieren”'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('Similar to '),
+          matching: find.byType(AppSkeleton),
+        ),
+        findsNothing,
+      );
+      expect(find.text('Mushishi'), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('catalog_similar_switch')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('catalog_similar_switch')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+      final titleSkeleton = tester.widget<AppSkeleton>(
+        find.descendant(
+          of: find.byKey(const ValueKey('catalog_shelf_header_similarTo')),
+          matching: find.byType(AppSkeleton),
+        ),
+      );
+      expect(titleSkeleton.enabled, isTrue);
+
+      switchGate.complete([item('20', 'One Punch Man')]);
+      await tester.pumpAndSettle();
+      expect(find.text('Similar to '), findsOneWidget);
+      expect(find.text('“Mob Psycho”'), findsOneWidget);
+      expect(find.text('One Punch Man'), findsOneWidget);
+    },
+  );
 }
 
 Widget _wrap(CatalogShowcaseCubit cubit) => testApp(
@@ -378,11 +513,19 @@ class _FakeShowcaseRepository implements CatalogShowcaseRepository {
     required this.shelves,
     required this.shuffled,
     this.shuffleCompleter,
+    this.friendsShelf,
+    this.similarAnchors = const [],
+    this.similarByAnchor = const {},
+    this.similarSwitchCompleter,
   });
 
   final List<CatalogShelf> shelves;
   final List<AnimeListItem> shuffled;
   final Completer<List<AnimeListItem>>? shuffleCompleter;
+  final CatalogShelf? friendsShelf;
+  final List<CatalogShelfAnchor> similarAnchors;
+  final Map<String, List<AnimeListItem>> similarByAnchor;
+  final Completer<List<AnimeListItem>>? similarSwitchCompleter;
   int fetchCount = 0;
 
   @override
@@ -403,6 +546,25 @@ class _FakeShowcaseRepository implements CatalogShowcaseRepository {
 
   @override
   Future<List<AnimeListItem>> fetchPlannedShelf() async => const [];
+
+  @override
+  Future<CatalogShelf?> fetchFriendsShelf({required String userId}) async =>
+      friendsShelf;
+
+  @override
+  Future<List<CatalogShelfAnchor>> fetchSimilarAnchors({
+    required String userId,
+  }) async => similarAnchors;
+
+  @override
+  Future<List<AnimeListItem>> fetchSimilarForAnchor({
+    required String anchorId,
+  }) {
+    if (similarByAnchor.containsKey(anchorId)) {
+      return Future.value(similarByAnchor[anchorId]!);
+    }
+    return similarSwitchCompleter?.future ?? Future.value(const []);
+  }
 }
 
 class _EmptyListRepo implements AnimeListRepository {

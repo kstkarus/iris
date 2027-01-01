@@ -13,39 +13,47 @@ class HorizontalAnimeCarousel extends StatelessWidget {
     this.padding = EdgeInsets.zero,
     this.loading = false,
     this.showUserRateBadge = true,
+    this.footerBuilder,
     this.cardWidth,
     super.key,
   });
 
-  static const _standInCount = 6;
+  static const _standInCount = 8;
 
   final List<AnimeListItem> items;
   final ValueChanged<AnimeListItem> onOpenAnime;
   final EdgeInsetsGeometry padding;
   final bool loading;
   final bool showUserRateBadge;
+  final Widget? Function(BuildContext context, AnimeListItem item)?
+  footerBuilder;
   final double? cardWidth;
 
   @override
   Widget build(BuildContext context) {
+    final visibleCount = loading
+        ? (items.isNotEmpty ? items.length : _standInCount)
+        : items.length;
     final visible = loading
         ? [
-            for (var i = 0; i < _standInCount; i++)
+            for (var i = 0; i < visibleCount; i++)
               _standInItems[i % _standInItems.length],
           ]
         : items;
 
     return HorizontalCardCarousel(
       itemCount: visible.length,
-      firstItemKey: loading || visible.isEmpty ? null : visible.first.anime.id,
+      firstItemKey: items.isEmpty ? null : items.first.anime.id,
       padding: padding,
       loading: loading,
       cardWidth: cardWidth,
       itemBuilder: (context, index) {
         final item = visible[index];
         return AnimeCard(
+          key: loading ? null : ValueKey(item.anime.id),
           item: item,
           showUserRateBadge: showUserRateBadge,
+          footer: loading ? null : footerBuilder?.call(context, item),
           onTap: loading ? null : () => onOpenAnime(item),
         );
       },

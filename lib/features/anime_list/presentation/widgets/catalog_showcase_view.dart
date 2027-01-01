@@ -6,6 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:iris/entities/friend/domain/friend.dart';
+import 'package:iris/entities/user_rate/domain/user_rate.dart';
+import 'package:iris/entities/user_rate/presentation/user_rate_badge.dart';
+import 'package:iris/entities/user_rate/presentation/user_rate_status_label.dart';
 import 'package:iris/entities/watch_progress/presentation/watch_progress_cubit.dart';
 import 'package:iris/features/anime_details/domain/repositories/anime_details_repository.dart';
 import 'package:iris/features/anime_details/presentation/models/anime_details_preview.dart';
@@ -25,6 +29,7 @@ import 'package:iris/features/anime_list/presentation/widgets/continue_watching_
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_row.dart';
 import 'package:iris/features/anime_list/presentation/widgets/horizontal_anime_carousel.dart';
 import 'package:iris/features/anime_list/presentation/widgets/recent_searches.dart';
+import 'package:iris/features/settings/presentation/anime_title_labels.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/haptics/app_haptics.dart';
 import 'package:iris/shared/navigation/branch_navigation.dart';
@@ -35,14 +40,17 @@ import 'package:iris/shared/widgets/adaptive/adaptive_content_width.dart';
 import 'package:iris/shared/widgets/adaptive/adaptive_grid_row.dart';
 import 'package:iris/shared/widgets/adaptive/desktop_rail_scope.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
+import 'package:iris/shared/widgets/app_skeleton.dart';
 import 'package:iris/shared/widgets/busy_button_child.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
 import 'package:iris/shared/widgets/dither_transition.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
 import 'package:iris/shared/widgets/pixel_noise.dart';
+import 'package:iris/shared/widgets/pixel_separated_text.dart';
 import 'package:iris/shared/widgets/search_field.dart';
 import 'package:iris/shared/widgets/search_toolbar.dart';
+import 'package:iris/shared/widgets/square_avatar.dart';
 import 'package:iris/shared/widgets/status_views.dart';
 
 /// Discovery-first catalog home: search and filters at the top, quick browse
@@ -576,16 +584,22 @@ class _ShowcaseBody extends StatelessWidget {
                         separatorBuilder: (_, _) => const SizedBox(height: 36),
                         itemBuilder: (context, index) {
                           final shelf = state.shelves[index];
+                          final isBusy =
+                              (shelf.canShuffle && state.isShufflingDiscover) ||
+                              (shelf.canSwitchAnchor &&
+                                  state.isSwitchingSimilarAnchor);
                           return _CatalogShelfSection(
                             key: ValueKey(shelf.id),
                             shelf: shelf,
                             padding: padding,
-                            isShuffling:
-                                shelf.canShuffle && state.isShufflingDiscover,
+                            isActionBusy: isBusy,
                             onOpenBrowse: onOpenBrowse,
                             onOpenAnime: onOpenAnime,
                             onShuffle: shelf.canShuffle
                                 ? cubit.shuffleDiscover
+                                : null,
+                            onSwitchAnchor: shelf.canSwitchAnchor
+                                ? cubit.switchSimilarAnchor
                                 : null,
                           );
                         },
@@ -680,24 +694,26 @@ class _CatalogShelfSection extends StatelessWidget {
   const _CatalogShelfSection({
     required this.shelf,
     required this.padding,
-    required this.isShuffling,
+    required this.isActionBusy,
     required this.onOpenBrowse,
     required this.onOpenAnime,
     this.onShuffle,
+    this.onSwitchAnchor,
     super.key,
   });
 
   final CatalogShelf shelf;
   final EdgeInsets padding;
-  final bool isShuffling;
+  final bool isActionBusy;
   final ValueChanged<CatalogBrowsePreset> onOpenBrowse;
   final ValueChanged<AnimeListItem> onOpenAnime;
   final VoidCallback? onShuffle;
+  final VoidCallback? onSwitchAnchor;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final title = _shelfTitle(l10n, shelf.id);
+    final title = _shelfTitle(context, l10n, shelf);
     final subtitle = shelf.season != null
         ? seasonFilterLabel(l10n, shelf.season!)
         : null;
@@ -709,6 +725,22 @@ class _CatalogShelfSection extends StatelessWidget {
             filters: preset.filters,
             title: title,
           );
+    final String? actionLabel;
+    final Key? actionKey;
+    final VoidCallback? onAction;
+    if (onShuffle != null) {
+      actionLabel = l10n.catalogShelfShuffle;
+      actionKey = const Key('catalog_discover_shuffle');
+      onAction = onShuffle;
+    } else if (onSwitchAnchor != null) {
+      actionLabel = l10n.catalogShelfAnother;
+      actionKey = const Key('catalog_similar_switch');
+      onAction = onSwitchAnchor;
+    } else {
+      actionLabel = null;
+      actionKey = null;
+      onAction = null;
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -719,25 +751,141 @@ class _CatalogShelfSection extends StatelessWidget {
             shelfId: shelf.id,
             title: title,
             subtitle: subtitle,
-            isShuffling: isShuffling,
+            similarTitleParts: shelf.id == CatalogShelfId.similarTo
+                ? _splitSimilarShelfTitle(context, l10n, shelf)
+                : null,
+            actionLabel: actionLabel,
+            actionKey: actionKey,
+            isActionBusy: isActionBusy,
+            skeletonizeTitle:
+                shelf.id == CatalogShelfId.similarTo && isActionBusy,
             onTapTitle: browsePreset == null
                 ? null
                 : () => onOpenBrowse(browsePreset),
-            onShuffle: onShuffle,
+            onAction: onAction,
           ),
         ),
         const SizedBox(height: 12),
-        AnimatedOpacity(
-          opacity: isShuffling ? 0.55 : 1.0,
-          duration: motionDuration(context, const Duration(milliseconds: 160)),
-          child: HorizontalAnimeCarousel(
-            items: shelf.items,
-            padding: padding,
-            showUserRateBadge: shelf.id != CatalogShelfId.fromPlanned,
-            onOpenAnime: onOpenAnime,
-          ),
+        HorizontalAnimeCarousel(
+          items: shelf.items,
+          padding: padding,
+          loading: isActionBusy,
+          showUserRateBadge: shelf.id != CatalogShelfId.fromPlanned,
+          footerBuilder: shelf.friendRates.isEmpty
+              ? null
+              : (_, item) {
+                  final friendRate = shelf.friendRates[item.anime.id];
+                  if (friendRate == null) return null;
+                  return _FriendCardFooter(
+                    friendRate: friendRate,
+                    totalEpisodes: item.anime.episodes,
+                  );
+                },
+          onOpenAnime: onOpenAnime,
         ),
       ],
+    );
+  }
+}
+
+class _FriendCardFooter extends StatelessWidget {
+  const _FriendCardFooter({
+    required this.friendRate,
+    required this.totalEpisodes,
+  });
+
+  final FriendRate friendRate;
+  final int totalEpisodes;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final rate = friendRate.rate;
+    final isLive =
+        rate.status == UserRateStatus.watching ||
+        rate.status == UserRateStatus.rewatching;
+    final details = [
+      userRateStatusLabel(l10n, rate.status),
+      ?userRateProgress(rate, totalEpisodes),
+    ];
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: DetailLayout.ruleColor(scheme).withValues(alpha: 0.7),
+          ),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 7),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SquareAvatar(url: friendRate.friend.avatarUrl, size: 22),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      if (isLive) ...[
+                        SizedBox.square(
+                          dimension: 5,
+                          child: ColoredBox(color: scheme.tertiary),
+                        ),
+                        const SizedBox(width: 5),
+                      ],
+                      Expanded(
+                        child: Text(
+                          friendRate.friend.nickname,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontFamily: DetailLayout.sansFont,
+                            fontWeight: FontWeight.w500,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      if (rate.score > 0) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          '${rate.score}/10',
+                          semanticsLabel: l10n.userRateScore(rate.score),
+                          style: DetailLayout.monoTelemetryStyle(
+                            theme.textTheme.labelSmall,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 1),
+                  PixelSeparatedText.parts(
+                    details,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    sansStyle: theme.textTheme.labelSmall?.copyWith(
+                      fontFamily: DetailLayout.sansFont,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    monoStyle: DetailLayout.monoTelemetryStyle(
+                      theme.textTheme.labelSmall,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -747,17 +895,25 @@ class _ShelfHeader extends StatefulWidget {
     required this.shelfId,
     required this.title,
     required this.subtitle,
-    required this.isShuffling,
+    required this.isActionBusy,
+    this.similarTitleParts,
+    this.skeletonizeTitle = false,
+    this.actionLabel,
+    this.actionKey,
     this.onTapTitle,
-    this.onShuffle,
+    this.onAction,
   });
 
   final CatalogShelfId shelfId;
   final String title;
   final String? subtitle;
-  final bool isShuffling;
+  final ({String prefix, String anchor, String suffix})? similarTitleParts;
+  final String? actionLabel;
+  final Key? actionKey;
+  final bool isActionBusy;
+  final bool skeletonizeTitle;
   final VoidCallback? onTapTitle;
-  final VoidCallback? onShuffle;
+  final VoidCallback? onAction;
 
   @override
   State<_ShelfHeader> createState() => _ShelfHeaderState();
@@ -770,18 +926,58 @@ class _ShelfHeaderState extends State<_ShelfHeader> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final l10n = AppLocalizations.of(context);
     final titleStyle = theme.textTheme.titleLarge?.copyWith(
       fontFamily: DetailLayout.sansFont,
       fontSize: 20,
       fontWeight: FontWeight.w600,
       letterSpacing: -0.25,
-      color: _hovered ? scheme.onSurface : scheme.onSurface,
+      color: scheme.onSurface,
     );
     final subtitleStyle = DetailLayout.monoTelemetryStyle(
       theme.textTheme.labelMedium,
       color: scheme.onSurfaceVariant,
     );
+
+    final Widget titleWidget;
+    if (widget.similarTitleParts case final parts?) {
+      titleWidget = MergeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (parts.prefix.isNotEmpty)
+              Text(parts.prefix, style: titleStyle, maxLines: 1),
+            Flexible(
+              child: AppSkeleton(
+                enabled: widget.skeletonizeTitle,
+                child: Text(
+                  parts.anchor,
+                  style: titleStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            if (parts.suffix.isNotEmpty)
+              Text(parts.suffix, style: titleStyle, maxLines: 1),
+          ],
+        ),
+      );
+    } else {
+      titleWidget = Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: widget.title, style: titleStyle),
+            if (widget.subtitle case final subtitle?) ...[
+              const WidgetSpan(child: SizedBox(width: 10)),
+              TextSpan(text: subtitle, style: subtitleStyle),
+            ],
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
 
     final heading = InkWell(
       key: ValueKey('catalog_shelf_header_${widget.shelfId.name}'),
@@ -801,21 +997,7 @@ class _ShelfHeaderState extends State<_ShelfHeader> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Flexible(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: widget.title, style: titleStyle),
-                      if (widget.subtitle case final subtitle?) ...[
-                        const WidgetSpan(child: SizedBox(width: 10)),
-                        TextSpan(text: subtitle, style: subtitleStyle),
-                      ],
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+              Flexible(child: titleWidget),
               if (widget.onTapTitle != null) ...[
                 const SizedBox(width: 8),
                 Padding(
@@ -843,59 +1025,100 @@ class _ShelfHeaderState extends State<_ShelfHeader> {
       ),
     );
 
-    if (widget.onShuffle == null) {
+    if (widget.onAction == null || widget.actionLabel == null) {
       return Align(alignment: AlignmentDirectional.centerStart, child: heading);
     }
 
-    final shuffleStyle = OutlinedButton.styleFrom(
-      minimumSize: const Size(0, 44),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      side: BorderSide(color: DetailLayout.ruleColor(scheme)),
-      textStyle: const TextStyle(
-        fontFamily: DetailLayout.sansFont,
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-      ),
+    final actionButton = _ShelfActionButton(
+      key: widget.actionKey,
+      label: widget.actionLabel!,
+      busy: widget.isActionBusy,
+      onPressed: () {
+        AppHaptics.selection();
+        widget.onAction!();
+      },
     );
 
-    final shuffleButton = OutlinedButton(
-      key: const Key('catalog_discover_shuffle'),
-      onPressed: widget.isShuffling
-          ? null
-          : () {
-              AppHaptics.selection();
-              widget.onShuffle!();
-            },
-      style: busyButtonStyle(busy: widget.isShuffling, base: shuffleStyle),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 420) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: heading,
+                ),
+              ),
+              const SizedBox(width: 12),
+              actionButton,
+            ],
+          );
+        }
+        return SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [heading, actionButton],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ShelfActionButton extends StatefulWidget {
+  const _ShelfActionButton({
+    required this.label,
+    required this.busy,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String label;
+  final bool busy;
+  final VoidCallback onPressed;
+
+  @override
+  State<_ShelfActionButton> createState() => _ShelfActionButtonState();
+}
+
+class _ShelfActionButtonState extends State<_ShelfActionButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = _hovered && !widget.busy
+        ? scheme.onSurface
+        : scheme.onSurfaceVariant;
+
+    return TextButton(
+      onPressed: widget.busy ? null : widget.onPressed,
+      onHover: (hovered) {
+        if (_hovered != hovered) setState(() => _hovered = hovered);
+      },
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        foregroundColor: foreground,
+        textStyle: const TextStyle(
+          fontFamily: DetailLayout.sansFont,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          PixelIcon(
-            PixelGlyph.refresh,
-            size: 13,
-            color: widget.isShuffling
-                ? scheme.onSurfaceVariant
-                : scheme.onSurface,
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: BusyButtonChild(
-              l10n.catalogShelfShuffle,
-              busy: widget.isShuffling,
-            ),
-          ),
+          PixelIcon(PixelGlyph.refresh, size: 13, color: foreground),
+          const SizedBox(width: 7),
+          Flexible(child: BusyButtonChild(widget.label, busy: widget.busy)),
         ],
-      ),
-    );
-
-    return SizedBox(
-      width: double.infinity,
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [heading, shuffleButton],
       ),
     );
   }
@@ -1052,10 +1275,52 @@ class _ShowcaseSearchResults extends StatelessWidget {
   }
 }
 
-String _shelfTitle(AppLocalizations l10n, CatalogShelfId id) => switch (id) {
+String _shelfTitle(
+  BuildContext context,
+  AppLocalizations l10n,
+  CatalogShelf shelf,
+) => switch (shelf.id) {
   CatalogShelfId.fromPlanned => l10n.catalogShelfFromPlanned,
   CatalogShelfId.thisSeason => l10n.catalogShelfThisSeason,
   CatalogShelfId.lastSeason => l10n.catalogShelfLastSeason,
+  CatalogShelfId.friends => l10n.catalogShelfFriends,
+  CatalogShelfId.similarTo =>
+    shelf.anchor != null
+        ? l10n.catalogShelfSimilarTo(
+            watchAnimeTitleLabels(context, shelf.anchor!.titles).primary,
+          )
+        : l10n.animeDetailsSimilarTitle,
   CatalogShelfId.discover => l10n.catalogShelfDiscover,
   CatalogShelfId.upcoming => l10n.catalogShelfUpcoming,
 };
+
+const _similarTitleSlot = '\uE000';
+
+/// Splits the localized `"Similar to “{title}”"` heading into its static prefix
+/// (`"Similar to "` / `"Похожее на "`) and the quoted anime name so only the
+/// anime name enters [AppSkeleton] while switching anchors.
+({String prefix, String anchor, String suffix})? _splitSimilarShelfTitle(
+  BuildContext context,
+  AppLocalizations l10n,
+  CatalogShelf shelf,
+) {
+  final anchor = shelf.anchor;
+  if (anchor == null) return null;
+  final anchorName = watchAnimeTitleLabels(context, anchor.titles).primary;
+  final template = l10n.catalogShelfSimilarTo(_similarTitleSlot);
+  final slotIndex = template.indexOf(_similarTitleSlot);
+  if (slotIndex < 0) return null;
+
+  var prefix = template.substring(0, slotIndex);
+  var suffix = template.substring(slotIndex + _similarTitleSlot.length);
+  var quotedAnchor = anchorName;
+
+  if ((prefix.endsWith('«') && suffix.startsWith('»')) ||
+      (prefix.endsWith('“') && suffix.startsWith('”'))) {
+    quotedAnchor = '${prefix[prefix.length - 1]}$anchorName${suffix[0]}';
+    prefix = prefix.substring(0, prefix.length - 1);
+    suffix = suffix.substring(1);
+  }
+
+  return (prefix: prefix, anchor: quotedAnchor, suffix: suffix);
+}

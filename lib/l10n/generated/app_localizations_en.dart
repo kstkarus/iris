@@ -2161,6 +2161,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catalogShelfLastSeason => 'Last season';
 
   @override
+  String get catalogShelfFriends => 'From friends';
+
+  @override
+  String catalogShelfSimilarTo(String title) {
+    return 'Similar to “$title”';
+  }
+
+  @override
+  String get catalogShelfAnother => 'Another';
+
+  @override
   String get catalogShelfDiscover => 'Random picks';
 
   @override
