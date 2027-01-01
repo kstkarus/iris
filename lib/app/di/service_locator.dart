@@ -28,8 +28,11 @@ import 'package:iris/entities/watch_progress/domain/watch_progress_repository.da
 import 'package:iris/features/anime_details/data/datasources/mock_anime_details_data_source.dart';
 import 'package:iris/features/anime_details/data/datasources/remote_anime_details_data_source.dart';
 import 'package:iris/features/anime_details/data/repositories/mock_anime_details_repository.dart';
+import 'package:iris/features/anime_details/data/repositories/mock_similar_anime_repository.dart';
 import 'package:iris/features/anime_details/data/repositories/remote_anime_details_repository.dart';
+import 'package:iris/features/anime_details/data/repositories/remote_similar_anime_repository.dart';
 import 'package:iris/features/anime_details/domain/repositories/anime_details_repository.dart';
+import 'package:iris/features/anime_details/domain/repositories/similar_anime_repository.dart';
 import 'package:iris/features/app_update/data/github_app_update_repository.dart';
 import 'package:iris/features/app_update/data/repositories/android_app_update_download_repository.dart';
 import 'package:iris/features/app_update/data/repositories/windows_app_update_download_repository.dart';
@@ -44,14 +47,19 @@ import 'package:iris/features/anime_list/data/repositories/remote_anime_genres_r
 import 'package:iris/features/anime_list/domain/repositories/anime_genres_repository.dart';
 import 'package:iris/features/anime_list/data/datasources/mock_anime_list_data_source.dart';
 import 'package:iris/features/anime_list/data/datasources/remote_anime_list_data_source.dart';
+import 'package:iris/features/anime_list/data/datasources/remote_catalog_showcase_data_source.dart';
 import 'package:iris/features/anime_list/data/repositories/mock_anime_list_repository.dart';
+import 'package:iris/features/anime_list/data/repositories/mock_catalog_showcase_repository.dart';
 import 'package:iris/features/profile/data/repositories/mock_user_list_repository.dart';
 import 'package:iris/features/profile/data/repositories/remote_user_list_repository.dart';
 import 'package:iris/features/profile/domain/repositories/user_list_repository.dart';
 import 'package:iris/features/anime_list/data/repositories/remote_anime_list_repository.dart';
+import 'package:iris/features/anime_list/data/repositories/remote_catalog_showcase_repository.dart';
 import 'package:iris/features/anime_list/domain/repositories/anime_list_repository.dart';
+import 'package:iris/features/anime_list/domain/repositories/catalog_showcase_repository.dart';
 import 'package:iris/features/anime_list/presentation/bloc/anime_list_bloc.dart';
 import 'package:iris/features/anime_list/presentation/bloc/anime_search_bloc.dart';
+import 'package:iris/features/anime_list/presentation/cubit/catalog_showcase_cubit.dart';
 import 'package:iris/features/anime_list/data/repositories/shared_preferences_search_history_repository.dart';
 import 'package:iris/features/anime_list/domain/repositories/search_history_repository.dart';
 import 'package:iris/features/auth/data/datasources/shikimori_account_data_source.dart';
@@ -270,6 +278,15 @@ void _registerMocks() {
         userRates: _mockUserRates(),
       ),
     )
+    ..registerLazySingleton<CatalogShowcaseRepository>(
+      () => MockCatalogShowcaseRepository(
+        dataSource: serviceLocator<MockAnimeListDataSource>(),
+        userRates: _mockUserRates(),
+      ),
+    )
+    ..registerLazySingleton<SimilarAnimeRepository>(
+      () => MockSimilarAnimeRepository(userRates: _mockUserRates()),
+    )
     ..registerLazySingleton<FriendsRepository>(MockFriendsRepository.new)
     ..registerLazySingleton<AppUpdateRepository>(NoAppUpdateRepository.new)
     ..registerLazySingleton<AnimejoyAccountRepository>(
@@ -457,6 +474,11 @@ Future<void> _registerReal() async {
         client: serviceLocator<ShikimoriGraphQlClient>(),
       ),
     )
+    ..registerLazySingleton<RemoteCatalogShowcaseDataSource>(
+      () => RemoteCatalogShowcaseDataSource(
+        client: serviceLocator<ShikimoriGraphQlClient>(),
+      ),
+    )
     ..registerLazySingleton<RemoteAnimeDetailsDataSource>(
       () => RemoteAnimeDetailsDataSource(
         client: serviceLocator<ShikimoriGraphQlClient>(),
@@ -484,6 +506,18 @@ Future<void> _registerReal() async {
     ..registerLazySingleton<AnimeListRepository>(
       () => RemoteAnimeListRepository(
         dataSource: serviceLocator<RemoteAnimeListDataSource>(),
+      ),
+    )
+    ..registerLazySingleton<CatalogShowcaseRepository>(
+      () => RemoteCatalogShowcaseRepository(
+        dataSource: serviceLocator<RemoteCatalogShowcaseDataSource>(),
+      ),
+    )
+    ..registerLazySingleton<SimilarAnimeRepository>(
+      () => RemoteSimilarAnimeRepository(
+        rest: serviceLocator<ShikimoriRestClient>(),
+        graphQl: serviceLocator<ShikimoriGraphQlClient>(),
+        session: serviceLocator<ShikimoriSessionStore>(),
       ),
     )
     ..registerLazySingleton<AnimeDetailsRepository>(
@@ -751,6 +785,12 @@ void _registerCommon() {
     ..registerFactory<AnimeListBloc>(
       () => AnimeListBloc(
         repository: serviceLocator<AnimeListRepository>(),
+        rateChanges: serviceLocator<UserRateRepository>().changes,
+      ),
+    )
+    ..registerFactory<CatalogShowcaseCubit>(
+      () => CatalogShowcaseCubit(
+        repository: serviceLocator<CatalogShowcaseRepository>(),
         rateChanges: serviceLocator<UserRateRepository>().changes,
       ),
     )

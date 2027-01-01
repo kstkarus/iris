@@ -154,7 +154,12 @@ void main() {
     tester,
   ) async {
     await openSheet(tester, signedIn: false);
-    await tester.tap(find.text('Score'));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('catalog_sort_choice')),
+        matching: find.text('Score'),
+      ),
+    );
     await tester.tap(find.text('Movie'));
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();

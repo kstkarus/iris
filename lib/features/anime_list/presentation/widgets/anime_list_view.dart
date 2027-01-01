@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:iris/entities/user_rate/domain/user_rate.dart';
 import 'package:iris/entities/watch_progress/presentation/watch_progress_cubit.dart';
 import 'package:iris/features/anime_details/domain/repositories/anime_details_repository.dart';
 import 'package:iris/features/anime_list/domain/entities/anime_list_query.dart';
@@ -40,9 +41,10 @@ import 'package:iris/shared/widgets/status_views.dart';
 /// Back or Escape restores the catalog in place.
 /// Results live in their own [AnimeSearchBloc].
 class AnimeListView extends StatefulWidget {
-  const AnimeListView({this.detailsRepository, super.key});
+  const AnimeListView({this.detailsRepository, this.titleOverride, super.key});
 
   final AnimeDetailsRepository? detailsRepository;
+  final String? titleOverride;
 
   @override
   State<AnimeListView> createState() => _AnimeListViewState();
@@ -66,6 +68,7 @@ class _AnimeListViewState extends State<AnimeListView>
   );
   Timer? _searchDebounceTimer;
   bool _searching = false;
+  late String? _customTitle = widget.titleOverride;
 
   @override
   void initState() {
@@ -197,12 +200,29 @@ class _AnimeListViewState extends State<AnimeListView>
             listenWhen: (previous, current) =>
                 previous.sort != current.sort ||
                 previous.filters != current.filters,
-            listener: (context, state) => context.read<AnimeSearchBloc>().add(
-              AnimeListCriteriaApplied(
-                sort: state.sort,
-                filters: state.filters,
-              ),
-            ),
+            listener: (context, state) {
+              context.read<AnimeSearchBloc>().add(
+                AnimeListCriteriaApplied(
+                  sort: state.sort,
+                  filters: state.filters,
+                ),
+              );
+            },
+          ),
+          // Clear a shelf's custom heading only after the user changes sort or
+          // filters — not on the initial preset load emitted by AnimeListStarted.
+          BlocListener<AnimeListBloc, AnimeListState>(
+            listenWhen: (previous, current) =>
+                (previous.hasLoadedOnce ||
+                    previous.isInitialLoading ||
+                    previous.errorType != AnimeListErrorType.none) &&
+                (previous.sort != current.sort ||
+                    previous.filters != current.filters),
+            listener: (context, state) {
+              if (_customTitle != null) {
+                setState(() => _customTitle = null);
+              }
+            },
           ),
           BlocListener<AnimeSearchBloc, AnimeListState>(
             listenWhen: (previous, current) => previous.query != current.query,
@@ -254,6 +274,7 @@ class _AnimeListViewState extends State<AnimeListView>
                       columns: columns,
                       controller: _catalogScroll,
                       padding: contentPadding,
+                      titleOverride: _customTitle,
                     ),
                     search: _ResultsPane(
                       columns: columns,
@@ -444,11 +465,13 @@ class _CatalogPane extends StatelessWidget {
     required this.columns,
     required this.controller,
     required this.padding,
+    this.titleOverride,
   });
 
   final int columns;
   final ScrollController controller;
   final EdgeInsetsGeometry padding;
+  final String? titleOverride;
 
   @override
   Widget build(BuildContext context) {
@@ -456,7 +479,11 @@ class _CatalogPane extends StatelessWidget {
       builder: (context, state) {
         final l10n = AppLocalizations.of(context);
         final bloc = context.read<AnimeListBloc>();
-        final heading = _CatalogHeading(state: state, padding: padding);
+        final heading = _CatalogHeading(
+          state: state,
+          padding: padding,
+          titleOverride: titleOverride,
+        );
         Widget? message;
         if (!state.isInitialLoading) {
           if (state.errorType == AnimeListErrorType.initial &&
@@ -490,6 +517,12 @@ class _CatalogPane extends StatelessWidget {
             ],
           );
         } else {
+          final singleStatus = state.filters.myList.length == 1
+              ? state.filters.myList.first
+              : null;
+          final hideBadge =
+              singleStatus == UserRateStatus.planned ||
+              singleStatus == UserRateStatus.dropped;
           child = AnimeGrid(
             key: const ValueKey('catalog_grid'),
             bloc: bloc,
@@ -498,6 +531,7 @@ class _CatalogPane extends StatelessWidget {
             controller: controller,
             header: heading,
             contentPadding: padding,
+            showUserRateBadge: !hideBadge,
           );
         }
 
@@ -621,19 +655,27 @@ class _SearchResults extends StatelessWidget {
 /// The catalog's one big word: what the list below is, by its order.
 /// Removable filters follow the heading.
 class _CatalogHeading extends StatelessWidget {
-  const _CatalogHeading({required this.state, required this.padding});
+  const _CatalogHeading({
+    required this.state,
+    required this.padding,
+    this.titleOverride,
+  });
 
   final AnimeListState state;
   final EdgeInsetsGeometry padding;
+  final String? titleOverride;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final heading = switch (state.sort) {
-      AnimeListSortOption.popularity => l10n.animeListHeadingPopularity,
-      AnimeListSortOption.score => l10n.animeListHeadingScore,
-      AnimeListSortOption.airedOn => l10n.animeListHeadingAiredOn,
-    };
+    final customTitle = titleOverride?.trim() ?? '';
+    final heading = customTitle.isNotEmpty
+        ? customTitle
+        : switch (state.sort) {
+            AnimeListSortOption.popularity => l10n.animeListHeadingPopularity,
+            AnimeListSortOption.score => l10n.animeListHeadingScore,
+            AnimeListSortOption.airedOn => l10n.animeListHeadingAiredOn,
+          };
     final compact = WindowSizeClass.of(context).isCompact;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

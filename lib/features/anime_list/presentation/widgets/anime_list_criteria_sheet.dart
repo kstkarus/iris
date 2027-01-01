@@ -25,22 +25,39 @@ import 'package:iris/shared/widgets/status_views.dart';
 
 /// Opens sort and filter controls: a bottom sheet on phones, a dialog on
 /// wider windows.
+///
+/// When [onApplied] is provided, the sheet starts from [initialSort] /
+/// [initialFilters] / [signedIn] and invokes [onApplied] instead of reading
+/// [AnimeListBloc] from [context].
 Future<void> showAnimeListCriteriaSheet(
   BuildContext context, {
   String? search,
+  AnimeListSortOption? initialSort,
+  AnimeListFilters? initialFilters,
+  bool? signedIn,
+  void Function(AnimeListSortOption sort, AnimeListFilters filters)? onApplied,
 }) {
-  final bloc = context.read<AnimeListBloc>();
+  final bloc = onApplied == null ? context.read<AnimeListBloc>() : null;
   final genres = context.read<AnimeGenresCubit?>()?..load();
   final preview = context.read<AnimeListPreviewCubit?>();
   final searchQuery =
       search ??
       context.read<AnimeSearchBloc?>()?.state.query ??
-      bloc.state.query;
+      bloc?.state.query ??
+      '';
 
   return showAdaptiveSheet<void>(
     context: context,
     builder: (_) => _AnimeListCriteriaSheet(
-      bloc: bloc,
+      initialSort:
+          initialSort ?? bloc?.state.sort ?? AnimeListSortOption.popularity,
+      initialFilters:
+          initialFilters ?? bloc?.state.filters ?? const AnimeListFilters(),
+      signedIn: signedIn ?? bloc?.state.signedIn ?? false,
+      onApplied:
+          onApplied ??
+          (sort, filters) =>
+              bloc!.add(AnimeListCriteriaApplied(sort: sort, filters: filters)),
       genres: genres,
       preview: preview,
       now: DateTime.now(),
@@ -49,16 +66,25 @@ Future<void> showAnimeListCriteriaSheet(
   );
 }
 
+const _minScoreOptions = [6, 7, 8];
+
 class _AnimeListCriteriaSheet extends StatefulWidget {
   const _AnimeListCriteriaSheet({
-    required this.bloc,
+    required this.initialSort,
+    required this.initialFilters,
+    required this.signedIn,
+    required this.onApplied,
     required this.genres,
     required this.preview,
     required this.now,
     required this.search,
   });
 
-  final AnimeListBloc bloc;
+  final AnimeListSortOption initialSort;
+  final AnimeListFilters initialFilters;
+  final bool signedIn;
+  final void Function(AnimeListSortOption sort, AnimeListFilters filters)
+  onApplied;
   final String search;
 
   /// Null leaves genres out.
@@ -79,28 +105,33 @@ class _AnimeListCriteriaSheetState extends State<_AnimeListCriteriaSheet> {
   late Set<AnimeStatusFilter> _statuses;
   late Set<UserRateStatus> _myList;
   late bool _hideCompleted;
+  late bool _hideInList;
   late Set<AnimeGenre> _genres;
   late Set<SeasonFilter> _seasons;
   late Set<AnimeRatingFilter> _ratings;
   late Set<AnimeDurationFilter> _durations;
+  late Set<AnimeOriginFilter> _origins;
+  late int? _minScore;
   late final List<SeasonFilter> _seasonOptions;
   late final bool _signedIn;
 
   @override
   void initState() {
     super.initState();
-    final state = widget.bloc.state;
-    final filters = state.filters;
-    _signedIn = state.signedIn;
-    _sort = state.sort;
+    final filters = widget.initialFilters;
+    _signedIn = widget.signedIn;
+    _sort = widget.initialSort;
     _kinds = Set.of(filters.kinds);
     _statuses = Set.of(filters.statuses);
     _myList = Set.of(filters.myList);
     _hideCompleted = filters.hideCompleted;
+    _hideInList = filters.hideInList;
     _genres = Set.of(filters.genres);
     _seasons = Set.of(filters.seasons);
     _ratings = Set.of(filters.ratings);
     _durations = Set.of(filters.durations);
+    _origins = Set.of(filters.origins);
+    _minScore = filters.minScore;
     // A season chosen before the presets moved on stays offered.
     final presets = seasonFilterPresets(widget.now);
     _seasonOptions = [
@@ -119,12 +150,15 @@ class _AnimeListCriteriaSheetState extends State<_AnimeListCriteriaSheet> {
   AnimeListFilters get _filters => AnimeListFilters(
     kinds: Set.unmodifiable(_kinds),
     statuses: Set.unmodifiable(_statuses),
-    myList: _signedIn ? Set.unmodifiable(_myList) : const {},
-    hideCompleted: _signedIn && _hideCompleted,
+    myList: _signedIn && !_hideInList ? Set.unmodifiable(_myList) : const {},
+    hideCompleted: _signedIn && !_hideInList && _hideCompleted,
+    hideInList: _signedIn && _hideInList,
     genres: Set.unmodifiable(_genres),
     seasons: Set.unmodifiable(_seasons),
     ratings: Set.unmodifiable(_ratings),
     durations: Set.unmodifiable(_durations),
+    origins: Set.unmodifiable(_origins),
+    minScore: _minScore,
   );
 
   void _preview() => widget.preview?.update(
@@ -152,16 +186,21 @@ class _AnimeListCriteriaSheetState extends State<_AnimeListCriteriaSheet> {
       _statuses = {};
       _myList = {};
       _hideCompleted = false;
+      _hideInList = false;
       _genres = {};
       _seasons = {};
       _ratings = {};
       _durations = {};
+      _origins = {};
+      _minScore = null;
     });
   }
 
   void _apply() {
-    widget.bloc.add(AnimeListCriteriaApplied(sort: _sort, filters: _filters));
+    final sort = _sort;
+    final filters = _filters;
     Navigator.of(context).pop();
+    widget.onApplied(sort, filters);
   }
 
   void _toggle<T>(Set<T> set, T value, bool selected) {
@@ -256,19 +295,53 @@ class _AnimeListCriteriaSheetState extends State<_AnimeListCriteriaSheet> {
                             for (final status in UserRateStatus.values)
                               _FilterTag(
                                 label: userRateStatusLabel(l10n, status),
-                                selected: _myList.contains(status),
-                                onChanged: (selected) =>
-                                    _toggle(_myList, status, selected),
+                                selected:
+                                    !_hideInList && _myList.contains(status),
+                                onChanged: (selected) => _change(() {
+                                  if (selected) {
+                                    _hideInList = false;
+                                    _myList.add(status);
+                                  } else {
+                                    _myList.remove(status);
+                                  }
+                                }),
                               ),
                             _FilterTag(
                               label: l10n.animeListHideCompleted,
-                              selected: _hideCompleted,
-                              onChanged: (selected) =>
-                                  _change(() => _hideCompleted = selected),
+                              selected: !_hideInList && _hideCompleted,
+                              onChanged: (selected) => _change(() {
+                                if (selected) _hideInList = false;
+                                _hideCompleted = selected;
+                              }),
+                            ),
+                            _FilterTag(
+                              label: l10n.animeListHideInList,
+                              selected: _hideInList,
+                              onChanged: (selected) => _change(() {
+                                _hideInList = selected;
+                                if (selected) {
+                                  _myList.clear();
+                                  _hideCompleted = false;
+                                }
+                              }),
                             ),
                           ],
                         ),
                       ],
+                      const SizedBox(height: 20),
+                      _CriteriaSection(
+                        title: l10n.animeListScoreSectionTitle,
+                        options: [
+                          for (final score in _minScoreOptions)
+                            _FilterTag(
+                              label: l10n.animeListMinScore(score),
+                              selected: _minScore == score,
+                              onChanged: (selected) => _change(
+                                () => _minScore = selected ? score : null,
+                              ),
+                            ),
+                        ],
+                      ),
                       if (widget.genres case final genres?)
                         _GenresSection(
                           cubit: genres,
@@ -286,6 +359,19 @@ class _AnimeListCriteriaSheetState extends State<_AnimeListCriteriaSheet> {
                               selected: _seasons.contains(season),
                               onChanged: (selected) =>
                                   _toggle(_seasons, season, selected),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      _CriteriaSection(
+                        title: l10n.animeListOriginSectionTitle,
+                        options: [
+                          for (final origin in AnimeOriginFilter.values)
+                            _FilterTag(
+                              label: animeOriginFilterLabel(l10n, origin),
+                              selected: _origins.contains(origin),
+                              onChanged: (selected) =>
+                                  _toggle(_origins, origin, selected),
                             ),
                         ],
                       ),
@@ -625,10 +711,22 @@ String animeListSortLabel(AppLocalizations l10n, AnimeListSortOption sort) =>
 String animeKindFilterLabel(AppLocalizations l10n, AnimeKindFilter kind) =>
     switch (kind) {
       AnimeKindFilter.tv => l10n.animeKindTv,
+      AnimeKindFilter.tv13 => l10n.animeKindTv13,
       AnimeKindFilter.movie => l10n.animeKindMovie,
       AnimeKindFilter.ova => l10n.animeKindOva,
       AnimeKindFilter.ona => l10n.animeKindOna,
     };
+
+String animeOriginFilterLabel(
+  AppLocalizations l10n,
+  AnimeOriginFilter origin,
+) => switch (origin) {
+  AnimeOriginFilter.original => l10n.animeOriginOriginal,
+  AnimeOriginFilter.manga => l10n.animeOriginManga,
+  AnimeOriginFilter.lightNovel => l10n.animeOriginLightNovel,
+  AnimeOriginFilter.visualNovel => l10n.animeOriginVisualNovel,
+  AnimeOriginFilter.game => l10n.animeOriginGame,
+};
 
 String animeStatusFilterLabel(
   AppLocalizations l10n,

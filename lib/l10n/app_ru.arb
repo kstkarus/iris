@@ -709,5 +709,33 @@
   "settingsUpdateOpenDetails": "Подробнее",
   "settingsUpdateAvailableHint": "Доступно обновление",
   "animeDetailsBackToDescriptionButton": "К описанию",
-  "animeDetailsBackToSourcesButton": "К источникам"
+  "animeDetailsBackToSourcesButton": "К источникам",
+  "animeDetailsSimilarTitle": "Похожее",
+  "animeKindTv13": "ТВ до 13 серий",
+  "animeListHideInList": "Не в списке",
+  "animeListScoreSectionTitle": "Оценка",
+  "animeListMinScore": "{score}+",
+  "@animeListMinScore": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "animeListOriginSectionTitle": "Первоисточник",
+  "animeOriginOriginal": "Оригинал",
+  "animeOriginManga": "Манга",
+  "animeOriginLightNovel": "Ранобэ",
+  "animeOriginVisualNovel": "Визуальная новелла",
+  "animeOriginGame": "Игра",
+  "catalogShowcaseError": "Не удалось загрузить каталог.",
+  "catalogShelfFromPlanned": "Из запланированного",
+  "catalogShelfThisSeason": "В этом сезоне",
+  "catalogShelfLastSeason": "Прошлый сезон",
+  "catalogShelfDiscover": "Случайная подборка",
+  "catalogShelfUpcoming": "Скоро выйдут",
+  "catalogShelfShuffle": "Перемешать",
+  "catalogShelfScrollLeft": "Прокрутить влево",
+  "catalogShelfScrollRight": "Прокрутить вправо",
+  "catalogPresetAll": "Весь каталог"
 }

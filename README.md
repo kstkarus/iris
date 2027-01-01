@@ -29,8 +29,8 @@ The interface is available in English and Russian. Online sources provide Russia
 
 ## Features
 
-- **Catalog & search.** Browse popular, top-rated, and recent anime with filters by type, status, genre, season, age rating, episode length, and your Shikimori list.
-- **Title & character pages.** Synopsis, metadata, related titles, character pages, and Shikimori friends who have the title in their lists.
+- **Catalog & search.** Start on a discovery showcase with seasonal, Planned, random, and upcoming shelves, or browse and filter the full catalog by type, status, score, genre, season, source material, age rating, episode length, and your Shikimori list.
+- **Title & character pages.** Synopsis, metadata, related and similar titles, character pages, and Shikimori friends who have the title in their lists.
 - **Online & torrent sources.** Watch or download from AniLibria, yummy_anime, AnimeJoy, and Nyaa, or attach your own magnet link or `.torrent` file to any anime.
 - **In-app player.** Built on `mpv` (`media_kit`) with torrent streaming piece by piece, audio and ASS/SSA subtitle controls, opening skip via chapters or [AniSkip](https://api.aniskip.com), resume and next-episode prompts, touch gestures on phones, and picture in picture on Android, iOS 15+, and Windows.
 - **Offline downloads.** Download online episodes and torrent files in a resumable queue with batch selection, drag reordering, and temporary cache cleanup. Completed files play from disk automatically.

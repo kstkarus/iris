@@ -37,6 +37,11 @@ Map<String, dynamic> shikimoriAnimeListVariables(AnimeListQuery query) {
       ))
         duration.apiValue,
     ]),
+    'origin': _joinOrNull([
+      for (final origin in _ordered(AnimeOriginFilter.values, filters.origins))
+        origin.apiValue,
+    ]),
+    'score': filters.minScore,
   };
 }
 
@@ -49,7 +54,20 @@ extension AnimeListSortOptionApi on AnimeListSortOption {
 }
 
 extension AnimeKindFilterApi on AnimeKindFilter {
-  String get apiValue => name;
+  String get apiValue => switch (this) {
+    AnimeKindFilter.tv13 => 'tv_13',
+    _ => name,
+  };
+}
+
+extension AnimeOriginFilterApi on AnimeOriginFilter {
+  String get apiValue => switch (this) {
+    AnimeOriginFilter.original => 'original',
+    AnimeOriginFilter.manga => 'manga',
+    AnimeOriginFilter.lightNovel => 'light_novel',
+    AnimeOriginFilter.visualNovel => 'visual_novel',
+    AnimeOriginFilter.game => 'game',
+  };
 }
 
 extension AnimeStatusFilterApi on AnimeStatusFilter {
@@ -89,13 +107,20 @@ extension SeasonFilterApi on SeasonFilter {
   };
 }
 
-/// Shikimori's `mylist` value: the statuses wanted, and `!completed` to
-/// leave out what is finished.
-String? _myList(AnimeListFilters filters) => _joinOrNull([
-  for (final status in _ordered(UserRateStatus.values, filters.myList))
-    UserRateDto.statusToApi(status),
-  if (filters.hideCompleted) '!completed',
-]);
+/// Shikimori `mylist` value excluding every status in the user's list.
+const shikimoriExcludeAllMyList =
+    '!planned,!watching,!rewatching,!completed,!on_hold,!dropped';
+
+/// Shikimori's `mylist` value: the statuses wanted, `!completed` to leave
+/// out what is finished, or all negated statuses when [hideInList] is set.
+String? _myList(AnimeListFilters filters) {
+  if (filters.hideInList) return shikimoriExcludeAllMyList;
+  return _joinOrNull([
+    for (final status in _ordered(UserRateStatus.values, filters.myList))
+      UserRateDto.statusToApi(status),
+    if (filters.hideCompleted) '!completed',
+  ]);
+}
 
 String? _joinOrNull(List<String> values) =>
     values.isEmpty ? null : values.join(',');

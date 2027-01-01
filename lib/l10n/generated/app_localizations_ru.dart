@@ -2147,4 +2147,69 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get animeDetailsBackToSourcesButton => 'К источникам';
+
+  @override
+  String get animeDetailsSimilarTitle => 'Похожее';
+
+  @override
+  String get animeKindTv13 => 'ТВ до 13 серий';
+
+  @override
+  String get animeListHideInList => 'Не в списке';
+
+  @override
+  String get animeListScoreSectionTitle => 'Оценка';
+
+  @override
+  String animeListMinScore(int score) {
+    return '$score+';
+  }
+
+  @override
+  String get animeListOriginSectionTitle => 'Первоисточник';
+
+  @override
+  String get animeOriginOriginal => 'Оригинал';
+
+  @override
+  String get animeOriginManga => 'Манга';
+
+  @override
+  String get animeOriginLightNovel => 'Ранобэ';
+
+  @override
+  String get animeOriginVisualNovel => 'Визуальная новелла';
+
+  @override
+  String get animeOriginGame => 'Игра';
+
+  @override
+  String get catalogShowcaseError => 'Не удалось загрузить каталог.';
+
+  @override
+  String get catalogShelfFromPlanned => 'Из запланированного';
+
+  @override
+  String get catalogShelfThisSeason => 'В этом сезоне';
+
+  @override
+  String get catalogShelfLastSeason => 'Прошлый сезон';
+
+  @override
+  String get catalogShelfDiscover => 'Случайная подборка';
+
+  @override
+  String get catalogShelfUpcoming => 'Скоро выйдут';
+
+  @override
+  String get catalogShelfShuffle => 'Перемешать';
+
+  @override
+  String get catalogShelfScrollLeft => 'Прокрутить влево';
+
+  @override
+  String get catalogShelfScrollRight => 'Прокрутить вправо';
+
+  @override
+  String get catalogPresetAll => 'Весь каталог';
 }

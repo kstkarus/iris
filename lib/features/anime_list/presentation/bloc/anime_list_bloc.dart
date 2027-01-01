@@ -43,12 +43,10 @@ class AnimeListBloc extends Bloc<AnimeListEvent, AnimeListState> {
   bool get fetchesWithoutQuery => true;
 
   void _onStarted(AnimeListStarted event, Emitter<AnimeListState> emit) {
-    _restartList(
-      emit,
-      query: '',
-      sort: AnimeListSortOption.popularity,
-      filters: const AnimeListFilters(),
-    );
+    final filters = state.signedIn
+        ? event.filters
+        : event.filters.withoutMyList();
+    _restartList(emit, query: '', sort: event.sort, filters: filters);
   }
 
   void _onInitialRetryRequested(

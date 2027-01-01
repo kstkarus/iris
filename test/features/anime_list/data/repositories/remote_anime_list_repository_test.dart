@@ -161,6 +161,8 @@ void main() {
       'season': null,
       'rating': null,
       'duration': null,
+      'origin': null,
+      'score': null,
     });
   });
 }

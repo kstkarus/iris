@@ -277,7 +277,12 @@ void main() {
 
     await tester.tap(find.text('Filter & sort'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Score'));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('catalog_sort_choice')),
+        matching: find.text('Score'),
+      ),
+    );
     await tester.tap(find.text('Movie'));
     await tester.tap(find.text('Released'));
     await tester.tap(find.text('Show results'));
@@ -299,7 +304,12 @@ void main() {
 
     await tester.tap(find.text('Filter & sort'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Score'));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('catalog_sort_choice')),
+        matching: find.text('Score'),
+      ),
+    );
     await tester.tap(find.text('Movie'));
     await tester.tap(find.text('Released'));
     await tester.tap(find.text('Reset'));

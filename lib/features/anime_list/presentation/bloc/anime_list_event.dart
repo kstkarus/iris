@@ -6,7 +6,13 @@ abstract class AnimeListEvent {
 }
 
 class AnimeListStarted extends AnimeListEvent {
-  const AnimeListStarted();
+  const AnimeListStarted({
+    this.sort = AnimeListSortOption.popularity,
+    this.filters = const AnimeListFilters(),
+  });
+
+  final AnimeListSortOption sort;
+  final AnimeListFilters filters;
 }
 
 class AnimeListInitialRetryRequested extends AnimeListEvent {

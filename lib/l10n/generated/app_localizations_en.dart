@@ -2112,4 +2112,69 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get animeDetailsBackToSourcesButton => 'Back to sources';
+
+  @override
+  String get animeDetailsSimilarTitle => 'Similar';
+
+  @override
+  String get animeKindTv13 => 'TV (up to 13 ep.)';
+
+  @override
+  String get animeListHideInList => 'Not in my list';
+
+  @override
+  String get animeListScoreSectionTitle => 'Score';
+
+  @override
+  String animeListMinScore(int score) {
+    return '$score+';
+  }
+
+  @override
+  String get animeListOriginSectionTitle => 'Source';
+
+  @override
+  String get animeOriginOriginal => 'Original';
+
+  @override
+  String get animeOriginManga => 'Manga';
+
+  @override
+  String get animeOriginLightNovel => 'Light novel';
+
+  @override
+  String get animeOriginVisualNovel => 'Visual novel';
+
+  @override
+  String get animeOriginGame => 'Game';
+
+  @override
+  String get catalogShowcaseError => 'Couldn’t load the catalog.';
+
+  @override
+  String get catalogShelfFromPlanned => 'From Planned';
+
+  @override
+  String get catalogShelfThisSeason => 'This season';
+
+  @override
+  String get catalogShelfLastSeason => 'Last season';
+
+  @override
+  String get catalogShelfDiscover => 'Random picks';
+
+  @override
+  String get catalogShelfUpcoming => 'Coming soon';
+
+  @override
+  String get catalogShelfShuffle => 'Shuffle';
+
+  @override
+  String get catalogShelfScrollLeft => 'Scroll left';
+
+  @override
+  String get catalogShelfScrollRight => 'Scroll right';
+
+  @override
+  String get catalogPresetAll => 'Full catalog';
 }

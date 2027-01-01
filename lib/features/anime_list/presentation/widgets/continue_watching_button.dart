@@ -8,6 +8,7 @@ import 'package:iris/entities/watch_progress/domain/watch_progress.dart';
 import 'package:iris/entities/watch_progress/presentation/watch_progress_cubit.dart';
 import 'package:iris/features/anime_details/domain/repositories/anime_details_repository.dart';
 import 'package:iris/features/anime_list/presentation/bloc/anime_list_bloc.dart';
+import 'package:iris/features/anime_list/presentation/cubit/catalog_showcase_cubit.dart';
 import 'package:iris/features/anime_list/presentation/cubit/continue_watching_posters_cubit.dart';
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_row.dart';
 import 'package:iris/features/player/presentation/open_resume_playback.dart';
@@ -37,10 +38,15 @@ void openContinueWatchingAnime(BuildContext context, WatchProgress progress) {
   );
 }
 
-/// Collects already-loaded catalog poster URLs when a catalog bloc is in scope.
+/// Collects already-loaded catalog poster URLs when a catalog bloc or showcase
+/// cubit is in scope.
 Map<String, String> knownCatalogPosters(BuildContext context) => {
   for (final item in context.read<AnimeListBloc?>()?.state.items ?? const [])
     if (item.anime.posterUrl.isNotEmpty) item.anime.id: item.anime.posterUrl,
+  for (final shelf
+      in context.read<CatalogShowcaseCubit?>()?.state.shelves ?? const [])
+    for (final item in shelf.items)
+      if (item.anime.posterUrl.isNotEmpty) item.anime.id: item.anime.posterUrl,
 };
 
 /// Shared Continue Watching history list rendered inside both the desktop

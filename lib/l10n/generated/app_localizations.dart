@@ -3673,6 +3673,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Back to sources'**
   String get animeDetailsBackToSourcesButton;
+
+  /// No description provided for @animeDetailsSimilarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Similar'**
+  String get animeDetailsSimilarTitle;
+
+  /// No description provided for @animeKindTv13.
+  ///
+  /// In en, this message translates to:
+  /// **'TV (up to 13 ep.)'**
+  String get animeKindTv13;
+
+  /// No description provided for @animeListHideInList.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in my list'**
+  String get animeListHideInList;
+
+  /// No description provided for @animeListScoreSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Score'**
+  String get animeListScoreSectionTitle;
+
+  /// No description provided for @animeListMinScore.
+  ///
+  /// In en, this message translates to:
+  /// **'{score}+'**
+  String animeListMinScore(int score);
+
+  /// No description provided for @animeListOriginSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get animeListOriginSectionTitle;
+
+  /// No description provided for @animeOriginOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get animeOriginOriginal;
+
+  /// No description provided for @animeOriginManga.
+  ///
+  /// In en, this message translates to:
+  /// **'Manga'**
+  String get animeOriginManga;
+
+  /// No description provided for @animeOriginLightNovel.
+  ///
+  /// In en, this message translates to:
+  /// **'Light novel'**
+  String get animeOriginLightNovel;
+
+  /// No description provided for @animeOriginVisualNovel.
+  ///
+  /// In en, this message translates to:
+  /// **'Visual novel'**
+  String get animeOriginVisualNovel;
+
+  /// No description provided for @animeOriginGame.
+  ///
+  /// In en, this message translates to:
+  /// **'Game'**
+  String get animeOriginGame;
+
+  /// No description provided for @catalogShowcaseError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the catalog.'**
+  String get catalogShowcaseError;
+
+  /// No description provided for @catalogShelfFromPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'From Planned'**
+  String get catalogShelfFromPlanned;
+
+  /// No description provided for @catalogShelfThisSeason.
+  ///
+  /// In en, this message translates to:
+  /// **'This season'**
+  String get catalogShelfThisSeason;
+
+  /// No description provided for @catalogShelfLastSeason.
+  ///
+  /// In en, this message translates to:
+  /// **'Last season'**
+  String get catalogShelfLastSeason;
+
+  /// No description provided for @catalogShelfDiscover.
+  ///
+  /// In en, this message translates to:
+  /// **'Random picks'**
+  String get catalogShelfDiscover;
+
+  /// No description provided for @catalogShelfUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming soon'**
+  String get catalogShelfUpcoming;
+
+  /// No description provided for @catalogShelfShuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle'**
+  String get catalogShelfShuffle;
+
+  /// No description provided for @catalogShelfScrollLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll left'**
+  String get catalogShelfScrollLeft;
+
+  /// No description provided for @catalogShelfScrollRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll right'**
+  String get catalogShelfScrollRight;
+
+  /// No description provided for @catalogPresetAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Full catalog'**
+  String get catalogPresetAll;
 }
 
 class _AppLocalizationsDelegate

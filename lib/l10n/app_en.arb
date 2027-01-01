@@ -1202,5 +1202,33 @@
   "settingsUpdateOpenDetails": "Details",
   "settingsUpdateAvailableHint": "Update available",
   "animeDetailsBackToDescriptionButton": "Back to details",
-  "animeDetailsBackToSourcesButton": "Back to sources"
+  "animeDetailsBackToSourcesButton": "Back to sources",
+  "animeDetailsSimilarTitle": "Similar",
+  "animeKindTv13": "TV (up to 13 ep.)",
+  "animeListHideInList": "Not in my list",
+  "animeListScoreSectionTitle": "Score",
+  "animeListMinScore": "{score}+",
+  "@animeListMinScore": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "animeListOriginSectionTitle": "Source",
+  "animeOriginOriginal": "Original",
+  "animeOriginManga": "Manga",
+  "animeOriginLightNovel": "Light novel",
+  "animeOriginVisualNovel": "Visual novel",
+  "animeOriginGame": "Game",
+  "catalogShowcaseError": "Couldn’t load the catalog.",
+  "catalogShelfFromPlanned": "From Planned",
+  "catalogShelfThisSeason": "This season",
+  "catalogShelfLastSeason": "Last season",
+  "catalogShelfDiscover": "Random picks",
+  "catalogShelfUpcoming": "Coming soon",
+  "catalogShelfShuffle": "Shuffle",
+  "catalogShelfScrollLeft": "Scroll left",
+  "catalogShelfScrollRight": "Scroll right",
+  "catalogPresetAll": "Full catalog"
 }

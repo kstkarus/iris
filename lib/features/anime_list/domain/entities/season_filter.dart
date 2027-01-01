@@ -42,17 +42,25 @@ class SeasonFilter {
 AnimeSeason seasonOfMonth(int month) =>
     AnimeSeason.values[((month - 1) ~/ 3).clamp(0, 3)];
 
+/// The current broadcast quarter on [now].
+SeasonFilter currentSeasonFilter(DateTime now) =>
+    SeasonFilter.season(seasonOfMonth(now.month), now.year);
+
+/// The broadcast quarter immediately before [now].
+SeasonFilter previousSeasonFilter(DateTime now) {
+  final season = seasonOfMonth(now.month);
+  return season == AnimeSeason.winter
+      ? SeasonFilter.season(AnimeSeason.fall, now.year - 1)
+      : SeasonFilter.season(AnimeSeason.values[season.index - 1], now.year);
+}
+
 /// The stretches offered on [now]: this and the last season, this and the
 /// last year, the decades since 2000, and everything older.
 List<SeasonFilter> seasonFilterPresets(DateTime now) {
-  final season = seasonOfMonth(now.month);
-  final previous = season == AnimeSeason.winter
-      ? SeasonFilter.season(AnimeSeason.fall, now.year - 1)
-      : SeasonFilter.season(AnimeSeason.values[season.index - 1], now.year);
   final decade = now.year - now.year % 10;
   return [
-    SeasonFilter.season(season, now.year),
-    previous,
+    currentSeasonFilter(now),
+    previousSeasonFilter(now),
     SeasonFilter.year(now.year),
     SeasonFilter.year(now.year - 1),
     for (var start = decade; start >= 2000; start -= 10)

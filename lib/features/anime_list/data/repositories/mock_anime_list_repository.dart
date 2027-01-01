@@ -79,7 +79,15 @@ bool _matchesSearch(AnimeListItem item, String? search) {
 bool _matchesFilters(AnimeListItem item, AnimeListFilters filters) {
   final matchesKind =
       filters.kinds.isEmpty ||
-      filters.kinds.any((kind) => kind.apiValue == item.anime.kind);
+      filters.kinds.any(
+        (kind) => switch (kind) {
+          AnimeKindFilter.tv13 =>
+            item.anime.kind == 'tv' &&
+                item.anime.episodes > 0 &&
+                item.anime.episodes <= 13,
+          _ => kind.apiValue == item.anime.kind,
+        },
+      );
   final matchesStatus =
       filters.statuses.isEmpty ||
       filters.statuses.any((status) => status.apiValue == item.anime.status);
@@ -90,8 +98,14 @@ bool _matchesFilters(AnimeListItem item, AnimeListFilters filters) {
       filters.seasons.isEmpty ||
       (year != null &&
           filters.seasons.any((season) => _seasonHasYear(season, year)));
+  final matchesScore =
+      filters.minScore == null || item.anime.score >= filters.minScore!;
 
-  return matchesKind && matchesStatus && matchesMyList && matchesSeason;
+  return matchesKind &&
+      matchesStatus &&
+      matchesMyList &&
+      matchesSeason &&
+      matchesScore;
 }
 
 bool _seasonHasYear(SeasonFilter season, int year) => switch (season.kind) {

@@ -31,6 +31,8 @@ void main() {
       'season': null,
       'rating': null,
       'duration': null,
+      'origin': null,
+      'score': null,
     });
   });
 
@@ -49,6 +51,8 @@ void main() {
       'season': null,
       'rating': null,
       'duration': null,
+      'origin': null,
+      'score': null,
     });
   });
 
@@ -88,5 +92,24 @@ void main() {
     expect(variables['season'], '2010_2019,2025');
     expect(variables['rating'], 'g,pg_13');
     expect(variables['duration'], 'F');
+  });
+
+  test('serializes hideInList, minScore, tv13, and origin filters', () {
+    const query = AnimeListQuery(
+      page: 1,
+      limit: 12,
+      filters: AnimeListFilters(
+        kinds: {AnimeKindFilter.tv13},
+        hideInList: true,
+        minScore: 8,
+        origins: {AnimeOriginFilter.original, AnimeOriginFilter.lightNovel},
+      ),
+    );
+
+    final variables = shikimoriAnimeListVariables(query);
+    expect(variables['kind'], 'tv_13');
+    expect(variables['mylist'], shikimoriExcludeAllMyList);
+    expect(variables['score'], 8);
+    expect(variables['origin'], 'original,light_novel');
   });
 }

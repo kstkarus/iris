@@ -23,6 +23,7 @@ import 'package:iris/features/downloads/presentation/widgets/download_queue.dart
 import 'package:iris/features/anime_list/presentation/bloc/anime_list_bloc.dart';
 import 'package:iris/features/anime_list/domain/entities/anime_list_query.dart';
 import 'package:iris/features/anime_list/presentation/widgets/anime_list_view.dart';
+import 'package:iris/features/anime_list/presentation/widgets/catalog_showcase_view.dart';
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_button.dart';
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_rail.dart';
 import 'package:iris/features/profile/presentation/pages/profile_page.dart';
@@ -1215,7 +1216,7 @@ void main() {
         closeTo(DesktopSideRail.width + leftNotch, 0.01),
       );
 
-      final contentContext = tester.element(find.byType(AnimeListView));
+      final contentContext = tester.element(find.byType(CatalogShowcaseView));
       expect(MediaQuery.paddingOf(contentContext).left, 0);
       expect(
         DesktopRailScope.railWidthOf(contentContext),
@@ -1321,7 +1322,9 @@ void main() {
 
       // Root catalog sees zero bottom padding (consumed by MobileBottomTabs).
       expect(
-        MediaQuery.paddingOf(tester.element(find.byType(AnimeListView))).bottom,
+        MediaQuery.paddingOf(
+          tester.element(find.byType(CatalogShowcaseView)),
+        ).bottom,
         0,
       );
 
@@ -1634,9 +1637,6 @@ void main() {
       tester,
     ) async {
       await pumpMockApp(tester, size: size);
-      final bloc = tester
-          .element(find.byType(AnimeListView))
-          .read<AnimeListBloc>();
       await tester.tap(
         size.width < 600
             ? find.byTooltip('Filter & sort')
@@ -1646,6 +1646,9 @@ void main() {
       await tester.tap(find.text('Movie'));
       await tester.tap(find.widgetWithText(FilledButton, 'Show'));
       await tester.pumpAndSettle();
+      final bloc = tester
+          .element(find.byType(AnimeListView))
+          .read<AnimeListBloc>();
       expect(bloc.state.filters.kinds, {AnimeKindFilter.movie});
       expect(find.text('Movie'), findsOneWidget);
       expect(tester.takeException(), isNull);

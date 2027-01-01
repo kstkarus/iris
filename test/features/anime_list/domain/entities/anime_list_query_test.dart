@@ -9,12 +9,21 @@ void main() {
       kinds: {AnimeKindFilter.tv},
       myList: {UserRateStatus.watching},
       hideCompleted: true,
+      hideInList: true,
+      minScore: 8,
+      origins: {AnimeOriginFilter.original},
     );
 
     expect(filters.usesMyList, isTrue);
+    expect(filters.matchesMyListStatus(null), isTrue);
+    expect(filters.matchesMyListStatus(UserRateStatus.planned), isFalse);
     expect(
       filters.withoutMyList(),
-      const AnimeListFilters(kinds: {AnimeKindFilter.tv}),
+      const AnimeListFilters(
+        kinds: {AnimeKindFilter.tv},
+        minScore: 8,
+        origins: {AnimeOriginFilter.original},
+      ),
     );
   });
 }

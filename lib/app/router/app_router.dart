@@ -19,17 +19,22 @@ import 'package:iris/entities/user_rate/presentation/user_rate_cubit.dart';
 import 'package:iris/entities/user_rate/presentation/user_rate_book_cubit.dart';
 import 'package:iris/features/online_sources/domain/repositories/online_quality_preferences.dart';
 import 'package:iris/features/anime_details/domain/repositories/anime_details_repository.dart';
+import 'package:iris/features/anime_details/domain/repositories/similar_anime_repository.dart';
 import 'package:iris/features/anime_details/presentation/cubit/anime_details_cubit.dart';
 import 'package:iris/features/anime_details/presentation/cubit/friend_rates_cubit.dart';
+import 'package:iris/features/anime_details/presentation/cubit/similar_anime_cubit.dart';
 import 'package:iris/features/anime_details/presentation/models/anime_desktop_watch_host.dart';
 import 'package:iris/features/anime_details/presentation/models/anime_details_preview.dart';
 import 'package:iris/features/anime_details/presentation/pages/anime_details_page.dart';
+import 'package:iris/features/anime_list/domain/entities/catalog_showcase.dart';
 import 'package:iris/features/anime_list/domain/repositories/anime_genres_repository.dart';
 import 'package:iris/features/anime_list/presentation/cubit/anime_genres_cubit.dart';
 import 'package:iris/features/anime_list/presentation/bloc/anime_list_bloc.dart';
 import 'package:iris/features/anime_list/presentation/bloc/anime_search_bloc.dart';
 import 'package:iris/features/anime_list/presentation/bloc/anime_list_event.dart';
+import 'package:iris/features/anime_list/presentation/cubit/catalog_showcase_cubit.dart';
 import 'package:iris/features/anime_list/presentation/pages/anime_list_page.dart';
+import 'package:iris/features/anime_list/presentation/pages/catalog_showcase_page.dart';
 import 'package:iris/features/anime_list/domain/repositories/anime_list_repository.dart';
 import 'package:iris/features/anime_list/domain/repositories/search_history_repository.dart';
 import 'package:iris/features/anime_list/presentation/cubit/anime_list_preview_cubit.dart';
@@ -214,20 +219,19 @@ abstract final class AppRouter {
                   path: '/',
                   name: 'anime-list',
                   builder: (context, state) {
-                    final signedIn =
-                        accountIdOf(context.read<AuthCubit>().state) != null;
+                    final authState = context.read<AuthCubit>().state;
+                    final accountId = accountIdOf(authState);
+                    final signedIn = accountId != null;
                     var restored = false;
                     return MultiBlocProvider(
                       providers: [
                         BlocProvider(
-                          create: (_) => serviceLocator<AnimeListBloc>()
-                            ..add(
-                              AnimeListAccountChanged(
-                                signedIn: signedIn,
-                                reload: false,
+                          lazy: false,
+                          create: (_) =>
+                              serviceLocator<CatalogShowcaseCubit>()..syncAuth(
+                                restoring: authState is AuthRestoring,
+                                accountId: accountId,
                               ),
-                            )
-                            ..add(const AnimeListStarted()),
                         ),
                         BlocProvider(
                           create: (_) => AnimeListPreviewCubit(
@@ -255,23 +259,32 @@ abstract final class AppRouter {
                             ),
                         ),
                       ],
-                      // Signing in or out changes which titles carry the
-                      // user's list; a session restored at launch already
-                      // signed the first page in.
+                      // Showcase waits for AuthRestoring to settle so the
+                      // first load already matches the account (with Planned
+                      // and Not-in-my-list) without flashing guest shelves.
                       child: BlocListener<AuthCubit, AuthState>(
                         listenWhen: (previous, current) {
                           restored = previous is AuthRestoring;
-                          return accountIdOf(previous) != accountIdOf(current);
+                          return (previous is AuthRestoring) !=
+                                  (current is AuthRestoring) ||
+                              accountIdOf(previous) != accountIdOf(current);
                         },
                         listener: (context, auth) {
-                          final event = AnimeListAccountChanged(
-                            signedIn: accountIdOf(auth) != null,
-                            reload: !restored,
+                          final nextAccountId = accountIdOf(auth);
+                          context.read<CatalogShowcaseCubit>().syncAuth(
+                            restoring: auth is AuthRestoring,
+                            accountId: nextAccountId,
                           );
-                          context.read<AnimeListBloc>().add(event);
-                          context.read<AnimeSearchBloc>().add(event);
+                          if (nextAccountId != null || !restored) {
+                            context.read<AnimeSearchBloc>().add(
+                              AnimeListAccountChanged(
+                                signedIn: nextAccountId != null,
+                                reload: !restored,
+                              ),
+                            );
+                          }
                         },
-                        child: AnimeListPage(
+                        child: CatalogShowcasePage(
                           detailsRepository:
                               serviceLocator<AnimeDetailsRepository>(),
                         ),
@@ -279,6 +292,95 @@ abstract final class AppRouter {
                     );
                   },
                   routes: [
+                    GoRoute(
+                      path: 'browse',
+                      name: 'catalog-browse',
+                      builder: (context, state) {
+                        final preset = switch (state.extra) {
+                          final CatalogBrowsePreset preset => preset,
+                          _ => const CatalogBrowsePreset(),
+                        };
+                        final signedIn =
+                            accountIdOf(context.read<AuthCubit>().state) !=
+                            null;
+                        var restored = false;
+                        return MultiBlocProvider(
+                          providers: [
+                            BlocProvider(
+                              create: (_) => serviceLocator<AnimeListBloc>()
+                                ..add(
+                                  AnimeListAccountChanged(
+                                    signedIn: signedIn,
+                                    reload: false,
+                                  ),
+                                )
+                                ..add(
+                                  AnimeListStarted(
+                                    sort: preset.sort,
+                                    filters: preset.filters,
+                                  ),
+                                ),
+                            ),
+                            BlocProvider(
+                              create: (_) => AnimeListPreviewCubit(
+                                repository:
+                                    serviceLocator<AnimeListRepository>(),
+                              ),
+                            ),
+                            BlocProvider(
+                              create: (_) => SearchHistoryCubit(
+                                repository:
+                                    serviceLocator<SearchHistoryRepository>(),
+                              ),
+                            ),
+                            BlocProvider(
+                              create: (_) => AnimeGenresCubit(
+                                repository:
+                                    serviceLocator<AnimeGenresRepository>(),
+                              ),
+                            ),
+                            BlocProvider(
+                              create: (_) => serviceLocator<AnimeSearchBloc>()
+                                ..add(
+                                  AnimeListAccountChanged(
+                                    signedIn: signedIn,
+                                    reload: false,
+                                  ),
+                                )
+                                ..add(
+                                  AnimeListCriteriaApplied(
+                                    sort: preset.sort,
+                                    filters: signedIn
+                                        ? preset.filters
+                                        : preset.filters.withoutMyList(),
+                                  ),
+                                ),
+                            ),
+                          ],
+                          child: BlocListener<AuthCubit, AuthState>(
+                            listenWhen: (previous, current) {
+                              restored = previous is AuthRestoring;
+                              return accountIdOf(previous) !=
+                                  accountIdOf(current);
+                            },
+                            listener: (context, auth) {
+                              final event = AnimeListAccountChanged(
+                                signedIn: accountIdOf(auth) != null,
+                                reload: !restored,
+                              );
+                              context.read<AnimeListBloc>().add(event);
+                              context.read<AnimeSearchBloc>().add(event);
+                            },
+                            child: AnimeListPage(
+                              detailsRepository:
+                                  serviceLocator<AnimeDetailsRepository>(),
+                              showAppBar: true,
+                              titleOverride: preset.title,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                     _userProfileRoute(path: 'user/:id', name: 'user-profile'),
                     ..._detailRoutes(),
                   ],
@@ -597,6 +699,12 @@ List<RouteBase> _detailRoutes({String namePrefix = ''}) {
               )..accountChanged(accountIdOf(context.read<AuthCubit>().state)),
             ),
             BlocProvider(
+              create: (_) => SimilarAnimeCubit(
+                animeId: animeId,
+                repository: serviceLocator<SimilarAnimeRepository>(),
+              )..load(),
+            ),
+            BlocProvider(
               create: (_) => AnimeCharactersCubit(
                 animeId: animeId,
                 repository: serviceLocator<CharactersRepository>(),
@@ -615,6 +723,7 @@ List<RouteBase> _detailRoutes({String namePrefix = ''}) {
             onChanged: (context, accountId) {
               context.read<UserRateCubit>().accountChanged(accountId);
               context.read<FriendRatesCubit>().show(accountId);
+              context.read<SimilarAnimeCubit>().load();
             },
             child: AnimeDetailsPage(
               preview: preview,

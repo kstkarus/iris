@@ -35,7 +35,9 @@ query AnimePage(
   $genre: String,
   $season: SeasonString,
   $rating: RatingString,
-  $duration: DurationString
+  $duration: DurationString,
+  $origin: OriginString,
+  $score: Int
 ) {
   animes(
     page: $page,
@@ -49,6 +51,8 @@ query AnimePage(
     season: $season,
     rating: $rating,
     duration: $duration,
+    origin: $origin,
+    score: $score,
     censored: true
   ) {
 '''

@@ -9,6 +9,7 @@ import 'package:iris/features/anime_details/presentation/widgets/friends_section
 import 'package:iris/features/anime_details/presentation/widgets/my_list_section.dart';
 import 'package:iris/features/anime_details/presentation/widgets/recently_watched_section.dart';
 import 'package:iris/features/anime_details/presentation/widgets/related_anime_section.dart';
+import 'package:iris/features/anime_details/presentation/widgets/similar_anime_section.dart';
 import 'package:iris/features/characters/presentation/widgets/characters_section.dart';
 import 'package:iris/features/player/presentation/models/anime_player_source_args.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
@@ -162,6 +163,7 @@ class _AnimeDetailsDesktopLayoutState extends State<AnimeDetailsDesktopLayout> {
                     : const SizedBox.shrink(key: ValueKey('no_description')),
               ),
               RelatedAnimeSection(related: widget.related),
+              const SimilarAnimeSection(),
               CharactersSection(
                 animeId: widget.head.anime.id,
                 animeTitles: widget.head.anime.titles,

@@ -32,6 +32,7 @@ class AnimeGrid extends StatefulWidget {
     required this.controller,
     this.header,
     this.contentPadding = EdgeInsets.zero,
+    this.showUserRateBadge = true,
     this.onOpenAnime,
     super.key,
   });
@@ -45,6 +46,7 @@ class AnimeGrid extends StatefulWidget {
   final ScrollController controller;
   final Widget? header;
   final EdgeInsetsGeometry contentPadding;
+  final bool showUserRateBadge;
   final VoidCallback? onOpenAnime;
 
   @override
@@ -151,6 +153,7 @@ class _AnimeGridState extends State<AnimeGrid> {
                       for (final item in items.sublist(start, end))
                         AnimeCard(
                           item: item,
+                          showUserRateBadge: widget.showUserRateBadge,
                           onTap: () {
                             widget.onOpenAnime?.call();
                             context.pushInCurrentBranch(

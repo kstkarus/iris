@@ -16,10 +16,15 @@ class AnimeListFilterChips extends StatelessWidget {
   const AnimeListFilterChips({
     required this.filters,
     this.padding = EdgeInsets.zero,
+    this.onChanged,
     super.key,
   });
   final AnimeListFilters filters;
   final EdgeInsetsGeometry padding;
+
+  /// Optional override when chips control a bloc other than [AnimeListBloc]
+  /// (such as `AnimeSearchBloc` on the catalog showcase).
+  final ValueChanged<AnimeListFilters>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +62,18 @@ class AnimeListFilterChips extends StatelessWidget {
           label: l10n.animeListHideCompleted,
           remaining: filters.copyWith(hideCompleted: false),
         ),
+      if (filters.hideInList)
+        (
+          key: 'hideInList',
+          label: l10n.animeListHideInList,
+          remaining: filters.copyWith(hideInList: false),
+        ),
+      if (filters.minScore case final minScore?)
+        (
+          key: ('minScore', minScore),
+          label: l10n.animeScoreLabel(l10n.animeListMinScore(minScore)),
+          remaining: filters.copyWith(clearMinScore: true),
+        ),
       for (final value in filters.genres)
         (
           key: value,
@@ -73,6 +90,15 @@ class AnimeListFilterChips extends StatelessWidget {
             seasons: {...filters.seasons}..remove(value),
           ),
         ),
+      for (final value in AnimeOriginFilter.values)
+        if (filters.origins.contains(value))
+          (
+            key: value,
+            label: animeOriginFilterLabel(l10n, value),
+            remaining: filters.copyWith(
+              origins: {...filters.origins}..remove(value),
+            ),
+          ),
       for (final value in AnimeRatingFilter.values)
         if (filters.ratings.contains(value))
           (
@@ -94,9 +120,14 @@ class AnimeListFilterChips extends StatelessWidget {
     ];
     void apply(AnimeListFilters value) {
       AppHaptics.selection();
-      context.read<AnimeListBloc>().add(
-        AnimeListCriteriaApplied(filters: value),
-      );
+      final onChanged = this.onChanged;
+      if (onChanged != null) {
+        onChanged(value);
+      } else {
+        context.read<AnimeListBloc>().add(
+          AnimeListCriteriaApplied(filters: value),
+        );
+      }
     }
 
     return DitherSwitcher(
