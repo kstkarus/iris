@@ -104,6 +104,10 @@ class EpisodeMarkCubit extends Cubit<EpisodeMarkState> {
   String? _userId;
   int _session = 0;
   int _accountGeneration;
+  String? _activeAnimeId;
+  int? _activeEpisode;
+  int? _activeFileIndex;
+  bool _hasActiveSource = false;
 
   ValueListenable<int> get revisions => _revision;
   List<_MarkItem> get _available => _items
@@ -117,6 +121,31 @@ class EpisodeMarkCubit extends Cubit<EpisodeMarkState> {
       .toList();
   int get pendingCount => _available.length;
   int get pendingIndex => _shown == null ? -1 : _available.indexOf(_shown!);
+
+  /// Whether the currently shown notice belongs to the episode now playing.
+  bool get isCurrentEpisode => _shown == null || _isCurrentItem(_shown!);
+
+  /// Tracks the currently playing source so settled marks from earlier
+  /// episodes are cleared when moving on, while in-flight saves, offers, and
+  /// unresolved errors survive the switch.
+  void activeSourceChanged(AnimePlayerSource source) {
+    final nextAnimeId = source.animeId;
+    final nextEpisode = source.episodeNumber;
+    final nextFileIndex = source.fileIndex;
+    final switched =
+        _hasActiveSource &&
+        (nextAnimeId != _activeAnimeId ||
+            nextFileIndex != _activeFileIndex ||
+            (nextEpisode != null &&
+                _activeEpisode != null &&
+                nextEpisode != _activeEpisode));
+    _hasActiveSource = true;
+    _activeAnimeId = nextAnimeId;
+    _activeEpisode = nextEpisode;
+    _activeFileIndex = nextFileIndex;
+    if (!switched || isClosed) return;
+    _pruneSettledForOtherEpisodes();
+  }
 
   void showNextPending() {
     final available = _available;
@@ -374,6 +403,30 @@ class EpisodeMarkCubit extends Cubit<EpisodeMarkState> {
       state is EpisodeMarkQueued ||
       state is EpisodeMarkConflict;
   bool _busy(EpisodeMarkState state) => state is EpisodeMarkSaving;
+  bool _settled(EpisodeMarkState state) =>
+      state is EpisodeMarkDone ||
+      state is EpisodeMarkUndone ||
+      state is EpisodeMarkRecorded;
+  bool _isCurrentItem(_MarkItem item) =>
+      !_hasActiveSource ||
+      (item.animeId == _activeAnimeId && item.episode == _activeEpisode);
+
+  void _pruneSettledForOtherEpisodes() {
+    final beforeCount = _items.length;
+    final previousShown = _shown;
+    _items.removeWhere((item) => !_isCurrentItem(item) && _settled(item.state));
+    final shownRemoved =
+        previousShown != null && !_items.contains(previousShown);
+    if (shownRemoved) {
+      _shown = _nextItem();
+    }
+    if (shownRemoved || _items.length != beforeCount) {
+      emit(_shown?.state ?? const EpisodeMarkIdle());
+      _revision.value++;
+    } else if (_shown != null) {
+      _revision.value++;
+    }
+  }
 
   _MarkItem? _nextItem() {
     for (final item in _items) {

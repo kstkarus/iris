@@ -335,6 +335,115 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets(
+    'a previous-episode save finishing after a switch shows for 5 s then dismisses',
+    (tester) async {
+      final marker = _DeferredResultMarker();
+      final cubit = EpisodeMarkCubit(
+        markEpisode: marker,
+        userId: '42',
+        sessionGeneration: () => 0,
+      );
+      final visible = ValueNotifier(false);
+      addTearDown(cubit.close);
+      addTearDown(visible.dispose);
+
+      const nextSource = AnimePlayerSource(
+        animeId: '1',
+        animeTitle: 'Anime',
+        sourceTitle: 'Source',
+        sessionId: 's',
+        fileIndex: 1,
+        fileName: 'Episode 12',
+        files: [
+          PlayerVideoFile(
+            index: 1,
+            name: 'Episode 12',
+            size: 0,
+            extension: '',
+            episodeNumber: 12,
+          ),
+        ],
+      );
+
+      cubit.activeSourceChanged(_source);
+      await tester.pumpWidget(_app(cubit, visible));
+
+      cubit.watched(_source);
+      await tester.pump();
+      expect(find.byKey(const Key('player_mark_progress')), findsOneWidget);
+
+      // User moves to episode 12 while episode 11 is still saving.
+      cubit.activeSourceChanged(nextSource);
+      await tester.pump();
+      expect(find.byKey(const Key('player_mark_progress')), findsOneWidget);
+
+      marker.markReply.complete(_marked);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Episode 11 marked'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
+      expect(find.byKey(const Key('player_mark_disclosure')), findsNothing);
+
+      // After 5 s the transient toast dismisses and fades out completely.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(cubit.state, isA<EpisodeMarkIdle>());
+      expect(find.byKey(const Key('player_mark_plate')), findsNothing);
+
+      // Showing controls on episode 12 does not bring episode 11's badge back.
+      visible.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byKey(const Key('player_mark_plate')), findsNothing);
+    },
+  );
+
+  testWidgets('switching episodes fades out a settled current-episode badge', (
+    tester,
+  ) async {
+    final cubit = EpisodeMarkCubit(
+      markEpisode: _Marker(),
+      userId: '42',
+      sessionGeneration: () => 0,
+    );
+    final visible = ValueNotifier(true);
+    addTearDown(cubit.close);
+    addTearDown(visible.dispose);
+
+    const nextSource = AnimePlayerSource(
+      animeId: '1',
+      animeTitle: 'Anime',
+      sourceTitle: 'Source',
+      sessionId: 's',
+      fileIndex: 1,
+      fileName: 'Episode 12',
+      files: [
+        PlayerVideoFile(
+          index: 1,
+          name: 'Episode 12',
+          size: 0,
+          extension: '',
+          episodeNumber: 12,
+        ),
+      ],
+    );
+
+    cubit.activeSourceChanged(_source);
+    await tester.pumpWidget(_app(cubit, visible));
+
+    cubit.watched(_source);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Episode 11 marked'), findsOneWidget);
+
+    cubit.activeSourceChanged(nextSource);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(cubit.state, isA<EpisodeMarkIdle>());
+    expect(find.byKey(const Key('player_mark_plate')), findsNothing);
+  });
 }
 
 Widget _app(
@@ -385,6 +494,21 @@ class _FailingMarker implements EpisodeMarker {
     required int episode,
     bool Function()? isCurrent,
   }) async => throw StateError('offline');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _DeferredResultMarker implements EpisodeMarker {
+  final markReply = Completer<EpisodeMarkResult>();
+
+  @override
+  Future<EpisodeMarkResult> call({
+    required String userId,
+    required String animeId,
+    required int episode,
+    bool Function()? isCurrent,
+  }) => markReply.future;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

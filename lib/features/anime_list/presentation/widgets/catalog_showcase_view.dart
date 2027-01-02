@@ -558,8 +558,24 @@ class _ShowcaseBody extends StatelessWidget {
               ),
             ),
           );
+        } else if (!state.hasLoadedOnce) {
+          child = CustomScrollView(
+            key: const ValueKey('showcase_loading'),
+            physics: const NeverScrollableScrollPhysics(),
+            slivers: [
+              SliverList.separated(
+                itemCount: 3,
+                separatorBuilder: (_, _) => const SizedBox(height: 36),
+                itemBuilder: (_, index) => _ShelfSkeletonSection(
+                  key: ValueKey('shelf_skeleton_$index'),
+                  index: index,
+                  padding: padding,
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 40)),
+            ],
+          );
         } else {
-          final loading = state.isInitialLoading && !state.hasLoadedOnce;
           child = Stack(
             key: const ValueKey('showcase_shelves'),
             children: [
@@ -569,58 +585,45 @@ class _ShowcaseBody extends StatelessWidget {
                   controller: controller,
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
-                    if (loading)
-                      SliverList.separated(
-                        itemCount: 3,
-                        separatorBuilder: (_, _) => const SizedBox(height: 36),
-                        itemBuilder: (_, index) => _ShelfSkeletonSection(
-                          key: ValueKey('shelf_skeleton_$index'),
+                    SliverList.separated(
+                      itemCount: state.shelves.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 36),
+                      itemBuilder: (context, index) {
+                        final shelf = state.shelves[index];
+                        final isBusy =
+                            (shelf.canShuffle && state.isShufflingDiscover) ||
+                            (shelf.canSwitchAnchor &&
+                                state.isSwitchingSimilarAnchor);
+                        return _CatalogShelfSection(
+                          key: ValueKey(shelf.id),
+                          shelf: shelf,
                           padding: padding,
+                          isActionBusy: isBusy,
+                          onOpenBrowse: onOpenBrowse,
+                          onOpenAnime: onOpenAnime,
+                          onShuffle: shelf.canShuffle
+                              ? cubit.shuffleDiscover
+                              : null,
+                          onSwitchAnchor: shelf.canSwitchAnchor
+                              ? cubit.switchSimilarAnchor
+                              : null,
+                        );
+                      },
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: padding.add(
+                          const EdgeInsets.only(top: 32, bottom: 40),
                         ),
-                      )
-                    else ...[
-                      SliverList.separated(
-                        itemCount: state.shelves.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 36),
-                        itemBuilder: (context, index) {
-                          final shelf = state.shelves[index];
-                          final isBusy =
-                              (shelf.canShuffle && state.isShufflingDiscover) ||
-                              (shelf.canSwitchAnchor &&
-                                  state.isSwitchingSimilarAnchor);
-                          return _CatalogShelfSection(
-                            key: ValueKey(shelf.id),
-                            shelf: shelf,
-                            padding: padding,
-                            isActionBusy: isBusy,
-                            onOpenBrowse: onOpenBrowse,
-                            onOpenAnime: onOpenAnime,
-                            onShuffle: shelf.canShuffle
-                                ? cubit.shuffleDiscover
-                                : null,
-                            onSwitchAnchor: shelf.canSwitchAnchor
-                                ? cubit.switchSimilarAnchor
-                                : null,
-                          );
-                        },
-                      ),
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: padding.add(
-                            const EdgeInsets.only(top: 32, bottom: 40),
-                          ),
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: _AllCatalogFooterButton(
-                              onPressed: () =>
-                                  onOpenBrowse(const CatalogBrowsePreset()),
-                            ),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: _AllCatalogFooterButton(
+                            onPressed: () =>
+                                onOpenBrowse(const CatalogBrowsePreset()),
                           ),
                         ),
                       ),
-                    ],
-                    if (loading)
-                      const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                    ),
                   ],
                 ),
               ),
@@ -635,11 +638,7 @@ class _ShowcaseBody extends StatelessWidget {
             ],
           );
         }
-        return DitherSwitcher(
-          expand: true,
-          duration: const Duration(milliseconds: 240),
-          child: child,
-        );
+        return DitherSwitcher(expand: true, child: child);
       },
     );
   }
@@ -892,10 +891,10 @@ class _FriendCardFooter extends StatelessWidget {
 
 class _ShelfHeader extends StatefulWidget {
   const _ShelfHeader({
-    required this.shelfId,
     required this.title,
     required this.subtitle,
     required this.isActionBusy,
+    this.shelfId,
     this.similarTitleParts,
     this.skeletonizeTitle = false,
     this.actionLabel,
@@ -904,7 +903,7 @@ class _ShelfHeader extends StatefulWidget {
     this.onAction,
   });
 
-  final CatalogShelfId shelfId;
+  final CatalogShelfId? shelfId;
   final String title;
   final String? subtitle;
   final ({String prefix, String anchor, String suffix})? similarTitleParts;
@@ -941,26 +940,36 @@ class _ShelfHeaderState extends State<_ShelfHeader> {
     final Widget titleWidget;
     if (widget.similarTitleParts case final parts?) {
       titleWidget = MergeSemantics(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            if (parts.prefix.isNotEmpty)
-              Text(parts.prefix, style: titleStyle, maxLines: 1),
-            Flexible(
-              child: AppSkeleton(
-                enabled: widget.skeletonizeTitle,
-                child: Text(
-                  parts.anchor,
-                  style: titleStyle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+        child: LayoutBuilder(
+          builder: (context, constraints) => Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (parts.prefix.isNotEmpty)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                  child: Text(
+                    parts.prefix,
+                    style: titleStyle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              Flexible(
+                child: AppSkeleton(
+                  enabled: widget.skeletonizeTitle,
+                  child: Text(
+                    parts.anchor,
+                    style: titleStyle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
-            ),
-            if (parts.suffix.isNotEmpty)
-              Text(parts.suffix, style: titleStyle, maxLines: 1),
-          ],
+              if (parts.suffix.isNotEmpty)
+                Text(parts.suffix, style: titleStyle, maxLines: 1),
+            ],
+          ),
         ),
       );
     } else {
@@ -980,7 +989,9 @@ class _ShelfHeaderState extends State<_ShelfHeader> {
     }
 
     final heading = InkWell(
-      key: ValueKey('catalog_shelf_header_${widget.shelfId.name}'),
+      key: widget.shelfId == null
+          ? null
+          : ValueKey('catalog_shelf_header_${widget.shelfId!.name}'),
       onTap: widget.onTapTitle,
       onHover: (hovered) {
         if (_hovered != hovered) setState(() => _hovered = hovered);
@@ -1039,34 +1050,18 @@ class _ShelfHeaderState extends State<_ShelfHeader> {
       },
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth >= 420) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: heading,
-                ),
-              ),
-              const SizedBox(width: 12),
-              actionButton,
-            ],
-          );
-        }
-        return SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 8,
-            children: [heading, actionButton],
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: heading,
           ),
-        );
-      },
+        ),
+        const SizedBox(width: 8),
+        actionButton,
+      ],
     );
   }
 }
@@ -1105,6 +1100,7 @@ class _ShelfActionButtonState extends State<_ShelfActionButton> {
       style: TextButton.styleFrom(
         minimumSize: const Size(0, 44),
         padding: const EdgeInsets.symmetric(horizontal: 10),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         foregroundColor: foreground,
         textStyle: const TextStyle(
           fontFamily: DetailLayout.sansFont,
@@ -1125,22 +1121,35 @@ class _ShelfActionButtonState extends State<_ShelfActionButton> {
 }
 
 class _ShelfSkeletonSection extends StatelessWidget {
-  const _ShelfSkeletonSection({required this.padding, super.key});
+  const _ShelfSkeletonSection({
+    required this.index,
+    required this.padding,
+    super.key,
+  });
 
+  static const _standInTitles = [
+    'From your planned',
+    'This season',
+    'Random picks',
+  ];
+
+  final int index;
   final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: padding,
-          child: Container(
-            width: 196,
-            height: 22,
-            color: scheme.surfaceContainerHigh,
+          child: AppSkeleton(
+            enabled: true,
+            child: _ShelfHeader(
+              title: _standInTitles[index % _standInTitles.length],
+              subtitle: null,
+              isActionBusy: false,
+            ),
           ),
         ),
         const SizedBox(height: 12),

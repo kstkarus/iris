@@ -368,6 +368,8 @@ class _TimeReadout extends StatefulWidget {
 }
 
 class _TimeReadoutState extends State<_TimeReadout> {
+  static const _unknownTime = '--:--';
+
   bool _elapsed = false;
 
   @override
@@ -378,17 +380,27 @@ class _TimeReadoutState extends State<_TimeReadout> {
     var left = known ? duration - widget.position : Duration.zero;
     if (left < Duration.zero) left = Duration.zero;
     final String text;
-    final String label;
+    final String? label;
     if (_elapsed) {
-      final position = formatPlaybackPosition(widget.position);
-      final length = formatPlaybackPosition(duration);
-      text = known ? '$position / $length' : position;
-      label = l10n.playerTimePosition(position, length);
+      if (known) {
+        final position = formatPlaybackPosition(widget.position);
+        final length = formatPlaybackPosition(duration);
+        text = '$position / $length';
+        label = l10n.playerTimePosition(position, length);
+      } else {
+        text = '$_unknownTime / $_unknownTime';
+        label = null;
+      }
     } else {
-      final time = formatPlaybackPosition(left);
-      // A real minus sign, as wide as the digits.
-      text = known ? '\u2212$time' : time;
-      label = l10n.playerTimeLeft(time);
+      if (known) {
+        final time = formatPlaybackPosition(left);
+        // A real minus sign, as wide as the digits.
+        text = '\u2212$time';
+        label = l10n.playerTimeLeft(time);
+      } else {
+        text = _unknownTime;
+        label = null;
+      }
     }
     return MouseRegion(
       cursor: SystemMouseCursors.click,

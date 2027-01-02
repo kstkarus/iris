@@ -21,6 +21,7 @@ import 'package:iris/features/profile/presentation/widgets/user_list_view.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 import 'package:iris/shared/widgets/page_title.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
+import 'package:iris/shared/widgets/square_avatar.dart';
 import 'package:iris/shared/widgets/status_views.dart';
 
 import '../../../entities/friend/friend_test_doubles.dart';
@@ -344,60 +345,157 @@ void main() {
     expect(find.text('friend_7'), findsOneWidget);
   });
 
-  testWidgets('friend page shows the name in the bar after scrolling', (
-    tester,
-  ) async {
-    final longLists = FakeUserListRepository({
-      UserRateStatus.watching: [
-        for (var i = 1; i <= 20; i++) listEntry('$i', episodes: 5, score: 8),
-      ],
-    });
-    final userList = UserListCubit(repository: longLists)..show('7');
-    final book = UserRateBookCubit(repository: rates);
-    addTearDown(() async {
-      await userList.close();
-      await book.close();
-    });
+  testWidgets(
+    'friend page shows avatar, name, and status in a single app bar and '
+    'resets scroll on status change',
+    (tester) async {
+      setTestWindowSize(tester, TestWindowSizes.phone);
+      final longLists = FakeUserListRepository({
+        UserRateStatus.watching: [
+          for (var i = 1; i <= 20; i++) listEntry('$i', episodes: 5, score: 8),
+        ],
+        UserRateStatus.planned: [
+          listEntry('101', status: UserRateStatus.planned),
+        ],
+      });
+      final userList = UserListCubit(repository: longLists)..show('7');
+      final book = UserRateBookCubit(repository: rates);
+      addTearDown(() async {
+        await userList.close();
+        await book.close();
+      });
 
-    await tester.pumpWidget(
-      testApp(
-        MultiBlocProvider(
-          providers: [
-            BlocProvider.value(value: userList),
-            BlocProvider.value(value: book),
-          ],
-          child: Navigator(
-            pages: [
-              const MaterialPage<void>(child: SizedBox.shrink()),
-              MaterialPage<void>(
-                child: UserProfilePage(
-                  friend: testFriend('7'),
-                  onOpenAnime: opened.add,
-                ),
-              ),
+      const friendWithAvatar = Friend(
+        id: '7',
+        nickname: 'friend_7',
+        avatarUrl: 'https://example.test/avatar.png',
+      );
+      await tester.pumpWidget(
+        testApp(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: userList),
+              BlocProvider.value(value: book),
             ],
-            onDidRemovePage: (_) {},
+            child: Navigator(
+              pages: [
+                const MaterialPage<void>(child: SizedBox.shrink()),
+                MaterialPage<void>(
+                  child: UserProfilePage(
+                    friend: friendWithAvatar,
+                    onOpenAnime: opened.add,
+                  ),
+                ),
+              ],
+              onDidRemovePage: (_) {},
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byType(BackButton), findsOneWidget);
-    expect(find.byType(PageTitle), findsNothing);
+      final appBar = find.byType(AppBar);
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(
+        find.descendant(
+          of: appBar,
+          matching: find.descendant(
+            of: find.byType(PageTitle),
+            matching: find.text('friend_7'),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: appBar, matching: find.byType(SquareAvatar)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: appBar,
+          matching: find.byKey(UserListView.statusButtonKey),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(PinnedHeaderSliver), findsNothing);
+      expect(
+        tester.getRect(find.byType(CustomScrollView)).top,
+        tester.getRect(appBar).bottom,
+      );
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
-    await tester.pumpAndSettle();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(
+        tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
+        greaterThan(0),
+      );
 
-    expect(find.byType(PageTitle), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(PageTitle),
-        matching: find.text('friend_7'),
-      ),
-      findsOneWidget,
-    );
-  });
+      // Switching status from the app bar resets scroll to the top.
+      await chooseStatus(tester, 'planned');
+      expect(find.text('Anime 101'), findsOneWidget);
+      expect(
+        tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
+        0,
+      );
+    },
+  );
+
+  testWidgets(
+    'friend page fits 320 dp at 2.0 text scale in Russian without overflow',
+    (tester) async {
+      setTestWindowSize(tester, const Size(320, 720));
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final longLists = FakeUserListRepository({
+        UserRateStatus.watching: [
+          for (var i = 1; i <= 12; i++) listEntry('$i', episodes: 5, score: 8),
+        ],
+        UserRateStatus.rewatching: [
+          for (var i = 1; i <= 12; i++)
+            listEntry('$i', status: UserRateStatus.rewatching),
+        ],
+      });
+      final userList = UserListCubit(repository: longLists)..show('7');
+      final book = UserRateBookCubit(repository: rates);
+      addTearDown(() async {
+        await userList.close();
+        await book.close();
+      });
+
+      await tester.pumpWidget(
+        testApp(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: userList),
+              BlocProvider.value(value: book),
+            ],
+            child: Navigator(
+              pages: [
+                const MaterialPage<void>(child: SizedBox.shrink()),
+                MaterialPage<void>(
+                  child: UserProfilePage(
+                    friend: const Friend(
+                      id: '7',
+                      nickname: 'ОченьДлинныйНикДруга',
+                      avatarUrl: 'https://example.test/avatar.png',
+                    ),
+                    onOpenAnime: opened.add,
+                  ),
+                ),
+              ],
+              onDidRemovePage: (_) {},
+            ),
+          ),
+          locale: const Locale('ru'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await chooseStatus(tester, 'rewatching');
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'List <-> Friends and rate removals transition cleanly and honor reduced motion',

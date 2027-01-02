@@ -14,6 +14,7 @@ import 'package:iris/features/player/presentation/cubit/episode_mark_cubit.dart'
 import 'package:iris/features/player/presentation/cubit/player_cubit.dart';
 import 'package:iris/features/player/presentation/cubit/player_state.dart';
 import 'package:iris/features/player/presentation/pages/player_page.dart';
+import 'package:iris/features/player/presentation/playback/player_engine.dart';
 import 'package:iris/features/settings/domain/entities/app_settings.dart';
 import 'package:iris/features/settings/presentation/cubit/app_settings_cubit.dart';
 import 'package:iris/shared/utils/desktop_platform.dart';
@@ -274,6 +275,85 @@ void main() {
     expect(find.text('Episode 3 waiting to sync'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('switching episodes clears the previous episode mark badge', (
+    tester,
+  ) async {
+    setTestWindowSize(tester, TestWindowSizes.landscape);
+    final engine = FakePlayerEngine();
+    const files = [
+      PlayerVideoFile(
+        index: 0,
+        name: 'Episode 1',
+        size: 0,
+        extension: '',
+        episodeNumber: 1,
+      ),
+      PlayerVideoFile(
+        index: 1,
+        name: 'Episode 2',
+        size: 0,
+        extension: '',
+        episodeNumber: 2,
+      ),
+    ];
+    final player = PlayerCubit(
+      source: const AnimePlayerSource(
+        animeId: '1',
+        animeTitle: 'Anime',
+        sourceTitle: 'AniLibria',
+        sessionId: '1',
+        fileIndex: 0,
+        fileName: 'Episode 1',
+        files: files,
+      ),
+      engine: engine,
+      repository: StubPlayerRepository(
+        launches: (fileIndex) => Stream.value(
+          PlayerLaunchReadyUpdate(
+            PlayerSession(
+              sessionId: '1',
+              streamUrl: 'http://localhost/$fileIndex',
+            ),
+          ),
+        ),
+      ),
+    );
+    final marks = EpisodeMarkCubit(
+      markEpisode: MarkEpisodeWatched(MockUserRateRepository()),
+      userId: '42',
+      animeId: '1',
+      sessionGeneration: () => 0,
+    );
+    addTearDown(player.close);
+    addTearDown(marks.close);
+    await tester.runAsync(player.loadPlayback);
+
+    await tester.pumpWidget(
+      testApp(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: player),
+            BlocProvider.value(value: marks),
+          ],
+          child: const PlayerPage(viewportFactory: FakePlayerViewportFactory()),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    engine.emit(const PlayerEngineWatched());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(marks.state, isA<EpisodeMarkDone>());
+    expect(find.text('Episode 1 marked'), findsOneWidget);
+
+    await tester.runAsync(() => player.playFile(files[1]));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(marks.state, isA<EpisodeMarkIdle>());
+    expect(find.text('Episode 1 marked'), findsNothing);
   });
 
   testWidgets('plays an episode picked in the drawer', (tester) async {

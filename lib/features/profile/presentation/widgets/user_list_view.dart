@@ -48,11 +48,12 @@ typedef _ListSectionKey = ({Object section, String phase});
 /// friends (from a `FriendsCubit`).
 class UserListView extends StatefulWidget {
   const UserListView({
-    required this.header,
     required this.onOpen,
+    this.header,
     this.onOpenFriend,
     this.onBrowseCatalog,
     this.mine = false,
+    this.showBar = true,
     super.key,
   });
 
@@ -64,7 +65,7 @@ class UserListView extends StatefulWidget {
   /// The rest of the page loads this far from the end.
   static const _loadMoreExtent = 600.0;
 
-  final Widget header;
+  final Widget? header;
   final ValueChanged<UserListEntry> onOpen;
   final ValueChanged<Friend>? onOpenFriend;
 
@@ -75,6 +76,10 @@ class UserListView extends StatefulWidget {
   /// The signed-in user's own list: rows show what was changed since it
   /// was read (the rate book), and leave a status their anime has left.
   final bool mine;
+
+  /// Whether the pinned tabs/status bar renders inside the scroll view.
+  /// Pages that host [UserListStatusMenu] in their app bar set this to false.
+  final bool showBar;
 
   @override
   State<UserListView> createState() => _UserListViewState();
@@ -89,6 +94,7 @@ class _UserListViewState extends State<UserListView> {
   bool _friendsShown = false;
   bool _prefetchCheckScheduled = false;
   UserRateStatus? _shownEntriesStatus;
+  UserRateStatus? _lastStatus;
 
   bool get _canLoadMore {
     final state = context.read<UserListCubit>().state;
@@ -150,7 +156,20 @@ class _UserListViewState extends State<UserListView> {
     final cubit = context.read<UserListCubit>();
     final state = context.watch<UserListCubit>().state;
     final onOpenFriend = widget.onOpenFriend;
-    final friendsShown = _friendsShown && onOpenFriend != null;
+    final friendsShown =
+        widget.showBar && _friendsShown && onOpenFriend != null;
+    if (_lastStatus != null && _lastStatus != state.status && !widget.showBar) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final position = _scrollable?.position;
+        if (mounted &&
+            position != null &&
+            position.hasPixels &&
+            position.pixels > 0) {
+          position.jumpTo(0);
+        }
+      });
+    }
+    _lastStatus = state.status;
     if (_shownEntriesStatus != state.status ||
         state.load != UserListLoad.loaded) {
       _shownEntriesStatus = null;
@@ -159,6 +178,7 @@ class _UserListViewState extends State<UserListView> {
         ? _friendsContent(context, onOpenFriend)
         : _content(context, state);
     _schedulePrefetchCheck();
+    final header = widget.header;
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification.depth == 0) _loadMoreIfNearEnd();
@@ -174,18 +194,20 @@ class _UserListViewState extends State<UserListView> {
         },
         child: CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(
-              child: KeyedSubtree(key: _headerKey, child: widget.header),
-            ),
-            PinnedHeaderSliver(
-              child: _Bar(
-                status: friendsShown ? null : state.status,
-                onStatus: cubit.select,
-                sections: onOpenFriend == null
-                    ? null
-                    : (onList: _showList, onFriends: _showFriends),
+            if (header != null)
+              SliverToBoxAdapter(
+                child: KeyedSubtree(key: _headerKey, child: header),
               ),
-            ),
+            if (widget.showBar)
+              PinnedHeaderSliver(
+                child: _Bar(
+                  status: friendsShown ? null : state.status,
+                  onStatus: cubit.select,
+                  sections: onOpenFriend == null
+                      ? null
+                      : (onList: _showList, onFriends: _showFriends),
+                ),
+              ),
             _SliverFadeSwitch(
               switchKey: contentKey,
               duration: _switchDuration,
@@ -412,7 +434,6 @@ class _Bar extends StatelessWidget {
             ),
           ),
           Divider(height: 1, thickness: 1, color: rule),
-          const SizedBox(height: 6),
         ],
       ),
     );
@@ -737,7 +758,7 @@ class _AnimatedStatusMenuState extends State<_AnimatedStatusMenu>
           ? null
           : Padding(
               padding: EdgeInsetsDirectional.only(start: widget.leadingGap),
-              child: _StatusMenu(
+              child: UserListStatusMenu(
                 status: _lastStatus!,
                 onSelected: widget.onSelected,
               ),
@@ -898,8 +919,12 @@ class _EntryPresenceState extends State<_EntryPresence>
 }
 
 /// The shown status, which opens the list of statuses.
-class _StatusMenu extends StatelessWidget {
-  const _StatusMenu({required this.status, required this.onSelected});
+class UserListStatusMenu extends StatelessWidget {
+  const UserListStatusMenu({
+    required this.status,
+    required this.onSelected,
+    super.key,
+  });
 
   final UserRateStatus status;
   final ValueChanged<UserRateStatus> onSelected;
@@ -943,7 +968,13 @@ class _StatusMenu extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Flexible(child: Text(userRateStatusLabel(l10n, status))),
+            Flexible(
+              child: Text(
+                userRateStatusLabel(l10n, status),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             const SizedBox(width: 6),
             PixelIcon(
               PixelGlyph.expand,

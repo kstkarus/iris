@@ -55,6 +55,38 @@ void main() {
     expect(time, findsNothing);
   });
 
+  testWidgets('hides pointer and drag time preview until duration is known', (
+    tester,
+  ) async {
+    Duration? seeked;
+    await tester.pumpWidget(
+      _app(
+        PlayerSeekBar(
+          position: Duration.zero,
+          duration: Duration.zero,
+          buffered: Duration.zero,
+          color: Colors.blue,
+          onSeek: (position) => seeked = position,
+        ),
+      ),
+    );
+
+    final time = find.byKey(const Key('player_seek_bar_time'));
+    final bar = tester.getRect(find.byKey(const Key('player_seek_bar')));
+    final middle = Offset(bar.center.dx, bar.bottom - 20);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(middle);
+    await tester.pump();
+    expect(time, findsNothing);
+
+    await tester.dragFrom(middle, const Offset(40, 0));
+    await tester.pump();
+    expect(time, findsNothing);
+    expect(seeked, isNull);
+  });
+
   testWidgets('screen readers get a slider that moves by a step', (
     tester,
   ) async {

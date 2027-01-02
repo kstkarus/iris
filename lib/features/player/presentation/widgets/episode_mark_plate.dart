@@ -43,10 +43,48 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
   bool _engaged = false;
   int _version = 0;
   int _collapseVersion = 0;
+  EpisodeMarkState? _lastVisibleState;
+  bool _lastTransient = false;
+  bool _lastVisible = false;
+
+  bool _isTransient(EpisodeMarkState state) =>
+      state is EpisodeMarkOffered ||
+      ((state is EpisodeMarkDone ||
+              state is EpisodeMarkUndone ||
+              state is EpisodeMarkRecorded) &&
+          !widget.cubit.isCurrentEpisode);
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.cubit.state;
+    if (initial is! EpisodeMarkIdle) {
+      _lastVisibleState = initial;
+      _lastTransient = _isTransient(initial);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant EpisodeMarkPlate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cubit != widget.cubit) {
+      final current = widget.cubit.state;
+      if (current is EpisodeMarkIdle) {
+        _lastVisibleState = null;
+        _lastTransient = false;
+        _lastVisible = false;
+      } else {
+        _lastVisibleState = current;
+        _lastTransient = _isTransient(current);
+      }
+    }
+  }
 
   void _newState(BuildContext context, EpisodeMarkState state) {
     if (state is EpisodeMarkIdle) return;
     setState(() {
+      _lastVisibleState = state;
+      _lastTransient = _isTransient(state);
       _open = true;
       _intro = true;
       _engaged = false;
@@ -64,22 +102,37 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
             bloc: widget.cubit,
             listener: _newState,
             builder: (context, state) {
-              if (state is EpisodeMarkIdle) return const SizedBox.shrink();
-              final loading = state is EpisodeMarkSaving;
+              final idle = state is EpisodeMarkIdle;
+              if (!idle) {
+                _lastVisibleState = state;
+                _lastTransient = _isTransient(state);
+              }
+              final shownState = idle ? _lastVisibleState : state;
+              final reduceMotion = MediaQuery.disableAnimationsOf(context);
+              if (shownState == null ||
+                  (idle && (!_lastVisible || reduceMotion))) {
+                _lastVisibleState = null;
+                _lastVisible = false;
+                return const SizedBox.shrink();
+              }
+              final transient = idle ? _lastTransient : _isTransient(state);
+              final loading = shownState is EpisodeMarkSaving;
               final attention =
-                  state is EpisodeMarkFailed ||
-                  state is EpisodeMarkQueued ||
-                  state is EpisodeMarkConflict ||
-                  state is EpisodeMarkOffered;
+                  shownState is EpisodeMarkFailed ||
+                  shownState is EpisodeMarkQueued ||
+                  shownState is EpisodeMarkConflict ||
+                  shownState is EpisodeMarkOffered;
               return ValueListenableBuilder<bool>(
                 valueListenable: widget.controlsVisible,
                 builder: (context, controlsVisible, child) {
                   final visible =
-                      attention ||
-                      loading ||
-                      _intro ||
-                      controlsVisible ||
-                      _open;
+                      !idle &&
+                      (attention ||
+                          loading ||
+                          _intro ||
+                          controlsVisible ||
+                          _open);
+                  if (!idle) _lastVisible = visible;
                   return ActiveLayer(
                     active: visible,
                     child: AnimatedOpacity(
@@ -89,6 +142,16 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
                         context,
                         const Duration(milliseconds: 200),
                       ),
+                      onEnd: () {
+                        if (mounted &&
+                            widget.cubit.state is EpisodeMarkIdle &&
+                            _lastVisibleState != null) {
+                          setState(() {
+                            _lastVisibleState = null;
+                            _lastVisible = false;
+                          });
+                        }
+                      },
                       child: child,
                     ),
                   );
@@ -100,7 +163,13 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
                     child: PlayerCountdown(
                       restartToken: _version,
                       running: TickerMode.valuesOf(context).enabled,
-                      duration: attention || loading || _engaged || !_intro
+                      duration:
+                          idle ||
+                              attention ||
+                              loading ||
+                              transient ||
+                              _engaged ||
+                              !_intro
                           ? null
                           : const Duration(seconds: 8),
                       onElapsed: () => setState(() => _intro = false),
@@ -109,9 +178,9 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
                         child: PlayerCountdown(
                           restartToken: _collapseVersion,
                           running: TickerMode.valuesOf(context).enabled,
-                          duration: _open && !loading
+                          duration: !idle && (_open || transient) && !loading
                               ? Duration(
-                                  seconds: state is EpisodeMarkOffered
+                                  seconds: shownState is EpisodeMarkOffered
                                       ? 15
                                       : attention
                                       ? 10
@@ -119,7 +188,7 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
                                 )
                               : null,
                           onElapsed: () {
-                            if (state is EpisodeMarkOffered) {
+                            if (transient) {
                               widget.cubit.dismiss();
                             } else {
                               setState(() {
@@ -130,7 +199,12 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
                           },
                           child: PlayerCountdownBar(
                             color: _secondary,
-                            child: _plate(context, state, constraints.maxWidth),
+                            child: _plate(
+                              context,
+                              shownState,
+                              constraints.maxWidth,
+                              transient: transient,
+                            ),
                           ),
                         ),
                       ),
@@ -143,7 +217,12 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
     );
   }
 
-  Widget _plate(BuildContext context, EpisodeMarkState state, double maxWidth) {
+  Widget _plate(
+    BuildContext context,
+    EpisodeMarkState state,
+    double maxWidth, {
+    required bool transient,
+  }) {
     final l10n = AppLocalizations.of(context);
     final accent = playerAccentColor(Theme.of(context).colorScheme);
     final short = maxWidth < MediaQuery.textScalerOf(context).scale(270);
@@ -245,8 +324,8 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
       context,
       const Duration(milliseconds: 300),
     );
-    final canExpand = action != null;
-    final showAction = _open && (canExpand || loading);
+    final canExpand = !transient && action != null;
+    final showAction = (_open || transient) && (action != null || loading);
     return AnimatedSize(
       duration: motionDuration(context, const Duration(milliseconds: 200)),
       alignment: Alignment.centerLeft,

@@ -499,6 +499,101 @@ void main() {
       await expiring;
     },
   );
+
+  test(
+    'switching episodes clears settled marks but keeps saving, offers, and errors',
+    () async {
+      final ep1 = online(number: 1);
+      final ep2 = online(number: 2);
+
+      // 1. Settled Done and Undone marks clear on episode switch.
+      final settled = cubit()..activeSourceChanged(ep1);
+      settled.watched(ep1);
+      await settle();
+      expect(settled.state, isA<EpisodeMarkDone>());
+      expect(settled.isCurrentEpisode, isTrue);
+
+      settled.activeSourceChanged(ep2);
+      expect(settled.state, isA<EpisodeMarkIdle>());
+      expect(settled.pendingCount, 0);
+
+      // Undone mark (which sets keepResult) also clears on episode switch.
+      settled.watched(ep2);
+      await settle();
+      await settled.undo();
+      expect(settled.state, isA<EpisodeMarkUndone>());
+      settled.activeSourceChanged(online(number: 3));
+      expect(settled.state, isA<EpisodeMarkIdle>());
+
+      // 2. Resolving files for the same file keeps the current episode mark.
+      settled.watched(online(number: 3));
+      await settle();
+      expect(settled.state, isA<EpisodeMarkDone>());
+      settled.activeSourceChanged(
+        online(number: 3).withResolvedFiles(online(number: 3).files),
+      );
+      expect(settled.state, isA<EpisodeMarkDone>());
+      expect(settled.isCurrentEpisode, isTrue);
+
+      // 3. In-flight Saving survives and is marked non-current on the next episode.
+      final concurrent = _ConcurrentMarker();
+      final saving = EpisodeMarkCubit(
+        markEpisode: concurrent,
+        userId: '42',
+        sessionGeneration: () => 0,
+      );
+      addTearDown(saving.close);
+      saving.activeSourceChanged(ep1);
+      saving.watched(ep1);
+      expect(saving.state, isA<EpisodeMarkSaving>());
+      expect(saving.isCurrentEpisode, isTrue);
+
+      saving.activeSourceChanged(ep2);
+      expect(saving.state, isA<EpisodeMarkSaving>());
+      expect(saving.isCurrentEpisode, isFalse);
+
+      concurrent.replies[1]!.complete(
+        const EpisodeMarked(
+          previous: null,
+          saved: UserRate(
+            id: '1',
+            status: UserRateStatus.watching,
+            episodes: 1,
+          ),
+        ),
+      );
+      await settle();
+      expect(saving.state, isA<EpisodeMarkDone>());
+      expect(saving.isCurrentEpisode, isFalse);
+
+      // Returning to ep 1 restores isCurrentEpisode.
+      saving.activeSourceChanged(ep1);
+      expect(saving.isCurrentEpisode, isTrue);
+
+      // 4. Offered (torrent) and Failed survive episode switches.
+      final offerCubit = cubit()..activeSourceChanged(torrent());
+      offerCubit.watched(torrent());
+      expect(offerCubit.state, isA<EpisodeMarkOffered>());
+      offerCubit.activeSourceChanged(ep2);
+      expect(offerCubit.state, isA<EpisodeMarkOffered>());
+      expect(offerCubit.isCurrentEpisode, isFalse);
+
+      final failing = _FailingOnceRepository();
+      final failedCubit = EpisodeMarkCubit(
+        markEpisode: MarkEpisodeWatched(failing),
+        userId: '42',
+        sessionGeneration: () => 0,
+      );
+      addTearDown(failedCubit.close);
+      failedCubit.activeSourceChanged(ep1);
+      failedCubit.watched(ep1);
+      await settle();
+      expect(failedCubit.state, isA<EpisodeMarkFailed>());
+      failedCubit.activeSourceChanged(ep2);
+      expect(failedCubit.state, isA<EpisodeMarkFailed>());
+      expect(failedCubit.isCurrentEpisode, isFalse);
+    },
+  );
 }
 
 class _ConcurrentMarker implements EpisodeMarker {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:iris/shared/logging/app_log.dart';
 
@@ -34,7 +35,7 @@ class PlayerCubit extends Cubit<PlayerState> {
     DateTime Function() now = DateTime.now,
     this.engineReleaseTimeout = const Duration(seconds: 5),
     this.progressSaveInterval = const Duration(seconds: 10),
-  }) : _source = source,
+  }) : _sourceNotifier = ValueNotifier(source),
        _repository = repository,
        _engine = engine,
        _progressRepository = progressRepository,
@@ -70,7 +71,9 @@ class PlayerCubit extends Cubit<PlayerState> {
   /// How often the playback position is persisted while playing.
   final Duration progressSaveInterval;
 
-  AnimePlayerSource _source;
+  final ValueNotifier<AnimePlayerSource> _sourceNotifier;
+  AnimePlayerSource get _source => _sourceNotifier.value;
+  set _source(AnimePlayerSource value) => _sourceNotifier.value = value;
   WatchProgress? _savedProgress;
   bool _progressLoaded = false;
   Duration? _startPosition;
@@ -89,6 +92,9 @@ class PlayerCubit extends Cubit<PlayerState> {
 
   /// The file currently being played.
   AnimePlayerSource get source => _source;
+
+  /// Notifies listeners whenever the active file or resolved file list changes.
+  ValueListenable<AnimePlayerSource> get sourceListenable => _sourceNotifier;
 
   PlayerEngine get engine => _engine;
 
@@ -472,6 +478,7 @@ class PlayerCubit extends Cubit<PlayerState> {
       await _engineEvents.cancel();
       await _saveProgress();
       await _disposeOwnedSession();
+      _sourceNotifier.dispose();
       await super.close();
     } finally {
       if (!_whenClosed.isCompleted) _whenClosed.complete();

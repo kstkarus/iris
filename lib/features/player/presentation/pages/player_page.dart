@@ -53,9 +53,17 @@ class _PlayerPageState extends State<PlayerPage> {
   WindowsTitleBarTheme? _titleBarTheme;
   late ThemeData _overVideoTheme;
   late AnimeTitleLanguage _titleLanguage;
+  PlayerCubit? _playerCubit;
+  EpisodeMarkCubit? _episodeMarks;
 
   /// The resume message.
   PlayerNotice? _notice;
+
+  void _onSourceChanged() {
+    final cubit = _playerCubit;
+    if (cubit == null) return;
+    _episodeMarks?.activeSourceChanged(cubit.source);
+  }
 
   @override
   void initState() {
@@ -77,7 +85,17 @@ class _PlayerPageState extends State<PlayerPage> {
         context.watch<AppSettingsCubit?>()?.state.animeTitleLanguage ??
         AnimeTitleLanguage.auto;
     _titleLanguage = language;
-    context.read<PlayerCubit>().setMediaTitleResolver((source) {
+    final playerCubit = context.read<PlayerCubit>();
+    final episodeMarks = context.read<EpisodeMarkCubit?>();
+    if (!identical(_playerCubit, playerCubit) ||
+        !identical(_episodeMarks, episodeMarks)) {
+      _playerCubit?.sourceListenable.removeListener(_onSourceChanged);
+      _playerCubit = playerCubit;
+      _episodeMarks = episodeMarks;
+      _playerCubit!.sourceListenable.addListener(_onSourceChanged);
+      _onSourceChanged();
+    }
+    playerCubit.setMediaTitleResolver((source) {
       final titles = playerTitlesFor(l10n, source, titleLanguage: language);
       return titles.title.isEmpty
           ? (title: titles.episode, episode: '')
@@ -87,6 +105,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
   @override
   void dispose() {
+    _playerCubit?.sourceListenable.removeListener(_onSourceChanged);
     _lifecycle.dispose();
     _titleBarTheme?.clearPlayerTheme(this);
     unawaited(widget.screenMode.leave());

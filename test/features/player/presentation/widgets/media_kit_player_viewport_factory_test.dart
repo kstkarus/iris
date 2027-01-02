@@ -4203,12 +4203,22 @@ void main() {
         ),
       );
       await tester.pump();
+      String timeText() =>
+          tester.widget<Text>(find.byKey(const Key('player_time_left'))).data!;
+
+      // Before duration arrives, placeholders replace 0:00 in both modes.
+      expect(timeText(), '--:--');
+      await tester.tap(find.byKey(const Key('player_time_toggle')));
+      await tester.pump();
+      expect(timeText(), '--:-- / --:--');
+      await tester.tap(find.byKey(const Key('player_time_toggle')));
+      await tester.pump();
+      expect(timeText(), '--:--');
+
       platformPlayer.emitDuration(const Duration(minutes: 24));
       platformPlayer.emitPosition(const Duration(minutes: 4));
       await _deliverPlayerEvent(tester);
 
-      String timeText() =>
-          tester.widget<Text>(find.byKey(const Key('player_time_left'))).data!;
       expect(timeText(), '−20:00');
 
       await tester.tap(find.byKey(const Key('player_time_toggle')));

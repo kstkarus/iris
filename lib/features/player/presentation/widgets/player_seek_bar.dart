@@ -155,6 +155,20 @@ class _PlayerSeekBarState extends State<PlayerSeekBar>
   @override
   void didUpdateWidget(PlayerSeekBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.duration <= Duration.zero && _active) {
+      _detachKeyboard();
+      _hoverFraction = null;
+      _dragFraction = null;
+      _isTouchDrag = false;
+      _usedPrecisionInDrag = false;
+      _precision = _ScrubPrecision.normal;
+      _activeSegment = null;
+      _previousActiveSegment = null;
+      _lastDragSegment = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_active) widget.onActiveChanged?.call(false);
+      });
+    }
     if (widget.parts.length <= 1) {
       _activeSegment = null;
       _previousActiveSegment = null;
@@ -393,6 +407,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar>
   }
 
   void _startDrag(DragStartDetails details, double width) {
+    if (widget.duration <= Duration.zero) return;
     final isTouch =
         details.kind == PointerDeviceKind.touch ||
         details.kind == PointerDeviceKind.stylus;
@@ -519,13 +534,15 @@ class _PlayerSeekBarState extends State<PlayerSeekBar>
               _dragFraction != null && _precision != _ScrubPrecision.normal;
 
           return MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onHover: (event) => _update(() {
-              _hoverFraction = _fractionAt(event.localPosition.dx, width);
-              if (_dragFraction == null) {
-                _syncActiveSegment(_segmentIndexAt(_hoverFraction!));
-              }
-            }),
+            cursor: seekable ? SystemMouseCursors.click : MouseCursor.defer,
+            onHover: seekable
+                ? (event) => _update(() {
+                    _hoverFraction = _fractionAt(event.localPosition.dx, width);
+                    if (_dragFraction == null) {
+                      _syncActiveSegment(_segmentIndexAt(_hoverFraction!));
+                    }
+                  })
+                : null,
             onExit: (_) => _update(() {
               _hoverFraction = null;
               if (_dragFraction == null) _syncActiveSegment(null);
@@ -550,7 +567,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar>
                   children: [
                     // The time shows where a click or the drag would go;
                     // at rest the readout beside the bar has it.
-                    if (_active)
+                    if (_active && seekable)
                       _timeLabel(
                         fraction: hover ?? played,
                         text: _pointText(hover ?? played, l10n),

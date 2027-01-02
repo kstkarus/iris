@@ -22,7 +22,9 @@ import 'package:iris/features/anime_list/presentation/bloc/anime_search_bloc.dar
 import 'package:iris/features/anime_list/presentation/cubit/catalog_showcase_cubit.dart';
 import 'package:iris/features/anime_list/presentation/cubit/search_history_cubit.dart';
 import 'package:iris/features/anime_list/presentation/pages/catalog_showcase_page.dart';
+import 'package:iris/features/anime_list/presentation/widgets/horizontal_anime_carousel.dart';
 import 'package:iris/shared/widgets/app_skeleton.dart';
+import 'package:iris/shared/widgets/poster_image.dart';
 import 'package:iris/shared/widgets/search_toolbar.dart';
 
 import '../../../../helpers/test_app.dart';
@@ -491,6 +493,171 @@ void main() {
       expect(find.text('One Punch Man'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'initial loading skeletons use AppSkeleton headers aligned with loaded shelves',
+    (tester) async {
+      setTestWindowSize(tester, const Size(390, 900));
+      final showcaseGate = Completer<CatalogShowcase>();
+      final repository = _FakeShowcaseRepository(
+        shelves: const [],
+        shuffled: const [],
+        showcaseCompleter: showcaseGate,
+      );
+      final cubit = CatalogShowcaseCubit(repository: repository)..load();
+      addTearDown(cubit.close);
+
+      await tester.pumpWidget(_wrap(cubit));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Each skeleton shelf wraps its header in AppSkeleton (no raw bar).
+      final skeleton0 = find.byKey(const ValueKey('shelf_skeleton_0'));
+      final skeleton1 = find.byKey(const ValueKey('shelf_skeleton_1'));
+      expect(skeleton0, findsOneWidget);
+      expect(skeleton1, findsOneWidget);
+      expect(
+        find.descendant(of: skeleton0, matching: find.byType(AppSkeleton)),
+        findsNWidgets(2),
+      );
+
+      final loadingCarousel0Rect = tester.getRect(
+        find.descendant(
+          of: skeleton0,
+          matching: find.byType(HorizontalAnimeCarousel),
+        ),
+      );
+      final loadingPoster0Rect = tester.getRect(
+        find
+            .descendant(of: skeleton0, matching: find.byType(PosterImage))
+            .first,
+      );
+      final loadingCarousel1Rect = tester.getRect(
+        find.descendant(
+          of: skeleton1,
+          matching: find.byType(HorizontalAnimeCarousel),
+        ),
+      );
+
+      showcaseGate.complete(
+        CatalogShowcase(
+          generatedAt: DateTime(2027),
+          shelves: [
+            CatalogShelf(
+              id: CatalogShelfId.thisSeason,
+              season: const SeasonFilter.season(AnimeSeason.winter, 2027),
+              items: [item('1', 'Frieren'), item('2', 'Dandadan')],
+            ),
+            CatalogShelf(
+              id: CatalogShelfId.lastSeason,
+              season: const SeasonFilter.season(AnimeSeason.fall, 2026),
+              items: [item('3', 'Odd Taxi'), item('4', 'Ping Pong')],
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final loadedCarousels = find.byType(HorizontalAnimeCarousel);
+      final loadedCarousel0Rect = tester.getRect(loadedCarousels.at(0));
+      final loadedCarousel1Rect = tester.getRect(loadedCarousels.at(1));
+      final loadedPoster0Rect = tester.getRect(
+        find
+            .descendant(
+              of: loadedCarousels.at(0),
+              matching: find.byType(PosterImage),
+            )
+            .first,
+      );
+
+      expect(loadedCarousel0Rect.topLeft, loadingCarousel0Rect.topLeft);
+      expect(loadedPoster0Rect, loadingPoster0Rect);
+      expect(loadedCarousel1Rect.topLeft, loadingCarousel1Rect.topLeft);
+    },
+  );
+
+  testWidgets(
+    'keeps shelf action buttons on the same row as long titles on phones',
+    (tester) async {
+      setTestWindowSize(tester, const Size(360, 900));
+      final repository = _FakeShowcaseRepository(
+        shelves: [
+          CatalogShelf(
+            id: CatalogShelfId.similarTo,
+            items: [item('1', 'Mushishi')],
+            anchor: const CatalogShelfAnchor(
+              id: 'a1',
+              titles: AnimeTitles(
+                name: 'Sousou no Frieren',
+                russian:
+                    'Провожающая в последний путь Фрирен (очень длинное название)',
+              ),
+            ),
+            canSwitchAnchor: true,
+          ),
+          CatalogShelf(
+            id: CatalogShelfId.discover,
+            items: [item('2', 'Odd Taxi')],
+            canShuffle: true,
+          ),
+        ],
+        shuffled: [item('3', 'Ping Pong')],
+      );
+      final cubit = CatalogShowcaseCubit(repository: repository)..load();
+      addTearDown(cubit.close);
+
+      await tester.pumpWidget(
+        testApp(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: cubit),
+              BlocProvider(
+                create: (_) => AnimeSearchBloc(repository: _EmptyListRepo()),
+              ),
+              BlocProvider(
+                create: (_) =>
+                    SearchHistoryCubit(repository: _MemorySearchHistory()),
+              ),
+            ],
+            child: const CatalogShowcasePage(),
+          ),
+          locale: const Locale('ru'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final similarHeaderRect = tester.getRect(
+        find.byKey(const ValueKey('catalog_shelf_header_similarTo')),
+      );
+      final similarButtonRect = tester.getRect(
+        find.byKey(const Key('catalog_similar_switch')),
+      );
+      expect(
+        similarButtonRect.center.dy,
+        closeTo(similarHeaderRect.center.dy, 1),
+      );
+      expect(
+        similarButtonRect.left,
+        greaterThanOrEqualTo(similarHeaderRect.right),
+      );
+
+      final discoverHeaderRect = tester.getRect(
+        find.byKey(const ValueKey('catalog_shelf_header_discover')),
+      );
+      final discoverButtonRect = tester.getRect(
+        find.byKey(const Key('catalog_discover_shuffle')),
+      );
+      expect(
+        discoverButtonRect.center.dy,
+        closeTo(discoverHeaderRect.center.dy, 1),
+      );
+      expect(
+        discoverButtonRect.left,
+        greaterThanOrEqualTo(discoverHeaderRect.right),
+      );
+    },
+  );
 }
 
 Widget _wrap(CatalogShowcaseCubit cubit) => testApp(
@@ -512,6 +679,7 @@ class _FakeShowcaseRepository implements CatalogShowcaseRepository {
   _FakeShowcaseRepository({
     required this.shelves,
     required this.shuffled,
+    this.showcaseCompleter,
     this.shuffleCompleter,
     this.friendsShelf,
     this.similarAnchors = const [],
@@ -521,6 +689,7 @@ class _FakeShowcaseRepository implements CatalogShowcaseRepository {
 
   final List<CatalogShelf> shelves;
   final List<AnimeListItem> shuffled;
+  final Completer<CatalogShowcase>? showcaseCompleter;
   final Completer<List<AnimeListItem>>? shuffleCompleter;
   final CatalogShelf? friendsShelf;
   final List<CatalogShelfAnchor> similarAnchors;
@@ -534,6 +703,9 @@ class _FakeShowcaseRepository implements CatalogShowcaseRepository {
     DateTime? now,
   }) async {
     fetchCount++;
+    if (showcaseCompleter case final completer?) {
+      return completer.future;
+    }
     return CatalogShowcase(
       shelves: shelves,
       generatedAt: now ?? DateTime(2027),
