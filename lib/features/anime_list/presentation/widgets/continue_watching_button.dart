@@ -13,7 +13,6 @@ import 'package:iris/features/anime_list/presentation/cubit/continue_watching_po
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_row.dart';
 import 'package:iris/features/player/presentation/open_resume_playback.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
-import 'package:iris/shared/theme/inverse_theme.dart';
 import 'package:iris/shared/widgets/adaptive/show_adaptive_sheet.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 import 'package:iris/shared/widgets/checked_menu_item.dart';
@@ -265,7 +264,6 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
     }
 
     if (compact) return button(_showSheet);
-    final inverse = InverseTheme.of(Theme.of(context));
     const width = 360.0;
     return AppMenuAnchor(
       controller: _menu,
@@ -278,19 +276,11 @@ class _ContinueWatchingButtonState extends State<ContinueWatchingButton> {
         alignment: inRail
             ? AlignmentDirectional.topStart
             : AlignmentDirectional.topEnd,
-        backgroundColor: WidgetStatePropertyAll(
-          inverse.colorScheme.surfaceContainerLow,
-        ),
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
         minimumSize: const WidgetStatePropertyAll(Size(width, 0)),
         maximumSize: const WidgetStatePropertyAll(Size(width, double.infinity)),
       ),
-      menuChildren: [
-        Theme(
-          data: inverse,
-          child: Focus(autofocus: true, child: _contents(_menu.close)),
-        ),
-      ],
+      menuChildren: [Focus(autofocus: true, child: _contents(_menu.close))],
       builder: (_, controller, _) =>
           button(controller.toggle, menuOpen: controller.isOpen),
     );

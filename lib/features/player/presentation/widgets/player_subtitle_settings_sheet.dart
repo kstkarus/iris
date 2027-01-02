@@ -17,6 +17,7 @@ import 'package:iris/features/player/presentation/widgets/player_panel.dart';
 import 'package:iris/features/player/presentation/widgets/player_switch_tile.dart';
 import 'package:iris/features/player/presentation/playback/player_subtitle_preferences_mapper.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/haptics/app_haptics.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/checked_menu_item.dart';
@@ -406,7 +407,6 @@ class _Appearance extends StatelessWidget {
           trailing: TextButton(
             style: TextButton.styleFrom(
               textStyle: const TextStyle(
-                fontFamily: DetailLayout.sansFont,
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),
@@ -526,7 +526,6 @@ class _Appearance extends StatelessWidget {
             child: Text(
               l10n.playerSubtitleOverrideHint,
               style: theme.textTheme.bodySmall?.copyWith(
-                fontFamily: DetailLayout.sansFont,
                 fontSize: 12.5,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -556,7 +555,6 @@ class _Labelled extends StatelessWidget {
           Text(
             label,
             style: theme.textTheme.bodySmall?.copyWith(
-              fontFamily: DetailLayout.sansFont,
               fontSize: 13,
               fontWeight: FontWeight.w500,
               color: theme.colorScheme.onSurfaceVariant,
@@ -667,7 +665,6 @@ class _AdvancedState extends State<_Advanced> {
                         Text(
                           l10n.playerAdvancedTitle,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            fontFamily: DetailLayout.sansFont,
                             fontSize: 15,
                             fontWeight: FontWeight.w500,
                           ),
@@ -687,7 +684,6 @@ class _AdvancedState extends State<_Advanced> {
                                 : '${l10n.playerDecoderSettingsTitle}: '
                                       '${_decoderShortLabel(l10n, decoder)}',
                             sansStyle: theme.textTheme.bodySmall?.copyWith(
-                              fontFamily: DetailLayout.sansFont,
                               fontSize: 12.5,
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -750,7 +746,6 @@ class _AdvancedContent extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontSize: 12.5,
       color: theme.colorScheme.onSurfaceVariant,
     );
@@ -843,7 +838,10 @@ class _DecoderMenuRowState extends State<_DecoderMenuRow> {
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(0),
         shape: const WidgetStatePropertyAll(
-          RoundedRectangleBorder(side: BorderSide(color: playerPlateBorder)),
+          RoundedRectangleBorder(
+            borderRadius: AppRadius.mdBorder,
+            side: BorderSide(color: playerPlateBorder),
+          ),
         ),
       ),
       alignmentOffset: const Offset(0, 2),
@@ -857,10 +855,7 @@ class _DecoderMenuRowState extends State<_DecoderMenuRow> {
                 if (preset != widget.decoder) AppHaptics.selection();
                 widget.onSelected(preset);
               },
-              child: Text(
-                _decoderLabel(l10n, preset),
-                style: const TextStyle(fontFamily: DetailLayout.sansFont),
-              ),
+              child: Text(_decoderLabel(l10n, preset)),
             ),
           ),
       ],
@@ -887,7 +882,6 @@ class _DecoderMenuRowState extends State<_DecoderMenuRow> {
                     Text(
                       l10n.playerDecoderSettingsTitle,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        fontFamily: DetailLayout.sansFont,
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
                       ),
@@ -896,7 +890,6 @@ class _DecoderMenuRowState extends State<_DecoderMenuRow> {
                     Text(
                       l10n.playerDecoderSettingsDescription,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontFamily: DetailLayout.sansFont,
                         fontSize: 12.5,
                         color: scheme.onSurfaceVariant,
                       ),
@@ -917,7 +910,6 @@ class _DecoderMenuRowState extends State<_DecoderMenuRow> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          fontFamily: DetailLayout.sansFont,
                           fontSize: 14,
                           color: scheme.onSurfaceVariant,
                         ),

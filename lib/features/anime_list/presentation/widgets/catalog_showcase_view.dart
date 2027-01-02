@@ -665,11 +665,7 @@ class _AllCatalogFooterButton extends StatelessWidget {
         backgroundColor: scheme.surfaceContainerLow,
         foregroundColor: scheme.onSurface,
         side: BorderSide(color: DetailLayout.ruleColor(scheme)),
-        textStyle: const TextStyle(
-          fontFamily: DetailLayout.sansFont,
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-        ),
+        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -835,7 +831,12 @@ class _FriendCardFooter extends StatelessWidget {
                       if (isLive) ...[
                         SizedBox.square(
                           dimension: 5,
-                          child: ColoredBox(color: scheme.tertiary),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: scheme.tertiary,
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 5),
                       ],
@@ -845,7 +846,6 @@ class _FriendCardFooter extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelMedium?.copyWith(
-                            fontFamily: DetailLayout.sansFont,
                             fontWeight: FontWeight.w500,
                             color: scheme.onSurface,
                           ),
@@ -871,7 +871,6 @@ class _FriendCardFooter extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     sansStyle: theme.textTheme.labelSmall?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
                       color: scheme.onSurfaceVariant,
                     ),
                     monoStyle: DetailLayout.monoTelemetryStyle(
@@ -926,7 +925,6 @@ class _ShelfHeaderState extends State<_ShelfHeader> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final titleStyle = theme.textTheme.titleLarge?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontSize: 20,
       fontWeight: FontWeight.w600,
       letterSpacing: -0.25,
@@ -1102,11 +1100,7 @@ class _ShelfActionButtonState extends State<_ShelfActionButton> {
         padding: const EdgeInsets.symmetric(horizontal: 10),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         foregroundColor: foreground,
-        textStyle: const TextStyle(
-          fontFamily: DetailLayout.sansFont,
-          fontSize: 13.5,
-          fontWeight: FontWeight.w500,
-        ),
+        textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

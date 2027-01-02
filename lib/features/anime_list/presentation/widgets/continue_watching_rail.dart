@@ -12,12 +12,13 @@ import 'package:iris/features/anime_list/presentation/widgets/continue_watching_
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_row.dart';
 import 'package:iris/features/settings/presentation/anime_title_labels.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
-import 'package:iris/shared/theme/inverse_theme.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/duration_formatter.dart';
 import 'package:iris/shared/utils/equality.dart';
 import 'package:iris/shared/utils/file_display_name.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/checked_menu_item.dart';
+import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/dither_list.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
@@ -145,37 +146,23 @@ class _ContinueWatchingRailState extends State<ContinueWatchingRail> {
   ) async {
     RailTooltipGroup.maybeOf(context)?.dismissAll();
     final l10n = AppLocalizations.of(context);
-    final inverse = InverseTheme.of(Theme.of(context));
     final overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox?;
     if (overlay == null) return;
     final local = overlay.globalToLocal(globalPosition);
     final rect = Rect.fromLTWH(local.dx, local.dy, 0, 0);
-    final itemStyle = WidgetStatePropertyAll(
-      inverse.textTheme.bodyMedium?.copyWith(
-        color: inverse.colorScheme.onSurface,
-      ),
-    );
     final action = await showMenu<_PosterMenuAction>(
       context: context,
       position: RelativeRect.fromRect(rect, Offset.zero & overlay.size),
       popUpAnimationStyle: AnimationStyle.noAnimation,
-      color: inverse.colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(
-          color: inverse.colorScheme.onSurface.withValues(alpha: 0.22),
-        ),
-      ),
       items: [
         if (progress.hasAnime)
           PopupMenuItem(
             value: _PosterMenuAction.openAnime,
-            labelTextStyle: itemStyle,
             child: Text(l10n.downloadOpenAnime),
           ),
         PopupMenuItem(
           value: _PosterMenuAction.remove,
-          labelTextStyle: itemStyle,
           child: Text(l10n.continueWatchingRemove),
         ),
       ],
@@ -208,7 +195,6 @@ class _ContinueWatchingRailState extends State<ContinueWatchingRail> {
 
     if (shownCount > 0) _schedulePosterLoad(items);
 
-    final inverse = InverseTheme.of(Theme.of(context));
     final l10n = AppLocalizations.of(context);
     const popupWidth = 360.0;
 
@@ -220,25 +206,14 @@ class _ContinueWatchingRailState extends State<ContinueWatchingRail> {
       },
       alignmentOffset: Offset(shownCount > 0 ? 50 : 54, 0),
       crossAxisUnconstrained: false,
-      style: MenuStyle(
+      style: const MenuStyle(
         alignment: AlignmentDirectional.topStart,
-        backgroundColor: WidgetStatePropertyAll(
-          inverse.colorScheme.surfaceContainerLow,
-        ),
-        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-        minimumSize: const WidgetStatePropertyAll(Size(popupWidth, 0)),
-        maximumSize: const WidgetStatePropertyAll(
-          Size(popupWidth, double.infinity),
-        ),
+        padding: WidgetStatePropertyAll(EdgeInsets.zero),
+        minimumSize: WidgetStatePropertyAll(Size(popupWidth, 0)),
+        maximumSize: WidgetStatePropertyAll(Size(popupWidth, double.infinity)),
       ),
       menuChildren: [
-        Theme(
-          data: inverse,
-          child: Focus(
-            autofocus: true,
-            child: _historyMenuContents(_menu.close),
-          ),
-        ),
+        Focus(autofocus: true, child: _historyMenuContents(_menu.close)),
       ],
       builder: (_, controller, _) => _RailHistoryTrigger(
         label: l10n.continueWatchingTitle,
@@ -349,6 +324,7 @@ class _RailHistoryTriggerState extends State<_RailHistoryTrigger> {
             type: MaterialType.transparency,
             child: InkWell(
               key: ContinueWatchingButton.buttonKey,
+              borderRadius: AppRadius.xsBorder,
               mouseCursor: SystemMouseCursors.click,
               onTap: widget.onPressed,
               onHover: (hovered) {
@@ -368,6 +344,7 @@ class _RailHistoryTriggerState extends State<_RailHistoryTrigger> {
                   color: _hovered || widget.menuOpen
                       ? scheme.surfaceContainerLow
                       : Colors.transparent,
+                  borderRadius: AppRadius.xsBorder,
                   border: Border.all(
                     color: borderColor,
                     width: _focused ? 2 : 1,
@@ -387,6 +364,7 @@ class _RailHistoryTriggerState extends State<_RailHistoryTrigger> {
                               child: Text(
                                 '+${widget.overflowCount}',
                                 style: theme.textTheme.labelSmall?.copyWith(
+                                  fontFamily: DetailLayout.monoFont,
                                   color: foreground,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -466,6 +444,8 @@ class _RailPosterTileState extends State<_RailPosterTile> {
     Widget buildPoster(double saturation) {
       final image = PosterImage(
         url: widget.posterUrl,
+        borderColor: Colors.transparent,
+        borderRadius: BorderRadius.zero,
         fallback: ColoredBox(
           color: scheme.surfaceContainer,
           child: Center(
@@ -530,6 +510,7 @@ class _RailPosterTileState extends State<_RailPosterTile> {
                       width: ContinueWatchingRail.posterWidth,
                       height: ContinueWatchingRail.posterHeight,
                       foregroundDecoration: BoxDecoration(
+                        borderRadius: AppRadius.xsBorder,
                         border: Border.all(
                           color: _focused
                               ? scheme.onSurface
@@ -539,15 +520,19 @@ class _RailPosterTileState extends State<_RailPosterTile> {
                           width: _focused ? 2 : 1,
                         ),
                       ),
-                      child: anim == Duration.zero
-                          ? buildPoster(active ? 1.0 : 0.0)
-                          : TweenAnimationBuilder<double>(
-                              tween: Tween(end: active ? 1.0 : 0.0),
-                              duration: anim,
-                              curve: Curves.easeOutCubic,
-                              builder: (_, saturation, _) =>
-                                  buildPoster(saturation),
-                            ),
+                      child: ClipRRect(
+                        borderRadius: AppRadius.xsBorder,
+                        clipBehavior: Clip.antiAlias,
+                        child: anim == Duration.zero
+                            ? buildPoster(active ? 1.0 : 0.0)
+                            : TweenAnimationBuilder<double>(
+                                tween: Tween(end: active ? 1.0 : 0.0),
+                                duration: anim,
+                                curve: Curves.easeOutCubic,
+                                builder: (_, saturation, _) =>
+                                    buildPoster(saturation),
+                              ),
+                      ),
                     ),
                     ExcludeSemantics(
                       child: SizedBox(

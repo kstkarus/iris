@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'package:iris/shared/widgets/detail_layout.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 
 /// Coordinates tooltip timing across items in the desktop side rail so
 /// moving between adjacent rail buttons switches tooltips without re-waiting.
@@ -247,10 +247,25 @@ class _RailTooltipState extends State<RailTooltip>
     final subtitle = widget.subtitle;
     final hasDetails = eyebrow != null || subtitle != null;
 
+    final dark = scheme.brightness == Brightness.dark;
     final card = DecoratedBox(
       decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border.all(color: scheme.outlineVariant),
+        color: dark
+            ? scheme.surfaceContainerHigh
+            : scheme.surfaceContainerLowest,
+        borderRadius: AppRadius.xsBorder,
+        border: Border.all(
+          color: dark ? scheme.outline : scheme.outlineVariant,
+        ),
+        boxShadow: dark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x1F161514),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: hasDetails ? 260 : 220),
@@ -293,7 +308,6 @@ class _RailTooltipState extends State<RailTooltip>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: DetailLayout.sansFont,
                     color: scheme.onSurfaceVariant,
                     fontSize: 11,
                   ),

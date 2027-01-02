@@ -9,6 +9,7 @@ import 'package:iris/features/player/presentation/widgets/episode_tag_badge.dart
 import 'package:iris/features/player/presentation/widgets/player_colors.dart';
 import 'package:iris/features/player/presentation/widgets/episode_list_scroll_view.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/duration_formatter.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
@@ -64,7 +65,11 @@ class PlayerEpisodeCards extends StatelessWidget {
             : Column(
                 children: [
                   card,
-                  const Divider(height: 1, thickness: 1, color: Colors.white10),
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: playerPlateDivider,
+                  ),
                 ],
               );
       },
@@ -135,7 +140,7 @@ class _EpisodeCardState extends State<_EpisodeCard> {
 
     final Color background;
     if (widget.isCurrent) {
-      background = accent.withAlpha(26);
+      background = Colors.white.withValues(alpha: 0.06);
     } else if (_hovered) {
       background = Colors.white12;
     } else {
@@ -220,10 +225,10 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                             style: DetailLayout.monoTelemetryStyle(
                               const TextStyle(fontSize: 13.5),
                               fontWeight: widget.isCurrent
-                                  ? FontWeight.w700
+                                  ? FontWeight.w600
                                   : FontWeight.w500,
                               color: widget.isCurrent
-                                  ? accent
+                                  ? playerPlateText
                                   : finished
                                   ? Colors.white38
                                   : Colors.white60,
@@ -242,7 +247,6 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                             maxLines: episode == null ? 2 : 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              fontFamily: DetailLayout.sansFont,
                               fontSize: 14.5,
                               fontWeight: widget.isCurrent
                                   ? FontWeight.w600
@@ -319,15 +323,38 @@ class _Status extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final left = this.left;
-    // "Now playing" says it in words; the signal colour marks it live.
+    // "Now playing" uses a compact 4 px badge with a 6 px live dot and neutral text.
     if (isCurrent) {
-      return Text(
-        l10n.playerNowPlaying,
-        style: TextStyle(
-          fontFamily: DetailLayout.sansFont,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          color: accent,
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: AppRadius.xsBorder,
+          border: Border.all(color: playerPlateBorder),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox.square(
+                dimension: 6,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: accent,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                l10n.playerNowPlaying,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: playerPlateText,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }

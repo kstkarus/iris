@@ -37,7 +37,6 @@ class PlayerChoiceRow extends StatelessWidget {
       title: Text(
         label,
         style: theme.textTheme.bodyLarge?.copyWith(
-          fontFamily: DetailLayout.sansFont,
           fontSize: 15,
           fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
         ),

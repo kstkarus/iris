@@ -10,6 +10,7 @@ import 'package:iris/features/player/presentation/widgets/player_countdown.dart'
 import 'package:iris/features/player/presentation/widgets/player_wait_indicator.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/haptics/app_haptics.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/active_layer.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
@@ -175,6 +176,7 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
                       onElapsed: () => setState(() => _intro = false),
                       child: PlayerCountdownBar(
                         color: _open ? Colors.transparent : _secondary,
+                        borderRadius: AppRadius.smBorder,
                         child: PlayerCountdown(
                           restartToken: _collapseVersion,
                           running: TickerMode.valuesOf(context).enabled,
@@ -199,6 +201,7 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
                           },
                           child: PlayerCountdownBar(
                             color: _secondary,
+                            borderRadius: AppRadius.smBorder,
                             child: _plate(
                               context,
                               shownState,
@@ -334,6 +337,7 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
         key: const Key('player_mark_plate'),
         decoration: BoxDecoration(
           color: _background,
+          borderRadius: AppRadius.smBorder,
           border: Border.all(color: _border),
         ),
         child: Row(
@@ -394,7 +398,6 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        fontFamily: DetailLayout.sansFont,
                                         color: _text,
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w500,
@@ -406,7 +409,6 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          fontFamily: DetailLayout.sansFont,
                                           color: _secondary,
                                           fontSize: 11.5,
                                         ),
@@ -436,7 +438,7 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
             if (showAction) ...[
               const SizedBox(
                 height: 24,
-                child: VerticalDivider(width: 1, color: _border),
+                child: VerticalDivider(width: 1, color: playerPlateDivider),
               ),
               DitherSwitcher(
                 duration: animation,
@@ -458,13 +460,8 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
                         key: ValueKey('player_mark_action_$action'),
                         onPressed: act,
                         style: TextButton.styleFrom(
-                          foregroundColor: error
-                              ? _warning
-                              : marked
-                              ? accent
-                              : _text,
+                          foregroundColor: error ? _warning : _text,
                           textStyle: const TextStyle(
-                            fontFamily: DetailLayout.sansFont,
                             fontSize: 13.5,
                             fontWeight: FontWeight.w500,
                           ),
@@ -480,7 +477,7 @@ class _EpisodeMarkPlateState extends State<EpisodeMarkPlate> {
             if (widget.cubit.pendingCount > 1) ...[
               const SizedBox(
                 height: 24,
-                child: VerticalDivider(width: 1, color: _border),
+                child: VerticalDivider(width: 1, color: playerPlateDivider),
               ),
               Semantics(
                 button: true,

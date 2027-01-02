@@ -61,7 +61,6 @@ class AnimePosterCard extends StatelessWidget {
         '$year',
     ];
     final factStyle = theme.textTheme.labelMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       color: scheme.onSurfaceVariant,
       fontWeight: FontWeight.w400,
     );
@@ -70,12 +69,10 @@ class AnimePosterCard extends StatelessWidget {
       color: scheme.onSurface,
     );
     final titleStyle = theme.textTheme.titleSmall!.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontWeight: FontWeight.w500,
       height: 1.2,
     );
     final alternateStyle = theme.textTheme.bodySmall!.copyWith(
-      fontFamily: DetailLayout.sansFont,
       color: scheme.onSurfaceVariant,
     );
     final textScaler = MediaQuery.textScalerOf(context);
@@ -97,6 +94,7 @@ class AnimePosterCard extends StatelessWidget {
               poster: PosterImage(
                 url: anime.posterUrl,
                 borderColor: Colors.transparent,
+                borderRadius: BorderRadius.zero,
               ),
               overlay: rate != null
                   ? PositionedDirectional(
@@ -143,7 +141,12 @@ class AnimePosterCard extends StatelessWidget {
                 if (airing) ...[
                   SizedBox.square(
                     dimension: 6,
-                    child: ColoredBox(color: scheme.tertiary),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.tertiary,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 6),
                 ],

@@ -27,6 +27,22 @@ class PixelGlyph {
     '...#####...',
   ]);
 
+  /// Struck-through eye for hidden-password toggles so [eye] stays Iris's
+  /// brand mark.
+  static const eyeOff = PixelGlyph._([
+    '...........',
+    '.#.........',
+    '..#.####...',
+    '.#.#....##.',
+    '#...#.#...#',
+    '#...##....#',
+    '#...#.#...#',
+    '.##....#.#.',
+    '...####.#..',
+    '.........#.',
+    '...........',
+  ]);
+
   /// Shikimori's mark; a finer grid preserves its curved strokes.
   static const shikimori = PixelGlyph._([
     '.......#######',

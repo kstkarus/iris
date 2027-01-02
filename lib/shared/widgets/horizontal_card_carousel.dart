@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/desktop_platform.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
@@ -243,7 +244,9 @@ class _EdgeScrollButton extends StatelessWidget {
               message: tooltip,
               child: Material(
                 color: scheme.surface.withValues(alpha: 0.94),
+                clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
+                  borderRadius: AppRadius.smBorder,
                   side: BorderSide(
                     color: emphasized ? scheme.onSurface : scheme.outline,
                   ),

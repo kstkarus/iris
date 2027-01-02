@@ -5,6 +5,7 @@ import 'package:iris/entities/watch_progress/presentation/watch_progress_line.da
 import 'package:iris/features/settings/presentation/anime_title_labels.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/file_display_name.dart';
 import 'package:iris/shared/widgets/dither_list.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
@@ -130,6 +131,7 @@ class _ProgressEntryRow extends StatelessWidget {
                 height: 72,
                 child: PosterImage(
                   url: posterUrl,
+                  borderRadius: AppRadius.xsBorder,
                   fallback: ColoredBox(
                     color: theme.colorScheme.surfaceContainer,
                     child: const Center(
@@ -166,53 +168,23 @@ class _ProgressEntryRow extends StatelessWidget {
                   ],
                 ),
               ),
-              Theme(
-                data: theme.copyWith(
-                  hoverColor: theme.colorScheme.onInverseSurface.withValues(
-                    alpha: 0.08,
-                  ),
-                  focusColor: theme.colorScheme.onInverseSurface.withValues(
-                    alpha: 0.14,
-                  ),
-                  highlightColor: theme.colorScheme.onInverseSurface.withValues(
-                    alpha: 0.12,
-                  ),
-                ),
-                child: PopupMenuButton<void>(
-                  tooltip: l10n.commonMoreActions,
-                  constraints: const BoxConstraints(minWidth: 160),
-                  position: PopupMenuPosition.under,
-                  popUpAnimationStyle: AnimationStyle.noAnimation,
-                  color: theme.colorScheme.inverseSurface,
-                  shape: RoundedRectangleBorder(
-                    side: BorderSide(
-                      color: theme.colorScheme.onInverseSurface.withValues(
-                        alpha: 0.22,
-                      ),
+              PopupMenuButton<void>(
+                tooltip: l10n.commonMoreActions,
+                constraints: const BoxConstraints(minWidth: 160),
+                position: PopupMenuPosition.under,
+                popUpAnimationStyle: AnimationStyle.noAnimation,
+                icon: const PixelIcon(PixelGlyph.more, size: 16),
+                itemBuilder: (_) => [
+                  if (progress.hasAnime)
+                    PopupMenuItem(
+                      onTap: () => onOpenAnime(progress),
+                      child: Text(l10n.downloadOpenAnime),
                     ),
+                  PopupMenuItem(
+                    onTap: () => onRemove(progress),
+                    child: Text(l10n.continueWatchingRemove),
                   ),
-                  icon: const PixelIcon(PixelGlyph.more, size: 16),
-                  itemBuilder: (_) {
-                    final itemStyle = WidgetStatePropertyAll(
-                      theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onInverseSurface,
-                      ),
-                    );
-                    return [
-                      if (progress.hasAnime)
-                        PopupMenuItem(
-                          labelTextStyle: itemStyle,
-                          onTap: () => onOpenAnime(progress),
-                          child: Text(l10n.downloadOpenAnime),
-                        ),
-                      PopupMenuItem(
-                        labelTextStyle: itemStyle,
-                        onTap: () => onRemove(progress),
-                        child: Text(l10n.continueWatchingRemove),
-                      ),
-                    ];
-                  },
-                ),
+                ],
               ),
             ],
           ),

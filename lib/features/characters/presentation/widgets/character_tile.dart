@@ -44,6 +44,7 @@ class CharacterTile extends StatelessWidget {
               poster: PosterImage(
                 url: character.posterUrl,
                 borderColor: Colors.transparent,
+                borderRadius: BorderRadius.zero,
               ),
             ),
             const SizedBox(height: 8),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:iris/entities/user_rate/domain/user_rate.dart';
 import 'package:iris/entities/user_rate/presentation/user_rate_status_label.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 
 /// The anime's place in the user's list as a compact scrim plate laid on
@@ -14,10 +15,10 @@ class UserRateBadge extends StatelessWidget {
     super.key,
   });
 
-  static const _plateBackground = Color(0xDC0B0C0E);
-  static const _plateBorder = Color(0x26FFFFFF);
-  static const _plateText = Color(0xFFF2F2F0);
-  static const _plateMutedText = Color(0xFFDAD9D4);
+  static const _plateBackground = Color(0xDC111110);
+  static const _plateBorder = Color(0x21FFFFFF);
+  static const _plateText = Color(0xFFECEAE4);
+  static const _plateMutedText = Color(0xFFD6D3CC);
 
   final UserRate rate;
 
@@ -37,7 +38,6 @@ class UserRateBadge extends StatelessWidget {
         rate.status == UserRateStatus.rewatching;
     final textColor = isLive ? _plateText : _plateMutedText;
     final sansStyle = theme.textTheme.labelSmall?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontSize: 11.5,
       fontWeight: isLive ? FontWeight.w600 : FontWeight.w500,
       color: textColor,
@@ -50,11 +50,16 @@ class UserRateBadge extends StatelessWidget {
     );
 
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: const ShapeDecoration(
         color: _plateBackground,
-        border: Border(
-          top: BorderSide(color: _plateBorder),
-          right: BorderSide(color: _plateBorder),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadiusDirectional.only(
+            topEnd: Radius.circular(AppRadius.xs),
+          ),
+          side: BorderSide(
+            color: _plateBorder,
+            strokeAlign: BorderSide.strokeAlignOutside,
+          ),
         ),
       ),
       child: Padding(
@@ -63,7 +68,15 @@ class UserRateBadge extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (isLive) ...[
-              Container(width: 5, height: 5, color: scheme.tertiaryFixed),
+              SizedBox.square(
+                dimension: 5,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: scheme.tertiaryFixed,
+                  ),
+                ),
+              ),
               const SizedBox(width: 5),
             ],
             Flexible(

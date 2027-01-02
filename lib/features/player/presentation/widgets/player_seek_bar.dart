@@ -12,10 +12,12 @@ import 'package:iris/shared/haptics/app_haptics.dart';
 import 'package:iris/shared/utils/duration_formatter.dart';
 import 'package:iris/shared/utils/equality.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
+import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/pixel_separated_text.dart';
 
 /// Times over the video: beside the timeline and above its thumb.
 const playerTimeStyle = TextStyle(
+  fontFamily: DetailLayout.monoFont,
   color: Colors.white,
   fontSize: 15,
   fontWeight: FontWeight.w500,
@@ -578,40 +580,49 @@ class _PlayerSeekBarState extends State<PlayerSeekBar>
                       right: 0,
                       top: _trackTop - trackHeight / 2,
                       height: trackHeight,
-                      child: ClipPath(
-                        key: const Key('player_seek_bar_track'),
-                        clipBehavior: Clip.antiAlias,
-                        clipper: SeekBarCuts(
-                          cuts: _cutsNow(),
-                          cutsAt: _cutsNow,
-                          activeSegment: segmented ? _activeSegment : null,
-                          previousActiveSegment: segmented
-                              ? _previousActiveSegment
-                              : null,
-                          segmentHeightAt: segmented ? _segmentHeightAt : null,
-                          reclip: _trackReclip,
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(2),
                         ),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            const ColoredBox(color: _unplayedColor),
-                            FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: buffered,
-                              child: const ColoredBox(color: _bufferedColor),
-                            ),
-                            if (hover != null)
+                        child: ClipPath(
+                          key: const Key('player_seek_bar_track'),
+                          clipBehavior: Clip.antiAlias,
+                          clipper: SeekBarCuts(
+                            cuts: _cutsNow(),
+                            cutsAt: _cutsNow,
+                            activeSegment: segmented ? _activeSegment : null,
+                            previousActiveSegment: segmented
+                                ? _previousActiveSegment
+                                : null,
+                            segmentHeightAt: segmented
+                                ? _segmentHeightAt
+                                : null,
+                            reclip: _trackReclip,
+                          ),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              const ColoredBox(color: _unplayedColor),
                               FractionallySizedBox(
                                 alignment: Alignment.centerLeft,
-                                widthFactor: hover,
-                                child: const ColoredBox(color: Colors.white24),
+                                widthFactor: buffered,
+                                child: const ColoredBox(color: _bufferedColor),
                               ),
-                            FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: played,
-                              child: ColoredBox(color: widget.color),
-                            ),
-                          ],
+                              if (hover != null)
+                                FractionallySizedBox(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: hover,
+                                  child: const ColoredBox(
+                                    color: Colors.white24,
+                                  ),
+                                ),
+                              FractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: played,
+                                child: ColoredBox(color: widget.color),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -657,6 +668,9 @@ class _PlayerSeekBarState extends State<PlayerSeekBar>
                           height: thumbHeight,
                           decoration: BoxDecoration(
                             color: widget.color,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(2),
+                            ),
                             boxShadow: const [
                               BoxShadow(color: Colors.black45, blurRadius: 6),
                             ],

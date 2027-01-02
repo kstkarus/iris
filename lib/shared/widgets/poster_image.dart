@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
 import 'package:iris/shared/widgets/network_image.dart';
 import 'package:iris/shared/widgets/pixel_noise.dart';
@@ -12,6 +13,7 @@ class PosterImage extends StatelessWidget {
     required this.url,
     this.fallback,
     this.borderColor,
+    this.borderRadius = AppRadius.smBorder,
     super.key,
   });
 
@@ -20,38 +22,48 @@ class PosterImage extends StatelessWidget {
   final String url;
   final Widget? fallback;
   final Color? borderColor;
+  final BorderRadius borderRadius;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final content = url.isEmpty
+        ? fallback ?? ColoredBox(color: scheme.surfaceContainer)
+        : Image(
+            image: networkImage(url),
+            fit: BoxFit.cover,
+            frameBuilder: (context, child, frame, synchronous) {
+              if (synchronous) return child;
+              return DitherSwitcher(
+                expand: true,
+                child: frame == null
+                    ? const PixelNoise(key: ValueKey('noise'))
+                    : KeyedSubtree(key: const ValueKey('cover'), child: child),
+              );
+            },
+            errorBuilder: (context, error, stackTrace) =>
+                fallback ?? ColoredBox(color: scheme.surfaceContainer),
+          );
+    final clipped = borderRadius == BorderRadius.zero
+        ? content
+        : ClipRRect(
+            borderRadius: borderRadius,
+            clipBehavior: Clip.antiAlias,
+            child: content,
+          );
+    final effectiveBorder = borderColor ?? scheme.outlineVariant;
     return AspectRatio(
       aspectRatio: aspectRatio,
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          border: Border.all(color: borderColor ?? scheme.outlineVariant),
-        ),
-        child: url.isEmpty
-            ? fallback ?? ColoredBox(color: scheme.surfaceContainer)
-            : Image(
-                image: networkImage(url),
-                fit: BoxFit.cover,
-                frameBuilder: (context, child, frame, synchronous) {
-                  if (synchronous) return child;
-                  return DitherSwitcher(
-                    expand: true,
-                    child: frame == null
-                        ? const PixelNoise(key: ValueKey('noise'))
-                        : KeyedSubtree(
-                            key: const ValueKey('cover'),
-                            child: child,
-                          ),
-                  );
-                },
-                errorBuilder: (context, error, stackTrace) =>
-                    fallback ?? ColoredBox(color: scheme.surfaceContainer),
+      child: effectiveBorder == Colors.transparent
+          ? clipped
+          : DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: borderRadius,
+                border: Border.all(color: effectiveBorder),
               ),
-      ),
+              child: clipped,
+            ),
     );
   }
 }

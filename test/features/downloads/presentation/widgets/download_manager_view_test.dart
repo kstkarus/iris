@@ -1277,13 +1277,15 @@ void main() {
         setTestWindowSize(tester, const Size(280, 844));
         tester.platformDispatcher.textScaleFactorTestValue = 3.2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        await tester.runAsync(
-          () =>
-              (FontLoader('Medeo Mono')..addFont(
-                    rootBundle.load('assets/fonts/MedeoMono-Regular.ttf'),
-                  ))
-                  .load(),
-        );
+        await tester.runAsync(() {
+          final mono = FontLoader('Medeo Mono')
+            ..addFont(rootBundle.load('assets/fonts/MedeoMono-Regular.ttf'));
+          final sans = FontLoader('Medeo Sans')
+            ..addFont(rootBundle.load('assets/fonts/MedeoSans-Regular.ttf'))
+            ..addFont(rootBundle.load('assets/fonts/MedeoSans-Medium.ttf'))
+            ..addFont(rootBundle.load('assets/fonts/MedeoSans-SemiBold.ttf'));
+          return Future.wait([mono.load(), sans.load()]);
+        });
         final item = download(
           status: DownloadStatus.paused,
         ).copyWith(fileName: List.filled(8, 'Long unmatched filename ').join());

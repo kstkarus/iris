@@ -267,10 +267,7 @@ class _AddSavedTorrentFormState extends State<AddSavedTorrentForm> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            l10n.savedTorrentsAddTitle,
-            style: theme.textTheme.titleLarge?.copyWith(wordSpacing: -3.6),
-          ),
+          Text(l10n.savedTorrentsAddTitle, style: theme.textTheme.titleLarge),
           const SizedBox(height: 18),
           Flexible(
             child: SingleChildScrollView(
@@ -315,9 +312,7 @@ class _AddSavedTorrentFormState extends State<AddSavedTorrentForm> {
   Widget _input(AppLocalizations l10n, ThemeData theme) {
     final scheme = theme.colorScheme;
     final rule = DetailLayout.ruleColor(scheme);
-    final sans = theme.textTheme.bodyMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
-    );
+    final sans = theme.textTheme.bodyMedium;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -340,7 +335,6 @@ class _AddSavedTorrentFormState extends State<AddSavedTorrentForm> {
                 ? l10n.savedTorrentsInvalidMagnet
                 : null,
             errorStyle: theme.textTheme.bodySmall?.copyWith(
-              fontFamily: DetailLayout.sansFont,
               color: scheme.error,
             ),
             errorMaxLines: 3,
@@ -360,7 +354,6 @@ class _AddSavedTorrentFormState extends State<AddSavedTorrentForm> {
               child: Text(
                 l10n.savedTorrentsOr,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: DetailLayout.sansFont,
                   color: scheme.onSurfaceVariant,
                 ),
               ),
@@ -381,7 +374,6 @@ class _AddSavedTorrentFormState extends State<AddSavedTorrentForm> {
           label: Text(
             l10n.savedTorrentsChooseFile,
             style: theme.textTheme.bodyMedium?.copyWith(
-              fontFamily: DetailLayout.sansFont,
               fontWeight: FontWeight.w500,
               color: scheme.onSurface,
             ),
@@ -434,7 +426,6 @@ class _AddSavedTorrentFormState extends State<AddSavedTorrentForm> {
           message,
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
-            fontFamily: DetailLayout.sansFont,
             color: theme.colorScheme.error,
           ),
         ),
@@ -482,7 +473,6 @@ class _DraftCard extends StatelessWidget {
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
                       fontWeight: FontWeight.w500,
                       fontSize: 15,
                       height: 1.3,

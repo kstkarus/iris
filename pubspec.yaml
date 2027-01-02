@@ -114,6 +114,8 @@ flutter:
         - asset: assets/fonts/MedeoSans-Regular.ttf
         - asset: assets/fonts/MedeoSans-Medium.ttf
           weight: 500
+        - asset: assets/fonts/MedeoSans-SemiBold.ttf
+          weight: 600
     - family: Medeo Pixel Grid
       fonts:
         - asset: assets/fonts/MedeoPixel-Grid.ttf

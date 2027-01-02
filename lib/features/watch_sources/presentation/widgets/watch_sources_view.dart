@@ -13,6 +13,7 @@ import 'package:iris/features/watch_sources/presentation/cubit/watch_sources_sta
 import 'package:iris/features/watch_sources/presentation/models/watch_sources_sort_option.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/haptics/app_haptics.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/torrent/torrent_key.dart';
 import 'package:iris/shared/utils/watched_first.dart';
 import 'package:iris/shared/widgets/adaptive/adaptive_content_width.dart';
@@ -379,7 +380,6 @@ class _SortSheetState extends State<_SortSheet> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final rule = DetailLayout.ruleColor(scheme);
     final applyButton = FilledButton(
       onPressed: () {
         widget.onApply(_selectedOption);
@@ -397,12 +397,16 @@ class _SortSheetState extends State<_SortSheet> {
           children: [
             Text(
               l10n.watchSourcesSortSheetTitle,
-              style: theme.textTheme.titleLarge?.copyWith(wordSpacing: -3.6),
+              style: theme.textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
             Material(
               color: scheme.surfaceContainerLow,
-              shape: RoundedRectangleBorder(side: BorderSide(color: rule)),
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadius.mdBorder,
+                side: BorderSide(color: scheme.outlineVariant),
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -410,7 +414,11 @@ class _SortSheetState extends State<_SortSheet> {
                   for (final (index, option)
                       in WatchSourcesSortOption.values.indexed) ...[
                     if (index > 0)
-                      Divider(height: 1, thickness: 1, color: rule),
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: DetailLayout.subtleRuleColor(scheme),
+                      ),
                     OptionToggle(
                       label: _formatSortLabel(l10n, option),
                       selected: option == _selectedOption,
@@ -593,7 +601,6 @@ class _TableHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final style = theme.textTheme.labelMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontWeight: FontWeight.w500,
     );
     Widget cell(String label, WatchSourcesSortOption option, {double? width}) {
@@ -777,7 +784,6 @@ class _WatchSourceRow extends StatelessWidget {
           maxLines: tabular ? 2 : 3,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodyMedium?.copyWith(
-            fontFamily: DetailLayout.sansFont,
             fontSize: 15,
             fontWeight: FontWeight.w500,
             height: 1.32,

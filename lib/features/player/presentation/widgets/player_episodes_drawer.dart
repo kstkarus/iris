@@ -6,8 +6,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:iris/features/player/presentation/widgets/player_colors.dart';
 import 'package:iris/features/player/presentation/widgets/player_viewport_factory.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
-import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
 import 'package:iris/shared/widgets/pixel_separated_text.dart';
 
@@ -198,7 +198,8 @@ class _Panel extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final caption = this.caption;
-    return ClipRect(
+    return ClipRRect(
+      borderRadius: AppRadius.lgBorder,
       clipBehavior: Clip.antiAlias,
       child: BackdropFilter(
         filter: ImageFilter.blur(
@@ -208,6 +209,7 @@ class _Panel extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: playerPlateBackground,
+            borderRadius: AppRadius.lgBorder,
             border: Border.all(color: playerPlateBorder),
           ),
           child: Column(
@@ -227,7 +229,6 @@ class _Panel extends StatelessWidget {
                             Text(
                               l10n.playerEpisodesTitle,
                               style: theme.textTheme.titleLarge?.copyWith(
-                                fontFamily: DetailLayout.sansFont,
                                 fontSize: 20,
                                 fontWeight: FontWeight.w600,
                                 color: playerPlateText,
@@ -241,7 +242,6 @@ class _Panel extends StatelessWidget {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  fontFamily: DetailLayout.sansFont,
                                   fontSize: 12.5,
                                   color: playerPlateSecondary,
                                 ),
@@ -264,7 +264,7 @@ class _Panel extends StatelessWidget {
                   ],
                 ),
               ),
-              const Divider(height: 1, thickness: 1, color: Colors.white12),
+              const Divider(height: 1, thickness: 1, color: playerPlateDivider),
               Expanded(child: list),
             ],
           ),

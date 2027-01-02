@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
 import 'package:iris/shared/widgets/pixel_separated_text.dart';
 
@@ -50,9 +51,7 @@ class DownloadLibraryHeader extends StatelessWidget {
                   child: Text(
                     l10n.navigationDownloads,
                     key: const Key('download_library_heading'),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      wordSpacing: -3.6,
-                    ),
+                    style: theme.textTheme.titleLarge,
                   ),
                 ),
               ),
@@ -77,7 +76,15 @@ class DownloadLibraryHeader extends StatelessWidget {
                                 ),
                                 if (queueCount > 0) ...[
                                   const SizedBox(width: 8),
-                                  Text('$queueCount'),
+                                  Text(
+                                    '$queueCount',
+                                    style: const TextStyle(
+                                      fontFamily: DetailLayout.monoFont,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
                                 ],
                               ],
                             ),
@@ -96,7 +103,12 @@ class DownloadLibraryHeader extends StatelessWidget {
                             ] else if (hasActive) ...[
                               SizedBox.square(
                                 dimension: 6,
-                                child: ColoredBox(color: scheme.tertiary),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: scheme.tertiary,
+                                  ),
+                                ),
                               ),
                               const SizedBox(width: 8),
                             ],

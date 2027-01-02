@@ -224,7 +224,6 @@ class _EmptyLibrary extends StatelessWidget {
                               l10n.downloadsEmptyTitle,
                               textAlign: TextAlign.center,
                               style: theme.textTheme.headlineSmall?.copyWith(
-                                fontFamily: DetailLayout.sansFont,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -234,7 +233,6 @@ class _EmptyLibrary extends StatelessWidget {
                             l10n.downloadsEmpty,
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              fontFamily: DetailLayout.sansFont,
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -641,7 +639,6 @@ class _EpisodesState extends State<_Episodes> {
                 l10n.downloadTitleEmpty,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontFamily: DetailLayout.sansFont,
                   color: scheme.onSurfaceVariant,
                 ),
               ),
@@ -704,10 +701,7 @@ class _EpisodesState extends State<_Episodes> {
                                   padding: const EdgeInsets.only(left: 8),
                                   minimumSize: const Size(0, 40),
                                   textStyle: theme.textTheme.bodySmall
-                                      ?.copyWith(
-                                        fontFamily: DetailLayout.sansFont,
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                      ?.copyWith(fontWeight: FontWeight.w500),
                                 ),
                                 onPressed: () =>
                                     onDownloadMore(releases[r].first),
@@ -845,7 +839,6 @@ class _EpisodesState extends State<_Episodes> {
                             l10n.downloadDeleteSelectionFailed(_failureCount),
                             textAlign: TextAlign.end,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              fontFamily: DetailLayout.sansFont,
                               color: scheme.error,
                             ),
                           ),
@@ -912,7 +905,6 @@ class _ReleaseFacts extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall?.copyWith(
-                  fontFamily: DetailLayout.sansFont,
                   fontWeight: FontWeight.w600,
                   color: theme.colorScheme.onSurface,
                 ),
@@ -1056,7 +1048,7 @@ class _DownloadRowState extends State<_DownloadRow> {
     final numericProgress =
         status == DownloadStatus.downloading && item.totalBytes > 0;
     final detailColor = switch ((status, numericProgress)) {
-      (DownloadStatus.downloading, true) => scheme.tertiary,
+      (DownloadStatus.downloading, true) => scheme.onSurface,
       (DownloadStatus.failed, _) => scheme.error,
       _ => scheme.onSurfaceVariant,
     };
@@ -1101,13 +1093,11 @@ class _DownloadRowState extends State<_DownloadRow> {
         : null;
 
     final titleStyle = theme.textTheme.bodyMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontSize: 15,
       fontWeight: watched ? FontWeight.w400 : FontWeight.w500,
       color: watched ? scheme.onSurfaceVariant : scheme.onSurface,
     );
     final detailSans = theme.textTheme.bodySmall?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       color: scheme.onSurfaceVariant,
     );
     final detailMono = DetailLayout.monoTelemetryStyle(

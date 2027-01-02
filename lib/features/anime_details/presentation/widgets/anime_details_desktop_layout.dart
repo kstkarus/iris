@@ -169,7 +169,6 @@ class _AnimeDetailsDesktopLayoutState extends State<AnimeDetailsDesktopLayout> {
                 animeTitles: widget.head.anime.titles,
                 labelStyle: DetailLayout.sectionTitleStyle(Theme.of(context)),
                 uppercase: false,
-                hairlineDivider: true,
               ),
               FriendsSection(totalEpisodes: widget.head.anime.episodes),
             ],

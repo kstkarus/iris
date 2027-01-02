@@ -32,6 +32,13 @@ void main() {
               File('assets/fonts/MedeoSans-Medium.ttf').readAsBytesSync(),
             ),
           ),
+        )
+        ..addFont(
+          Future.value(
+            ByteData.sublistView(
+              File('assets/fonts/MedeoSans-SemiBold.ttf').readAsBytesSync(),
+            ),
+          ),
         );
       final pixelLoader = FontLoader(DetailLayout.pixelFont)
         ..addFont(

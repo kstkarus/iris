@@ -8,6 +8,7 @@ import 'package:iris/features/settings/presentation/anime_title_labels.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/utils/byte_size_formatter.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/dither_list.dart';
 import 'package:iris/shared/widgets/dither_scroll_edge.dart';
@@ -41,7 +42,6 @@ class DownloadTitleIdentity extends StatelessWidget {
         ? DownloadTitlePoster(title: title, width: 56)
         : null;
     final metaSans = theme.textTheme.bodySmall?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       color: scheme.onSurfaceVariant,
     );
     final metaMono = DetailLayout.monoTelemetryStyle(
@@ -59,7 +59,6 @@ class DownloadTitleIdentity extends StatelessWidget {
               Text(
                 name,
                 style: theme.textTheme.headlineSmall?.copyWith(
-                  fontFamily: DetailLayout.sansFont,
                   fontWeight: FontWeight.w600,
                   height: 1.15,
                   color: scheme.onSurface,
@@ -418,7 +417,6 @@ class _CollapsedDownloadTitle extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontFamily: DetailLayout.sansFont,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -449,6 +447,7 @@ class DownloadTitlePoster extends StatelessWidget {
       child: PosterImage(
         url: title.posterUrl,
         borderColor: DetailLayout.ruleColor(Theme.of(context).colorScheme),
+        borderRadius: width <= 56 ? AppRadius.xsBorder : AppRadius.smBorder,
         fallback: showFallbackTitle
             ? _PosterFallback(
                 watchAnimeTitleLabels(context, title.animeTitles).primary,
@@ -508,6 +507,7 @@ class DownloadPosterOption extends StatelessWidget {
                 child: PosterImage(
                   url: title.posterUrl,
                   borderColor: Colors.transparent,
+                  borderRadius: BorderRadius.zero,
                   fallback: _PosterFallback(name),
                 ),
               ),
@@ -597,13 +597,11 @@ class _GalleryTitle extends StatelessWidget {
     final statusMark = _statusMark(context, status);
     final posterWidth = horizontal ? 80.0 : double.infinity;
     final titleStyle = theme.textTheme.titleSmall!.copyWith(
-      fontFamily: DetailLayout.sansFont,
       color: scheme.onSurface,
       fontWeight: FontWeight.w500,
       height: 1.2,
     );
     final countSans = theme.textTheme.labelMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontWeight: FontWeight.w400,
       color: scheme.onSurfaceVariant,
     );
@@ -741,6 +739,7 @@ class _GalleryTitle extends StatelessWidget {
           child: PosterImage(
             url: title.posterUrl,
             borderColor: Colors.transparent,
+            borderRadius: BorderRadius.zero,
           ),
         ),
         overlay: progressOverlay,
@@ -766,7 +765,6 @@ class _PosterFallback extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            fontFamily: DetailLayout.sansFont,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
@@ -832,6 +830,7 @@ Widget _downloadStatusBadge(
           key: ValueKey(status),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
+            borderRadius: AppRadius.xsBorder,
             border: Border.all(color: color),
           ),
           child: Padding(
@@ -851,7 +850,12 @@ Widget? _statusMark(BuildContext context, DownloadStatus status) {
   return switch (status) {
     DownloadStatus.downloading => SizedBox.square(
       dimension: 6,
-      child: ColoredBox(color: scheme.tertiary),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: scheme.tertiary,
+        ),
+      ),
     ),
     DownloadStatus.failed => PixelIcon(
       PixelGlyph.close,
@@ -860,7 +864,12 @@ Widget? _statusMark(BuildContext context, DownloadStatus status) {
     ),
     DownloadStatus.paused || DownloadStatus.queued => SizedBox.square(
       dimension: 6,
-      child: ColoredBox(color: scheme.onSurfaceVariant),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
     ),
     DownloadStatus.completed => null,
   };

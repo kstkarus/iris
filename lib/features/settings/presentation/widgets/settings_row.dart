@@ -12,19 +12,11 @@ class SettingsRow extends StatelessWidget {
 
   static const contentPadding = EdgeInsets.symmetric(vertical: 12);
 
-  static TextStyle? labelStyle(ThemeData theme) =>
-      theme.textTheme.bodyMedium?.copyWith(
-        fontFamily: DetailLayout.sansFont,
-        fontSize: 15,
-        fontWeight: FontWeight.w500,
-      );
+  static TextStyle? labelStyle(ThemeData theme) => theme.textTheme.bodyMedium
+      ?.copyWith(fontSize: 15, fontWeight: FontWeight.w500);
 
-  static TextStyle? captionStyle(ThemeData theme) =>
-      theme.textTheme.bodySmall?.copyWith(
-        fontFamily: DetailLayout.sansFont,
-        fontSize: 13,
-        color: theme.colorScheme.onSurfaceVariant,
-      );
+  static TextStyle? captionStyle(ThemeData theme) => theme.textTheme.bodySmall
+      ?.copyWith(fontSize: 13, color: theme.colorScheme.onSurfaceVariant);
 
   @override
   Widget build(BuildContext context) {
@@ -174,8 +166,10 @@ class SettingsStatus extends StatelessWidget {
         this.leading ??
         switch (signalColor) {
           final color? => SizedBox.square(
-            dimension: 8,
-            child: ColoredBox(color: color),
+            dimension: 6,
+            child: DecoratedBox(
+              decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+            ),
           ),
           null => null,
         };

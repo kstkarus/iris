@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/widgets/pixel_noise.dart';
 
 /// Paints Iris's ordered-dither sweep across the button's fill while [busy],
@@ -18,7 +19,15 @@ Widget _busyBackground(
   fit: StackFit.passthrough,
   alignment: Alignment.center,
   children: [
-    const Positioned.fill(child: IgnorePointer(child: PixelNoise.surface())),
+    const Positioned.fill(
+      child: IgnorePointer(
+        child: ClipRRect(
+          borderRadius: AppRadius.smBorder,
+          clipBehavior: Clip.antiAlias,
+          child: PixelNoise.surface(),
+        ),
+      ),
+    ),
     ?child,
   ],
 );

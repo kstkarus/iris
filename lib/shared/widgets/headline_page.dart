@@ -55,9 +55,16 @@ class _HeadlinePageState extends State<HeadlinePage> {
   Widget build(BuildContext context) {
     final PreferredSizeWidget bar =
         widget.appBarOverride ??
-        FramedAppBar(
+        PreferredSize(
           key: const ValueKey('headline_bar'),
-          title: _BarTitle(title: widget.title, shown: _headlineGone),
+          preferredSize: const Size.fromHeight(kToolbarHeight),
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _headlineGone,
+            builder: (context, collapsed, _) => FramedAppBar(
+              showBorder: collapsed,
+              title: _BarTitle(title: widget.title, shown: _headlineGone),
+            ),
+          ),
         );
     return Scaffold(
       appBar: PreferredSize(

@@ -85,31 +85,6 @@ class SegmentedBar extends StatelessWidget {
   }
 }
 
-/// A thin dashed separator: long dashes with short gaps, the rule that
-/// divides rows and table cells.
-class SegmentedRule extends StatelessWidget {
-  const SegmentedRule({this.color, super.key});
-
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 1,
-      width: double.infinity,
-      child: CustomPaint(
-        painter: _SegmentsPainter(
-          filled: 1,
-          segment: 56,
-          gap: 4,
-          color: color ?? Theme.of(context).colorScheme.outline,
-          trackColor: Colors.transparent,
-        ),
-      ),
-    );
-  }
-}
-
 class _SegmentsPainter extends CustomPainter {
   const _SegmentsPainter({
     required this.filled,

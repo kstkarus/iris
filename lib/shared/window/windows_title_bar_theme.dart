@@ -35,7 +35,10 @@ class WindowsTitleBarTheme {
       dark: scheme.brightness == Brightness.dark,
       caption: scheme.surface.toARGB32(),
       text: scheme.onSurface.toARGB32(),
-      border: scheme.outlineVariant.toARGB32(),
+      border: Color.alphaBlend(
+        scheme.outlineVariant,
+        scheme.surface,
+      ).toARGB32(),
     );
     if (theme == _sent) return;
     _sent = theme;

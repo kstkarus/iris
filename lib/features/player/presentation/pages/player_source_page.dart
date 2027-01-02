@@ -200,6 +200,7 @@ class PlayerSourceHost extends StatelessWidget {
           )
         : FramedAppBar(
             key: ValueKey(selecting ? 'download_toolbar' : 'watch_release'),
+            showBorder: !selecting,
             title: PageTitle(
               title: selecting
                   ? selectionTitle

@@ -4,7 +4,6 @@ import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/active_layer.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
-import 'package:iris/shared/widgets/segmented_bar.dart';
 
 /// Retry card when full details fail to load on top of a preview.
 class DetailRetryBanner extends StatelessWidget {
@@ -27,9 +26,7 @@ class DetailRetryBanner extends StatelessWidget {
         child: InlineRetry(
           message: message,
           onRetry: onRetry,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontFamily: DetailLayout.sansFont,
-          ),
+          style: theme.textTheme.bodyMedium,
         ),
       ),
     );
@@ -71,9 +68,7 @@ class LoadingView extends StatelessWidget {
               Text(
                 label,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontFamily: DetailLayout.sansFont,
-                ),
+                style: theme.textTheme.bodyMedium,
               ),
             ],
             for (final line in details) ...[
@@ -82,7 +77,6 @@ class LoadingView extends StatelessWidget {
                 line,
                 textAlign: TextAlign.center,
                 sansStyle: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: DetailLayout.sansFont,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 monoStyle: DetailLayout.monoTelemetryStyle(
@@ -209,9 +203,7 @@ class MessageView extends StatelessWidget {
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    wordSpacing: -3.6,
-                  ),
+                  style: theme.textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 12),
               ],
@@ -224,10 +216,7 @@ class MessageView extends StatelessWidget {
                             : theme.textTheme.bodyMedium?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ))
-                        ?.copyWith(
-                          fontFamily: DetailLayout.sansFont,
-                          height: 1.4,
-                        ),
+                        ?.copyWith(height: 1.4),
               ),
               if (action != null) ...[const SizedBox(height: 24), action],
             ],
@@ -322,7 +311,7 @@ class PagingFooter extends StatelessWidget {
         key: const ValueKey(_PagingFooterSlot.failed),
         children: [
           if (topSpacing > 0) SizedBox(height: topSpacing),
-          const SegmentedRule(),
+          const Divider(height: 1, thickness: 1),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: InlineRetry(message: failedMessage, onRetry: onRetry),

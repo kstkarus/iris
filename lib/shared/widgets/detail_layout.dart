@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/widgets/display_title.dart';
 import 'package:iris/shared/widgets/headline_anchor.dart';
 import 'package:iris/shared/widgets/headline_column.dart';
@@ -27,37 +28,36 @@ abstract final class DetailLayout {
   static bool isLargeText(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(1) >= largeTextScale;
 
-  /// Higher-contrast hairline color so card edges and internal grid rules
-  /// hold up cleanly on both dark and light backgrounds.
-  static Color ruleColor(ColorScheme scheme) =>
-      Color.lerp(scheme.outlineVariant, scheme.outline, 0.45)!;
+  /// Standard structural hairline (11 % alpha) for card frames, chrome seams
+  /// and outer boundaries.
+  static Color ruleColor(ColorScheme scheme) => scheme.outlineVariant;
+
+  /// Quiet internal hairline (7 % alpha) for rows and nested frames inside
+  /// bordered cards, lists and tables.
+  static Color subtleRuleColor(ColorScheme scheme) =>
+      scheme.brightness == Brightness.dark
+      ? const Color(0x12FFFFFF)
+      : const Color(0x12161514);
 
   /// Track color for unfilled progress segments so they stay distinct against
   /// both [ColorScheme.surface] and [ColorScheme.surfaceContainerLow] cards.
   static Color progressTrackColor(ColorScheme scheme) =>
-      Color.lerp(scheme.surfaceContainerHighest, scheme.outline, 0.45)!;
+      scheme.surfaceContainerHighest;
 
   static BoxDecoration cardDecoration(
     ColorScheme scheme, {
     Color? background,
+    BorderRadiusGeometry? borderRadius,
   }) => BoxDecoration(
     color: background ?? scheme.surfaceContainerLow,
-    border: Border.all(color: ruleColor(scheme)),
+    borderRadius: borderRadius ?? AppRadius.mdBorder,
+    border: Border.all(color: scheme.outlineVariant),
   );
 
-  /// Compact queue/list section heading style in Mono with tightened
-  /// word-spacing so Mono's `0.6 em` spaces don't gap wide between words.
+  /// Compact queue/list section heading style in `Medeo Sans`.
   static TextStyle queueHeadingStyle(ThemeData theme, {Color? color}) {
     final base = theme.textTheme.titleMedium ?? const TextStyle();
-    return base.copyWith(
-      fontFamily: monoFont,
-      fontSize: 15,
-      height: 1.25,
-      fontWeight: FontWeight.w500,
-      letterSpacing: -0.1,
-      wordSpacing: -3.2,
-      color: color ?? theme.colorScheme.onSurface,
-    );
+    return base.copyWith(color: color ?? theme.colorScheme.onSurface);
   }
 
   static TextStyle? monoTelemetryStyle(
@@ -68,23 +68,13 @@ abstract final class DetailLayout {
     fontFamily: monoFont,
     color: color,
     fontWeight: fontWeight,
-    wordSpacing: -2.0,
     fontFeatures: const [FontFeature.tabularFigures()],
   );
 
-  /// Section title style in solid SemiBold Mono (`18 px`), compensating Mono's
-  /// `0.6 em` space glyph with negative `wordSpacing`.
+  /// Section title style in SemiBold `Medeo Sans` (`18 px`).
   static TextStyle sectionTitleStyle(ThemeData theme) {
     final base = theme.textTheme.titleLarge ?? const TextStyle();
-    return base.copyWith(
-      fontFamily: monoFont,
-      fontSize: 18,
-      height: 1.25,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.2,
-      wordSpacing: -4.8,
-      color: theme.colorScheme.onSurface,
-    );
+    return base.copyWith(color: theme.colorScheme.onSurface);
   }
 
   /// Proportional fallback when no pixel title fits above [pixelTitleMinSize].

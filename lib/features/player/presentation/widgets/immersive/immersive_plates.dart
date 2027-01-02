@@ -172,7 +172,6 @@ class _ExternalPictureInPictureLayer extends StatelessWidget {
                         l10n.playerPlayingInPictureInPicture,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontFamily: DetailLayout.sansFont,
                           color: playerPlateText,
                         ),
                       ),
@@ -184,7 +183,6 @@ class _ExternalPictureInPictureLayer extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            fontFamily: DetailLayout.sansFont,
                             color: playerPlateSecondary,
                           ),
                         ),
@@ -197,7 +195,6 @@ class _ExternalPictureInPictureLayer extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.titleSmall?.copyWith(
-                            fontFamily: DetailLayout.sansFont,
                             color: playerPlateText,
                           ),
                         ),
@@ -224,7 +221,7 @@ class _ExternalPictureInPictureLayer extends StatelessWidget {
 const _plateMinHeight = 48.0;
 const _offerPadding = EdgeInsets.symmetric(horizontal: 14, vertical: 8);
 
-const _offerShape = RoundedRectangleBorder();
+const _offerShape = RoundedRectangleBorder(borderRadius: AppRadius.smBorder);
 
 /// Secondary buttons over the video: dense dark plate with a crisp 1 px border.
 ButtonStyle _overVideoButtonStyle(ThemeData theme) {
@@ -236,7 +233,6 @@ ButtonStyle _overVideoButtonStyle(ThemeData theme) {
     backgroundColor: playerPlateBackground,
     side: const BorderSide(color: playerPlateActionBorder, width: 1),
     textStyle: theme.textTheme.titleSmall?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontSize: 14,
       fontWeight: FontWeight.w500,
     ),
@@ -263,10 +259,12 @@ class _NoticeCard extends StatelessWidget {
         onElapsed: notice.onTimeout,
         child: PlayerCountdownBar(
           color: playerPlateSecondary,
+          borderRadius: AppRadius.smBorder,
           child: DecoratedBox(
             key: const Key('player_notice'),
             decoration: BoxDecoration(
               color: playerPlateBackground,
+              borderRadius: AppRadius.smBorder,
               border: Border.all(color: playerPlateBorder),
             ),
             child: ConstrainedBox(
@@ -285,7 +283,6 @@ class _NoticeCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(
-                          fontFamily: DetailLayout.sansFont,
                           fontSize: 13.5,
                           fontWeight: FontWeight.w500,
                           color: playerPlateText,
@@ -295,18 +292,17 @@ class _NoticeCard extends StatelessWidget {
                   ),
                   const SizedBox(
                     height: 24,
-                    child: VerticalDivider(width: 1, color: playerPlateBorder),
+                    child: VerticalDivider(width: 1, color: playerPlateDivider),
                   ),
                   Flexible(
                     child: TextButton(
                       key: const Key('player_notice_action'),
                       onPressed: notice.onAction,
                       style: TextButton.styleFrom(
-                        foregroundColor: accent,
+                        foregroundColor: playerPlateText,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         minimumSize: const Size(48, 48),
                         textStyle: theme.textTheme.titleSmall?.copyWith(
-                          fontFamily: DetailLayout.sansFont,
                           fontSize: 13.5,
                           fontWeight: FontWeight.w500,
                         ),
@@ -389,6 +385,7 @@ class _OfferButton extends StatelessWidget {
       child: PlayerCountdownBar(
         color: Colors.white70,
         inset: const EdgeInsets.all(1),
+        borderRadius: AppRadius.smBorder,
         child: OutlinedButton(
           onPressed: onPressed,
           style: _overVideoButtonStyle(theme),
@@ -496,6 +493,7 @@ class _HudPlate extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: playerPlateBackground,
+              borderRadius: AppRadius.smBorder,
               border: Border.all(color: playerPlateBorder),
             ),
             child: Padding(
@@ -510,7 +508,6 @@ class _HudPlate extends StatelessWidget {
                         ),
                       )
                     : const TextStyle(
-                        fontFamily: DetailLayout.sansFont,
                         color: playerPlateText,
                         fontSize: 15,
                         fontWeight: FontWeight.w500,

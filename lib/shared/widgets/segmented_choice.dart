@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:iris/shared/haptics/app_haptics.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 
 /// One option of a [SegmentedChoice].
@@ -41,12 +42,12 @@ class SegmentedChoice<T> extends StatelessWidget {
   });
 
   static const _height = 44.0;
+  static const _inset = 2.0;
   static const _slide = Duration(milliseconds: 220);
   static const horizontalCellPadding = 4.0;
 
   static TextStyle labelStyle(ThemeData theme) =>
       (theme.textTheme.labelLarge ?? const TextStyle()).copyWith(
-        fontFamily: DetailLayout.sansFont,
         fontSize: 13,
         fontFeatures: const [FontFeature.tabularFigures()],
       );
@@ -58,6 +59,7 @@ class SegmentedChoice<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
     final textStyle = labelStyle(Theme.of(context));
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -65,65 +67,80 @@ class SegmentedChoice<T> extends StatelessWidget {
     final index = options.indexWhere((option) => option.value == selected);
     final onSelected = this.onSelected;
     return DecoratedBox(
-      decoration: BoxDecoration(border: Border.all(color: scheme.outline)),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final cellWidth = constraints.maxWidth / options.length;
-          return IntrinsicHeight(
-            child: Stack(
-              children: [
-                for (var divider = 1; divider < options.length; divider++)
-                  Positioned(
-                    left: divider * cellWidth - 0.5,
-                    top: 0,
-                    bottom: 0,
-                    width: 1,
-                    child: ColoredBox(color: scheme.outline),
-                  ),
-                if (index >= 0)
-                  AnimatedPositioned(
-                    duration: duration,
-                    curve: Curves.easeOutCubic,
-                    left: index * cellWidth,
-                    top: 0,
-                    bottom: 0,
-                    width: cellWidth,
-                    child: ColoredBox(
-                      color: onSelected == null
-                          ? scheme.onSurface.withValues(alpha: 0.12)
-                          : scheme.onSurface,
+      decoration: BoxDecoration(
+        color: dark
+            ? scheme.onSurface.withValues(alpha: 0.04)
+            : scheme.surfaceContainer,
+        borderRadius: AppRadius.smBorder,
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(_inset),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final cellWidth = constraints.maxWidth / options.length;
+            return IntrinsicHeight(
+              child: Stack(
+                children: [
+                  for (var divider = 1; divider < options.length; divider++)
+                    if (divider != index && divider != index + 1)
+                      Positioned(
+                        left: divider * cellWidth - 0.5,
+                        top: 8,
+                        bottom: 8,
+                        width: 1,
+                        child: ColoredBox(
+                          color: DetailLayout.subtleRuleColor(scheme),
+                        ),
+                      ),
+                  if (index >= 0)
+                    AnimatedPositioned(
+                      duration: duration,
+                      curve: Curves.easeOutCubic,
+                      left: index * cellWidth,
+                      top: 0,
+                      bottom: 0,
+                      width: cellWidth,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: AppRadius.xsBorder,
+                          color: onSelected == null
+                              ? scheme.onSurface.withValues(alpha: 0.12)
+                              : scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final option in options)
+                          Expanded(
+                            child: _Cell(
+                              option: option,
+                              selected: option.value == selected,
+                              height: _height - _inset * 2,
+                              duration: duration,
+                              textStyle: textStyle,
+                              onTap: onSelected == null
+                                  ? null
+                                  : () {
+                                      if (option.value != selected) {
+                                        AppHaptics.selection();
+                                      }
+                                      onSelected(option.value);
+                                    },
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                Material(
-                  type: MaterialType.transparency,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final option in options)
-                        Expanded(
-                          child: _Cell(
-                            option: option,
-                            selected: option.value == selected,
-                            height: _height,
-                            duration: duration,
-                            textStyle: textStyle,
-                            onTap: onSelected == null
-                                ? null
-                                : () {
-                                    if (option.value != selected) {
-                                      AppHaptics.selection();
-                                    }
-                                    onSelected(option.value);
-                                  },
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -157,6 +174,7 @@ class _Cell<T> extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       label: option.label,
       child: InkWell(
+        borderRadius: AppRadius.xsBorder,
         mouseCursor: onTap != null
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,
@@ -178,7 +196,7 @@ class _Cell<T> extends StatelessWidget {
                       color: onTap == null
                           ? scheme.onSurface.withValues(alpha: 0.38)
                           : selected
-                          ? scheme.surface
+                          ? scheme.onPrimary
                           : scheme.onSurfaceVariant,
                     ),
                 // The label above names it; a sample like "Aa" would not.

@@ -460,7 +460,6 @@ class _DesktopSourceRail extends StatelessWidget {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.headlineSmall?.copyWith(
-                fontFamily: DetailLayout.sansFont,
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
                 height: 1.2,

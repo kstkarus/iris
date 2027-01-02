@@ -192,7 +192,7 @@ class AboutAppSection extends StatelessWidget {
           ? '$label · ${state.progressPercent}%'
           : label,
       signalColor: signal,
-      color: signal,
+      color: state.hasFailure ? scheme.error : null,
       mixedData: true,
     );
   }

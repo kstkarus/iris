@@ -12,12 +12,14 @@ class FramedAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.title,
     this.trailing,
     this.showBackButton = true,
+    this.showBorder = true,
     super.key,
   });
 
   final Widget? title;
   final Widget? trailing;
   final bool showBackButton;
+  final bool showBorder;
 
   /// Space between the back button's edge and its glyph: the glyph, not
   /// the button, lines up with the content.
@@ -29,6 +31,7 @@ class FramedAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final margin = WindowSizeClass.of(context).pageMargin;
+    final scheme = Theme.of(context).colorScheme;
     final canGoBack =
         showBackButton &&
         (ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
@@ -37,6 +40,9 @@ class FramedAppBar extends StatelessWidget implements PreferredSizeWidget {
     return AppBar(
       automaticallyImplyLeading: false,
       titleSpacing: 0,
+      shape: showBorder
+          ? Border(bottom: BorderSide(color: scheme.outlineVariant))
+          : null,
       title: Padding(
         padding: EdgeInsets.symmetric(horizontal: margin),
         child: MaxWidthBox(

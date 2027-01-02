@@ -14,6 +14,7 @@ import 'package:iris/features/profile/presentation/widgets/friend_list.dart';
 import 'package:iris/features/profile/presentation/widgets/list_grid.dart';
 import 'package:iris/features/settings/presentation/anime_title_labels.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/anime_metadata_formatter.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/adaptive/adaptive_grid_row.dart';
@@ -935,7 +936,6 @@ class UserListStatusMenu extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final labelStyle = theme.textTheme.bodyMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontWeight: FontWeight.w500,
     );
     return AppMenuAnchor(
@@ -948,11 +948,7 @@ class UserListStatusMenu extends StatelessWidget {
             onPressed: () => onSelected(option),
             child: Text(
               userRateStatusLabel(l10n, option),
-              style: const TextStyle(
-                fontFamily: DetailLayout.sansFont,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
             ),
           ),
       ],
@@ -1012,13 +1008,9 @@ class _EntryRow extends StatelessWidget {
     final titles = watchAnimeTitleLabels(context, anime.titles);
     final episodes = _episodes(l10n, rate, anime);
     final next = _nextEpisode(l10n, anime);
-    final sansMeta = theme.textTheme.bodySmall?.copyWith(
-      fontFamily: DetailLayout.sansFont,
-      fontSize: 12.5,
-      color: muted,
-    );
+    final sansMeta = theme.textTheme.bodySmall?.copyWith(color: muted);
     final monoMeta = DetailLayout.monoTelemetryStyle(
-      theme.textTheme.bodySmall?.copyWith(fontSize: 12.5),
+      theme.textTheme.bodySmall,
       color: muted,
     );
     final metaSpans = <InlineSpan>[
@@ -1029,35 +1021,47 @@ class _EntryRow extends StatelessWidget {
           monoStyle: monoMeta,
         ),
       if (next != null)
-        DetailLayout.mixedDataSpan(
-          next,
-          sansStyle: sansMeta?.copyWith(
-            color: scheme.tertiary,
-            fontWeight: FontWeight.w500,
-          ),
-          monoStyle: monoMeta?.copyWith(
-            color: scheme.tertiary,
-            fontWeight: FontWeight.w500,
-          ),
+        TextSpan(
+          children: [
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: SizedBox.square(
+                  dimension: 6,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: scheme.tertiary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            DetailLayout.mixedDataSpan(
+              next,
+              sansStyle: sansMeta?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w500,
+              ),
+              monoStyle: monoMeta?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
         ),
     ];
     final titleWidget = Text(
       titles.primary,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.titleSmall?.copyWith(
-        fontFamily: DetailLayout.sansFont,
-        fontSize: 14.5,
-        fontWeight: FontWeight.w500,
-        height: 1.2,
-      ),
+      style: theme.textTheme.titleSmall?.copyWith(height: 1.25),
     );
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(
-          bottom: BorderSide(
-            color: DetailLayout.ruleColor(scheme).withValues(alpha: 0.65),
-          ),
+          bottom: BorderSide(color: DetailLayout.subtleRuleColor(scheme)),
         ),
       ),
       child: InkWell(
@@ -1073,7 +1077,10 @@ class _EntryRow extends StatelessWidget {
             children: [
               SizedBox(
                 width: _posterWidth,
-                child: PosterImage(url: anime.posterUrl),
+                child: PosterImage(
+                  url: anime.posterUrl,
+                  borderRadius: AppRadius.xsBorder,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1117,7 +1124,6 @@ class _EntryRow extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(
-                                fontFamily: DetailLayout.sansFont,
                                 color: muted,
                               ),
                             ),
@@ -1191,7 +1197,7 @@ class _StarScore extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final style = DetailLayout.monoTelemetryStyle(
-      theme.textTheme.bodySmall?.copyWith(fontSize: 12.5),
+      theme.textTheme.bodySmall,
       color: scheme.onSurface,
     );
     return Semantics(

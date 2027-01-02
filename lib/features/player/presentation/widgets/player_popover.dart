@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import 'package:iris/features/player/presentation/widgets/player_colors.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 
 /// Room between a popover and its button, and the window's edges.
 const _anchorGap = 12.0;
@@ -171,7 +172,8 @@ class _PopoverSurface extends StatelessWidget {
       namesRoute: true,
       explicitChildNodes: true,
       label: semanticsLabel,
-      child: ClipRect(
+      child: ClipRRect(
+        borderRadius: AppRadius.mdBorder,
         clipBehavior: Clip.antiAlias,
         child: BackdropFilter(
           filter: ImageFilter.blur(
@@ -181,7 +183,10 @@ class _PopoverSurface extends StatelessWidget {
           child: Material(
             key: const Key('player_popover'),
             color: playerPlateBackground,
-            shape: Border.all(color: playerPlateBorder),
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppRadius.mdBorder,
+              side: BorderSide(color: playerPlateBorder),
+            ),
             clipBehavior: Clip.antiAlias,
             child: child,
           ),

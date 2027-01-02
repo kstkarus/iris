@@ -94,10 +94,6 @@ class _RecentSource extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final largeText = DetailLayout.isLargeText(context);
-    final highlightResume =
-        emphasizeResume &&
-        !progress.isFinished &&
-        progress.resumePosition != null;
 
     final progressWidget = DitherSwitcher(
       duration: const Duration(milliseconds: 160),
@@ -107,9 +103,7 @@ class _RecentSource extends StatelessWidget {
           ? WatchProgressLine(
               key: const ValueKey('finished'),
               progress: progress,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontFamily: DetailLayout.sansFont,
-              ),
+              style: theme.textTheme.bodySmall,
             )
           : ConstrainedBox(
               key: const ValueKey('in_progress'),
@@ -136,9 +130,7 @@ class _RecentSource extends StatelessWidget {
                     ),
                     maxLines: largeText ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
-                    sansStyle: theme.textTheme.bodySmall?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
-                    ),
+                    sansStyle: theme.textTheme.bodySmall,
                     monoStyle: theme.textTheme.bodySmall?.copyWith(
                       fontFamily: DetailLayout.monoFont,
                     ),
@@ -155,18 +147,14 @@ class _RecentSource extends StatelessWidget {
           progress.sourceTitle,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontFamily: DetailLayout.sansFont,
-          ),
+          style: theme.textTheme.titleSmall,
         ),
         const SizedBox(height: 4),
         Text(
           l10n.watchProgressLastFile(fileDisplayName(progress.fileName)),
           maxLines: largeText ? 2 : 1,
           overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontFamily: DetailLayout.sansFont,
-          ),
+          style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 10),
         progressWidget,
@@ -177,17 +165,6 @@ class _RecentSource extends StatelessWidget {
     final action = OutlinedButton(
       key: const Key('recently_watched_continue_button'),
       onPressed: () => _continue(context),
-      style: highlightResume
-          ? ButtonStyle(
-              side: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.focused)
-                    ? null
-                    : BorderSide(color: scheme.tertiary, width: 1.5),
-              ),
-              backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainer),
-              foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
-            )
-          : null,
       child: Text(actionLabel),
     );
 

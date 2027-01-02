@@ -88,7 +88,6 @@ class _DownloadFilesState extends State<_DownloadFiles> {
                   child: Text(
                     l10n.downloadFilesTitle,
                     style: theme.textTheme.titleLarge?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
                       fontSize: 20,
                       fontWeight: FontWeight.w600,
                     ),
@@ -123,7 +122,6 @@ class _DownloadFilesState extends State<_DownloadFiles> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
                     ),
@@ -182,9 +180,7 @@ class _DownloadFilesState extends State<_DownloadFiles> {
                           child: Text(
                             message,
                             textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontFamily: DetailLayout.sansFont,
-                            ),
+                            style: theme.textTheme.bodyMedium,
                           ),
                         ),
                       ),
@@ -194,7 +190,6 @@ class _DownloadFilesState extends State<_DownloadFiles> {
                         child: Text(
                           l10n.downloadFilesUnavailable,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            fontFamily: DetailLayout.sansFont,
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
@@ -229,7 +224,6 @@ class _DownloadFilesState extends State<_DownloadFiles> {
                             ? l10n.downloadFilesTemporaryBusy
                             : l10n.downloadFilesTemporaryHint,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          fontFamily: DetailLayout.sansFont,
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
@@ -298,7 +292,6 @@ class _DownloadFilesState extends State<_DownloadFiles> {
                         child: Text(
                           l10n.downloadFilesEmpty,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            fontFamily: DetailLayout.sansFont,
                             color: scheme.onSurfaceVariant,
                           ),
                         ),

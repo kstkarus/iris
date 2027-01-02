@@ -330,12 +330,7 @@ class _NoticeLabel extends StatelessWidget {
       includeDownloadVersion: true,
     );
     final style = theme.textTheme.bodyMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
-      color: state.hasFailure
-          ? scheme.error
-          : state.phase == AppUpdatePhase.ready
-          ? scheme.tertiary
-          : scheme.onSurface,
+      color: state.hasFailure ? scheme.error : scheme.onSurface,
     );
     final downloading = state.phase == AppUpdatePhase.downloading;
     if (downloading && state.totalBytes > 0) {
@@ -353,7 +348,7 @@ class _NoticeLabel extends StatelessWidget {
               text: '${state.progressPercent}%',
               style: DetailLayout.monoTelemetryStyle(
                 style,
-                color: scheme.tertiary,
+                color: scheme.onSurface,
               ),
             ),
           ],
@@ -363,7 +358,7 @@ class _NoticeLabel extends StatelessWidget {
       );
     }
 
-    final content = MixedDataText(
+    final text = MixedDataText(
       downloading && state.receivedBytes > 0
           ? '$label · ${formatByteSize(l10n, state.receivedBytes)}'
           : label,
@@ -371,6 +366,24 @@ class _NoticeLabel extends StatelessWidget {
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
     );
+    final Widget content = state.phase == AppUpdatePhase.ready
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox.square(
+                dimension: 6,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: scheme.tertiary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(child: text),
+            ],
+          )
+        : text;
     final shimmer = switch (state.phase) {
       AppUpdatePhase.verifying || AppUpdatePhase.installing => true,
       AppUpdatePhase.downloading =>
@@ -868,7 +881,6 @@ class _BusyLabel extends StatelessWidget {
         child: Text(
           label,
           style: theme.textTheme.bodySmall?.copyWith(
-            fontFamily: DetailLayout.sansFont,
             color: theme.colorScheme.onSurface,
           ),
         ),
@@ -891,7 +903,6 @@ class _ReleaseNotes extends StatelessWidget {
       return Text(
         l10n.appUpdateNoNotes,
         style: theme.textTheme.bodyMedium?.copyWith(
-          fontFamily: DetailLayout.sansFont,
           color: theme.colorScheme.onSurfaceVariant,
         ),
       );
@@ -917,10 +928,7 @@ class _NoteBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = theme.textTheme.bodyMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
-      height: 1.45,
-    );
+    final style = theme.textTheme.bodyMedium?.copyWith(height: 1.45);
     if (block.kind == _NoteKind.heading) {
       return Semantics(
         header: true,
@@ -1029,7 +1037,6 @@ class _FailureBanner extends StatelessWidget {
       child: Text(
         message,
         style: theme.textTheme.bodySmall?.copyWith(
-          fontFamily: DetailLayout.sansFont,
           color: theme.colorScheme.error,
           height: 1.4,
         ),

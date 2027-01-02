@@ -8,6 +8,7 @@ import 'package:iris/features/settings/presentation/anime_title_labels.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/utils/anime_metadata_formatter.dart';
 import 'package:iris/shared/utils/incomplete_date.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
 import 'package:iris/shared/widgets/fold_row.dart';
@@ -87,14 +88,18 @@ class RelatedAnimeSection extends StatelessWidget {
     } else {
       final l10n = AppLocalizations.of(context);
       final scheme = Theme.of(context).colorScheme;
-      final ruleColor = DetailLayout.ruleColor(scheme);
+      final ruleColor = DetailLayout.subtleRuleColor(scheme);
       child = Padding(
         key: const ValueKey('content'),
         padding: const EdgeInsets.only(top: 32),
         child: DetailSection(
           label: l10n.animeDetailsRelatedTitle,
           child: Container(
-            color: scheme.surfaceContainerLow,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: AppRadius.mdBorder,
+            ),
             foregroundDecoration: DetailLayout.cardDecoration(
               scheme,
               background: Colors.transparent,
@@ -164,7 +169,14 @@ class _RelatedRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
-            SizedBox(width: 40, child: PosterImage(url: anime.posterUrl)),
+            SizedBox(
+              width: 40,
+              child: PosterImage(
+                url: anime.posterUrl,
+                borderColor: DetailLayout.subtleRuleColor(theme.colorScheme),
+                borderRadius: AppRadius.xsBorder,
+              ),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -175,7 +187,6 @@ class _RelatedRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     sansStyle: theme.textTheme.bodySmall?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
                       color: muted,
                     ),
                     monoStyle: theme.textTheme.bodySmall?.copyWith(
@@ -189,9 +200,7 @@ class _RelatedRow extends StatelessWidget {
                     titles.primary,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
-                    ),
+                    style: theme.textTheme.titleSmall,
                   ),
                   if (titles.secondary case final secondary?) ...[
                     const SizedBox(height: 2),
@@ -199,10 +208,7 @@ class _RelatedRow extends StatelessWidget {
                       secondary,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontFamily: DetailLayout.sansFont,
-                        color: muted,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
                     ),
                   ],
                 ],

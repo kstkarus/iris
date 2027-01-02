@@ -27,6 +27,7 @@ import 'package:iris/shared/widgets/adaptive/adaptive_grid_row.dart';
 import 'package:iris/shared/widgets/adaptive/adaptive_content_width.dart';
 import 'package:iris/shared/widgets/adaptive/desktop_rail_scope.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
+import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/display_title.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
 import 'package:iris/shared/widgets/dither_transition.dart';
@@ -686,10 +687,13 @@ class _CatalogHeading extends StatelessWidget {
             child: DisplayTitle(
               heading,
               key: ValueKey(heading),
-              fontFamily: 'Medeo Pixel Grid',
+              fontFamily: DetailLayout.pixelFont,
               maxSize: compact ? 48 : 72,
               minSize: 32,
+              preferredMinSize: DetailLayout.pixelTitleMinSize,
               maxLines: 1,
+              snapStep: DetailLayout.pixelGridStep(context),
+              fallbackStyleAt: DetailLayout.fallbackTitleStyle,
             ),
           ),
         ),

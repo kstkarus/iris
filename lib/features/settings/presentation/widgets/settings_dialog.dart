@@ -76,10 +76,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                           _showSignIn
                               ? l10n.settingsAnimejoySignInTitle
                               : l10n.settingsTitle,
-                          style: theme.dialogTheme.titleTextStyle?.copyWith(
-                            fontSize: 24,
-                            wordSpacing: -3.6,
-                          ),
+                          style: theme.textTheme.headlineMedium,
                         ),
                       ),
                     ),

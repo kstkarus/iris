@@ -44,6 +44,7 @@ class SettingsIconButton extends StatelessWidget {
         top: -2,
         end: -2,
         cutout: true,
+        cutoutColor: inRail ? scheme.surfaceDim : scheme.surface,
         dotKey: updateSignalKey,
         child: const PixelIcon(PixelGlyph.settings, size: 18),
       ),

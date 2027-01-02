@@ -8,6 +8,7 @@ import 'package:iris/entities/user_rate/presentation/user_rate_state.dart';
 import 'package:iris/entities/user_rate/presentation/user_rate_status_label.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/haptics/app_haptics.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/app_skeleton.dart';
 import 'package:iris/shared/widgets/checked_menu_item.dart';
@@ -68,7 +69,11 @@ class MyListSection extends StatelessWidget {
       child: DetailSection(
         label: l10n.userRateTitle,
         child: Container(
-          color: scheme.surfaceContainerLow,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: AppRadius.mdBorder,
+          ),
           foregroundDecoration: DetailLayout.cardDecoration(
             scheme,
             background: Colors.transparent,
@@ -115,7 +120,7 @@ class _Controls extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final ruleColor = DetailLayout.ruleColor(scheme);
+    final ruleColor = DetailLayout.subtleRuleColor(scheme);
     final rate = state.rate;
 
     final column = Column(
@@ -172,7 +177,9 @@ class _PickerBand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ruleColor = DetailLayout.ruleColor(Theme.of(context).colorScheme);
+    final ruleColor = DetailLayout.subtleRuleColor(
+      Theme.of(context).colorScheme,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final stack =
@@ -230,7 +237,6 @@ class _PickerCell extends StatelessWidget {
     final scheme = theme.colorScheme;
     final duration = motionDuration(context, const Duration(milliseconds: 160));
     final sansStyle = theme.textTheme.titleSmall?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontWeight: FontWeight.w500,
     );
     final monoStyle = theme.textTheme.titleSmall?.copyWith(
@@ -342,7 +348,15 @@ class _StatusMenu extends StatelessWidget {
             ? const ValueKey('add')
             : null,
         leading: isLive
-            ? Container(width: 7, height: 7, color: scheme.tertiary)
+            ? SizedBox.square(
+                dimension: 6,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: scheme.tertiary,
+                  ),
+                ),
+              )
             : rate == null
             ? PixelIcon(PixelGlyph.plus, size: 10, color: scheme.onSurface)
             : null,
@@ -411,12 +425,7 @@ class _ProgressBand extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          l10n.animeDetailsFactEpisodes,
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontFamily: DetailLayout.sansFont,
-          ),
-        ),
+        Text(l10n.animeDetailsFactEpisodes, style: theme.textTheme.bodySmall),
         const SizedBox(height: 2),
         Semantics(
           label: l10n.userRateEpisodesWatched(shown),
@@ -424,6 +433,7 @@ class _ProgressBand extends StatelessWidget {
             child: Text(
               shown,
               style: theme.textTheme.titleMedium?.copyWith(
+                fontFamily: DetailLayout.monoFont,
                 fontFeatures: const [FontFeature.tabularFigures()],
                 fontWeight: FontWeight.w600,
               ),

@@ -181,7 +181,10 @@ class PassportEntryIndicator extends StatelessWidget {
         width: 6,
         height: 6,
         margin: const EdgeInsets.only(right: 8),
-        color: scheme.tertiary,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: scheme.tertiary,
+        ),
       );
     }
     if (entry.isAnnouncement) {
@@ -218,7 +221,7 @@ class AnimePassportCard extends StatelessWidget {
     if (entries.isEmpty) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
-    final ruleColor = DetailLayout.ruleColor(scheme);
+    final ruleColor = DetailLayout.subtleRuleColor(scheme);
     final useGrid = twoColumns && !DetailLayout.isLargeText(context);
 
     bool isFullWidth(PassportEntry entry) =>
@@ -295,13 +298,8 @@ class _PassportCell extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     final sansStyle = entry.emphasize
-        ? theme.textTheme.titleMedium?.copyWith(
-            fontFamily: DetailLayout.sansFont,
-            fontWeight: FontWeight.w500,
-          )
-        : theme.textTheme.bodyMedium?.copyWith(
-            fontFamily: DetailLayout.sansFont,
-          );
+        ? theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500)
+        : theme.textTheme.bodyMedium;
     final monoStyle = entry.emphasize
         ? theme.textTheme.titleMedium?.copyWith(
             fontFamily: DetailLayout.monoFont,
@@ -342,12 +340,7 @@ class _PassportCell extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.start,
         children: [
           Skeleton.keep(
-            child: Text(
-              entry.label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontFamily: DetailLayout.sansFont,
-              ),
-            ),
+            child: Text(entry.label, style: theme.textTheme.bodySmall),
           ),
           const SizedBox(height: 3),
           valueWidget,

@@ -103,7 +103,11 @@ class _FriendCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            SquareAvatar(url: rate.friend.avatarUrl, size: _avatarSize),
+            SquareAvatar(
+              url: rate.friend.avatarUrl,
+              size: _avatarSize,
+              borderColor: DetailLayout.subtleRuleColor(scheme),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -116,7 +120,10 @@ class _FriendCard extends StatelessWidget {
                           width: 6,
                           height: 6,
                           margin: const EdgeInsets.only(right: 6),
-                          color: scheme.tertiary,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: scheme.tertiary,
+                          ),
                         ),
                       Expanded(
                         child: Text(
@@ -124,7 +131,6 @@ class _FriendCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            fontFamily: DetailLayout.sansFont,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -135,7 +141,6 @@ class _FriendCard extends StatelessWidget {
                   PixelSeparatedText.parts(
                     facts,
                     sansStyle: theme.textTheme.bodySmall?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
                       color: scheme.onSurfaceVariant,
                     ),
                     monoStyle: theme.textTheme.bodySmall?.copyWith(

@@ -232,7 +232,6 @@ class _AnimeListCriteriaSheetState extends State<_AnimeListCriteriaSheet> {
               Text(
                 l10n.animeListFiltersTitle,
                 style: textTheme.titleLarge?.copyWith(
-                  fontFamily: DetailLayout.sansFont,
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
                 ),
@@ -417,7 +416,6 @@ class _AnimeListCriteriaSheetState extends State<_AnimeListCriteriaSheet> {
                   TextButton(
                     style: TextButton.styleFrom(
                       textStyle: const TextStyle(
-                        fontFamily: DetailLayout.sansFont,
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),
@@ -430,7 +428,6 @@ class _AnimeListCriteriaSheetState extends State<_AnimeListCriteriaSheet> {
                     child: FilledButton(
                       style: FilledButton.styleFrom(
                         textStyle: const TextStyle(
-                          fontFamily: DetailLayout.sansFont,
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
@@ -560,7 +557,6 @@ class _GenresSectionState extends State<_GenresSection> {
                     key: ValueKey(('toggle_more', kind)),
                     style: TextButton.styleFrom(
                       textStyle: const TextStyle(
-                        fontFamily: DetailLayout.sansFont,
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
                       ),
@@ -630,8 +626,14 @@ class _FilterTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final unselectedBorder = DetailLayout.ruleColor(scheme);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    final restBackground = dark
+        ? scheme.onSurface.withValues(alpha: 0.04)
+        : scheme.surfaceContainerLowest;
+    final unselectedBorder = scheme.outlineVariant;
+    final baseStyle = theme.textTheme.labelLarge ?? const TextStyle();
     return Semantics(
       selected: selected,
       child: TweenAnimationBuilder<double>(
@@ -639,8 +641,8 @@ class _FilterTag extends StatelessWidget {
         duration: motionDuration(context, const Duration(milliseconds: 160)),
         curve: Curves.easeOutCubic,
         builder: (context, t, _) {
-          final background = Color.lerp(scheme.surface, scheme.onSurface, t)!;
-          final foreground = Color.lerp(scheme.onSurface, scheme.surface, t)!;
+          final background = Color.lerp(restBackground, scheme.onSurface, t)!;
+          final foreground = Color.lerp(scheme.onSurface, scheme.onPrimary, t)!;
           final border = Color.lerp(unselectedBorder, scheme.onSurface, t)!;
           return OutlinedButton(
             onPressed: () {
@@ -650,9 +652,7 @@ class _FilterTag extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(48, 44),
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              textStyle: TextStyle(
-                fontFamily: DetailLayout.sansFont,
-                fontSize: 13.5,
+              textStyle: baseStyle.copyWith(
                 fontWeight: t >= 0.5 ? FontWeight.w500 : FontWeight.w400,
               ),
               backgroundColor: background,
@@ -670,7 +670,6 @@ class _FilterTag extends StatelessWidget {
 
 TextStyle? _criteriaSectionTitleStyle(ThemeData theme) =>
     theme.textTheme.titleSmall?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontSize: 14,
       fontWeight: FontWeight.w600,
       color: theme.colorScheme.onSurface,

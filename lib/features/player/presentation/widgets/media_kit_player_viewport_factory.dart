@@ -25,7 +25,6 @@ import 'package:iris/features/player/presentation/widgets/player_viewport_factor
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/logging/copy_diagnostic_logs.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
-import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/window/picture_in_picture.dart';
 import 'package:iris/shared/window/ios_picture_in_picture.dart';
 import 'package:iris/shared/window/screen_brightness_control.dart';
@@ -575,10 +574,9 @@ class _MediaKitPlayerViewportState extends State<_MediaKitPlayerViewport> {
               Text(
                 errorMessage,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  fontFamily: DetailLayout.sansFont,
-                  height: 1.4,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(height: 1.4),
               ),
               const SizedBox(height: 24),
               Wrap(

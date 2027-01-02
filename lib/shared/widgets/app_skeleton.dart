@@ -39,7 +39,9 @@ class AppSkeleton extends StatelessWidget {
             color: color ?? Theme.of(context).colorScheme.onSurface,
             animate: animate,
           ),
-          textBoneBorderRadius: const TextBoneBorderRadius(BorderRadius.zero),
+          textBoneBorderRadius: const TextBoneBorderRadius(
+            BorderRadius.all(Radius.circular(2)),
+          ),
           enableSwitchAnimation: animate,
           switchAnimationConfig: const SwitchAnimationConfig(
             duration: DitherTransition.duration,

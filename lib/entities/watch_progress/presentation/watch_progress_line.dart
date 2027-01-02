@@ -39,9 +39,7 @@ class WatchProgressLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final style = (this.style ?? theme.textTheme.bodySmall)?.copyWith(
-      fontFamily: DetailLayout.sansFont,
-    );
+    final style = (this.style ?? theme.textTheme.bodySmall);
 
     if (progress.isFinished) {
       return Wrap(
@@ -76,20 +74,25 @@ class WatchProgressLine extends StatelessWidget {
             ),
             const SizedBox(height: 6),
           ],
-          Text(
-            timesOnly
-                ? '${formatPlaybackPosition(progress.position)} / '
-                      '${formatPlaybackPosition(progress.duration)}'
-                : l10n.watchProgressStoppedAt(
-                    formatPlaybackPosition(progress.position),
-                    formatPlaybackPosition(progress.duration),
-                  ),
-            maxLines: timesOnly ? null : 1,
-            overflow: timesOnly ? TextOverflow.clip : TextOverflow.ellipsis,
-            style: style?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
+          if (timesOnly)
+            Text(
+              '${formatPlaybackPosition(progress.position)} / '
+              '${formatPlaybackPosition(progress.duration)}',
+              style: style?.copyWith(
+                fontFamily: DetailLayout.monoFont,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            )
+          else
+            MixedDataText(
+              l10n.watchProgressStoppedAt(
+                formatPlaybackPosition(progress.position),
+                formatPlaybackPosition(progress.duration),
+              ),
+              sansStyle: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          ),
         ],
       ),
     );

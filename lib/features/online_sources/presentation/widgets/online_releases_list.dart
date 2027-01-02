@@ -297,7 +297,6 @@ class _ReleaseRow extends StatelessWidget {
     final count = release.episodes.length;
     final quality = release.bestQuality;
     final titleStyle = theme.textTheme.bodyMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontWeight: FontWeight.w500,
       fontSize: 15,
       height: 1.32,
@@ -306,10 +305,7 @@ class _ReleaseRow extends StatelessWidget {
 
     if (tabular) {
       final base = theme.textTheme.bodySmall;
-      final sansSmall = base?.copyWith(
-        fontFamily: DetailLayout.sansFont,
-        color: scheme.onSurfaceVariant,
-      );
+      final sansSmall = base?.copyWith(color: scheme.onSurfaceVariant);
       final monoSmall = DetailLayout.monoTelemetryStyle(
         base,
         color: scheme.onSurfaceVariant,

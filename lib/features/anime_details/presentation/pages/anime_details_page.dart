@@ -16,7 +16,6 @@ import 'package:iris/shared/widgets/adaptive/adaptive_content_width.dart';
 import 'package:iris/shared/widgets/adaptive/desktop_rail_scope.dart';
 import 'package:iris/shared/widgets/adaptive/framed_app_bar.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
-import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/headline_page.dart';
 import 'package:iris/shared/widgets/page_title.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
@@ -240,7 +239,6 @@ class _AnimeDetailsPageState extends State<AnimeDetailsPage> {
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.headlineSmall?.copyWith(
-                  fontFamily: DetailLayout.sansFont,
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
                   height: 1.2,

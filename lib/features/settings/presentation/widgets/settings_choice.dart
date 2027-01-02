@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:iris/features/settings/presentation/widgets/settings_row.dart';
 import 'package:iris/shared/haptics/app_haptics.dart';
 import 'package:iris/shared/widgets/checked_menu_item.dart';
-import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/focusable_list_row.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
 import 'package:iris/shared/widgets/segmented_choice.dart';
@@ -57,10 +56,7 @@ class _SettingsMenuChoiceState<T> extends State<SettingsMenuChoice<T>> {
               if (option.value != widget.selected) AppHaptics.selection();
               widget.onSelected(option.value);
             },
-            child: Text(
-              option.label,
-              style: const TextStyle(fontFamily: DetailLayout.sansFont),
-            ),
+            child: Text(option.label),
           ),
       ],
       builder: (context, controller, child) => Semantics(

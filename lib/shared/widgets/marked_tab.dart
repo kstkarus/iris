@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:iris/shared/haptics/app_haptics.dart';
 import 'package:iris/shared/utils/bayer_mask.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
-import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/dither_transition.dart';
 import 'package:iris/shared/widgets/signal_badge.dart';
 
@@ -40,7 +39,6 @@ class MarkedTab extends StatelessWidget {
     final mark = ColoredBox(color: scheme.onSurface);
     final labelStyle = (theme.textTheme.bodyMedium ?? const TextStyle())
         .copyWith(
-          fontFamily: DetailLayout.sansFont,
           fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
           color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
         );

@@ -15,7 +15,6 @@ import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
 import 'package:iris/shared/widgets/labeled_section.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
-import 'package:iris/shared/widgets/segmented_bar.dart';
 import 'package:iris/shared/widgets/tap_row.dart';
 
 /// The main characters of an anime, one row of portraits; the rest on a
@@ -27,7 +26,6 @@ class CharactersSection extends StatelessWidget {
     required this.animeTitles,
     this.labelStyle,
     this.uppercase = true,
-    this.hairlineDivider = false,
     super.key,
   });
 
@@ -43,9 +41,6 @@ class CharactersSection extends StatelessWidget {
 
   /// Whether to uppercase the section heading.
   final bool uppercase;
-
-  /// Uses a solid 1 px divider instead of the dashed [SegmentedRule].
-  final bool hairlineDivider;
 
   @override
   Widget build(BuildContext context) {
@@ -101,18 +96,7 @@ class CharactersSection extends StatelessWidget {
                       CharacterTileRow(characters: shown, columns: columns),
                       if (characters.length > shown.length) ...[
                         const SizedBox(height: 16),
-                        if (hairlineDivider)
-                          Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: Color.lerp(
-                              Theme.of(context).colorScheme.outlineVariant,
-                              Theme.of(context).colorScheme.outline,
-                              0.45,
-                            )!,
-                          )
-                        else
-                          const SegmentedRule(),
+                        const Divider(height: 1, thickness: 1),
                         _AllRow(
                           count: characters.length,
                           onTap: () => context.pushInCurrentBranch(

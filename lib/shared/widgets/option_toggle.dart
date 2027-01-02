@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
-import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/tap_row.dart';
 
 /// A square check box with its label, for both single choice ([exclusive])
@@ -46,6 +46,7 @@ class OptionToggle extends StatelessWidget {
                   height: 18,
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
+                    borderRadius: AppRadius.xsBorder,
                     border: Border.all(
                       color: selected
                           ? scheme.onSurface
@@ -56,7 +57,12 @@ class OptionToggle extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: anim,
                     curve: Curves.easeOutCubic,
-                    color: selected ? scheme.onSurface : Colors.transparent,
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.all(
+                        Radius.circular(1.5),
+                      ),
+                      color: selected ? scheme.onSurface : Colors.transparent,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -66,7 +72,6 @@ class OptionToggle extends StatelessWidget {
                     curve: Curves.easeOutCubic,
                     style: (theme.textTheme.bodyMedium ?? const TextStyle())
                         .copyWith(
-                          fontFamily: DetailLayout.sansFont,
                           fontSize: 15,
                           fontWeight: selected
                               ? FontWeight.w500

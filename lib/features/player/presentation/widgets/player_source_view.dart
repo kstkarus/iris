@@ -691,7 +691,6 @@ class _DesktopDossierDetails extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final sansSmall = theme.textTheme.bodySmall?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       color: scheme.onSurfaceVariant,
     );
     final monoSmall = DetailLayout.monoTelemetryStyle(
@@ -708,7 +707,6 @@ class _DesktopDossierDetails extends StatelessWidget {
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.headlineSmall?.copyWith(
-              fontFamily: DetailLayout.sansFont,
               fontSize: 20,
               fontWeight: FontWeight.w600,
               height: 1.2,
@@ -808,7 +806,6 @@ class _ContinueRailSection extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    fontFamily: DetailLayout.sansFont,
                     fontSize: 14.5,
                     fontWeight: FontWeight.w500,
                     height: 1.3,
@@ -829,7 +826,6 @@ class _ContinueRailSection extends StatelessWidget {
                   facts,
                   cleanLineWrap: true,
                   sansStyle: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: DetailLayout.sansFont,
                     color: scheme.onSurfaceVariant,
                   ),
                   monoStyle: DetailLayout.monoTelemetryStyle(
@@ -901,7 +897,7 @@ class _SelectionToolbar extends StatelessWidget {
               Flexible(
                 child: MixedDataText(
                   label,
-                  sansStyle: style?.copyWith(fontFamily: DetailLayout.sansFont),
+                  sansStyle: style,
                   monoStyle: DetailLayout.monoTelemetryStyle(style),
                 ),
               ),
@@ -980,7 +976,6 @@ class _ContinueBar extends StatelessWidget {
             facts,
             cleanLineWrap: true,
             sansStyle: theme.textTheme.bodySmall?.copyWith(
-              fontFamily: DetailLayout.sansFont,
               color: scheme.onSurfaceVariant,
             ),
             monoStyle: DetailLayout.monoTelemetryStyle(
@@ -989,7 +984,6 @@ class _ContinueBar extends StatelessWidget {
             ),
           );
     final titleStyle = theme.textTheme.bodyMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontWeight: FontWeight.w500,
       fontSize: 14.5,
       height: 1.28,

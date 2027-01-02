@@ -117,7 +117,6 @@ class _FriendRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontFamily: DetailLayout.sansFont,
                     fontSize: 15,
                     fontWeight: FontWeight.w500,
                   ),

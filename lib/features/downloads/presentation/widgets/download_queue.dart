@@ -10,6 +10,7 @@ import 'package:iris/features/downloads/presentation/cubit/download_manager_stat
 import 'package:iris/features/settings/presentation/anime_title_labels.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/haptics/app_haptics.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/byte_size_formatter.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
@@ -170,14 +171,14 @@ class _DownloadQueueViewState extends State<DownloadQueueView> {
                   child: Material(
                     key: const Key('queue_drag_feedback'),
                     color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.mdBorder,
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
-                      child: child,
                     ),
+                    child: child,
                   ),
                 ),
                 itemBuilder: (context, index) => _WaitingRow(
@@ -250,6 +251,7 @@ class _QueueSectionHeading extends StatelessWidget {
             Text(
               '$count',
               style: theme.textTheme.labelMedium?.copyWith(
+                fontFamily: DetailLayout.monoFont,
                 color: attention
                     ? theme.colorScheme.error
                     : theme.colorScheme.onSurfaceVariant,
@@ -467,6 +469,7 @@ class _EpisodeIdentity extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainer,
+                borderRadius: AppRadius.xsBorder,
                 border: Border.all(color: theme.colorScheme.outlineVariant),
               ),
               child: Padding(
@@ -479,6 +482,7 @@ class _EpisodeIdentity extends StatelessWidget {
                           child: Text(
                             number.toString().padLeft(2, '0'),
                             style: theme.textTheme.titleMedium?.copyWith(
+                              fontFamily: DetailLayout.monoFont,
                               fontWeight: FontWeight.w600,
                               color: item.status == DownloadStatus.failed
                                   ? theme.colorScheme.error
@@ -503,7 +507,6 @@ class _EpisodeIdentity extends StatelessWidget {
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontFamily: DetailLayout.sansFont,
                     fontWeight: FontWeight.w500,
                     fontSize: 15,
                   ),
@@ -515,7 +518,6 @@ class _EpisodeIdentity extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -532,7 +534,6 @@ class _EpisodeIdentity extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              fontFamily: DetailLayout.sansFont,
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -578,6 +579,7 @@ class _QueueRow extends StatelessWidget {
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
+          borderRadius: AppRadius.mdBorder,
           border: Border.all(
             color: focused
                 ? scheme.onSurface
@@ -638,7 +640,7 @@ class _QueueProgress extends StatelessWidget {
     final style = DetailLayout.monoTelemetryStyle(
       theme.textTheme.bodySmall,
       color: active
-          ? theme.colorScheme.tertiary
+          ? theme.colorScheme.onSurface
           : theme.colorScheme.onSurfaceVariant,
     );
     final rateStyle = DetailLayout.monoTelemetryStyle(
@@ -837,7 +839,6 @@ class _StatusRowState extends State<_StatusRow> {
                         item.failure ?? DownloadFailure.other,
                       ),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontFamily: DetailLayout.sansFont,
                         color: Theme.of(context).colorScheme.error,
                       ),
                     ),

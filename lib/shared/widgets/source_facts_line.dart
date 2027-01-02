@@ -23,10 +23,7 @@ class SourceFactsLine extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final base = theme.textTheme.bodySmall;
-    final sansStyle = base?.copyWith(
-      fontFamily: DetailLayout.sansFont,
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final sansStyle = base?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final monoStyle = base?.copyWith(
       fontFamily: DetailLayout.monoFont,
       color: theme.colorScheme.onSurfaceVariant,

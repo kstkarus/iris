@@ -195,7 +195,6 @@ class _TorrentRowState extends State<_TorrentRow> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
                       fontWeight: FontWeight.w500,
                       fontSize: 15,
                       height: 1.32,
@@ -258,7 +257,6 @@ class _Status extends StatelessWidget {
     final theme = Theme.of(context);
     final style = theme.textTheme.bodySmall;
     final sansStyle = style?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       color: theme.colorScheme.onSurfaceVariant,
     );
     final monoStyle = DetailLayout.monoTelemetryStyle(

@@ -129,6 +129,7 @@ class _PlayPauseButtonState extends State<_PlayPauseButton> {
                 height: widget.size,
                 decoration: BoxDecoration(
                   color: _hovered ? Colors.white12 : Colors.black38,
+                  borderRadius: AppRadius.mdBorder,
                   border: Border.all(
                     color: Colors.white,
                     width: _focused ? 4 : 3,
@@ -234,6 +235,7 @@ class _GlyphButtonState extends State<_GlyphButton> {
               height: widget.size.height,
               decoration: BoxDecoration(
                 color: selected ? Colors.white : Colors.transparent,
+                borderRadius: AppRadius.smBorder,
                 border: Border.all(
                   color: _focused ? Colors.white70 : Colors.transparent,
                   width: 2,

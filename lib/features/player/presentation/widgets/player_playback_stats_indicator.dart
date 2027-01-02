@@ -6,8 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:iris/features/player/domain/entities/player_playback_diagnostics.dart';
 import 'package:iris/features/player/domain/entities/player_playback_stats.dart';
 import 'package:iris/features/player/presentation/playback/player_buffer_margin.dart';
+import 'package:iris/features/player/presentation/widgets/player_colors.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/byte_size_formatter.dart';
+import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/segmented_bar.dart';
 
 class PlayerPlaybackStatsListenable extends StatelessWidget {
@@ -97,15 +100,19 @@ class PlayerPlaybackStatsIndicator extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final textStyle =
         Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontFamily: DetailLayout.monoFont,
           color: Colors.white,
           fontWeight: FontWeight.w500,
           height: 1.1,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ) ??
         const TextStyle(
+          fontFamily: DetailLayout.monoFont,
           color: Colors.white,
           fontSize: 11,
           fontWeight: FontWeight.w500,
           height: 1.1,
+          fontFeatures: [FontFeature.tabularFigures()],
         );
 
     final metrics = _buildMetrics(
@@ -118,7 +125,11 @@ class PlayerPlaybackStatsIndicator extends StatelessWidget {
 
     return IgnorePointer(
       child: DecoratedBox(
-        decoration: BoxDecoration(color: Colors.black54),
+        decoration: BoxDecoration(
+          color: playerPlateBackground,
+          borderRadius: AppRadius.smBorder,
+          border: Border.all(color: playerPlateBorder),
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: LayoutBuilder(
@@ -451,6 +462,7 @@ class _ImmersiveReadout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textStyle = Theme.of(context).textTheme.titleSmall?.copyWith(
+      fontFamily: DetailLayout.monoFont,
       color: Colors.white70,
       fontWeight: FontWeight.w500,
       fontFeatures: const [FontFeature.tabularFigures()],

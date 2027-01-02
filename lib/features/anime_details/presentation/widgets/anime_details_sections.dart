@@ -7,6 +7,7 @@ import 'package:iris/features/settings/presentation/anime_title_labels.dart';
 import 'package:iris/features/watch_sources/presentation/models/anime_watch_sources_args.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/models/details_description.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/widgets/app_skeleton.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/details_description_text.dart';
@@ -46,9 +47,14 @@ class AnimeDetailsFramedPoster extends StatelessWidget {
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
-        border: Border.all(color: DetailLayout.ruleColor(scheme)),
+        borderRadius: AppRadius.smBorder,
+        border: Border.all(color: scheme.outlineVariant),
       ),
-      child: inner,
+      child: ClipRRect(
+        borderRadius: AppRadius.smBorder,
+        clipBehavior: Clip.antiAlias,
+        child: inner,
+      ),
     );
   }
 }

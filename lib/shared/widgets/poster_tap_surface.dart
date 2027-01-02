@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
-import 'package:iris/shared/widgets/detail_layout.dart';
 
 /// Interactive wrapper for vertical poster cards (catalog, characters,
 /// download gallery).
@@ -90,6 +90,7 @@ class PosterHoverFrame extends StatelessWidget {
     required this.hovered,
     required this.focused,
     this.overlay,
+    this.borderRadius = AppRadius.smBorder,
     super.key,
   });
 
@@ -97,6 +98,7 @@ class PosterHoverFrame extends StatelessWidget {
   final bool hovered;
   final bool focused;
   final Widget? overlay;
+  final BorderRadius borderRadius;
 
   @override
   Widget build(BuildContext context) {
@@ -105,16 +107,21 @@ class PosterHoverFrame extends StatelessWidget {
     final borderColor = focused
         ? scheme.onSurface
         : hovered
-        ? scheme.onSurface.withValues(alpha: 0.75)
-        : DetailLayout.ruleColor(scheme);
+        ? scheme.outline
+        : scheme.outlineVariant;
 
     return AnimatedContainer(
       duration: anim,
       curve: Curves.easeOutCubic,
       foregroundDecoration: BoxDecoration(
+        borderRadius: borderRadius,
         border: Border.all(color: borderColor, width: focused ? 2 : 1),
       ),
-      child: Stack(children: [poster, ?overlay]),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        clipBehavior: Clip.antiAlias,
+        child: Stack(children: [poster, ?overlay]),
+      ),
     );
   }
 }

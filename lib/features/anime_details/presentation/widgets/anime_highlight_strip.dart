@@ -26,7 +26,7 @@ class AnimeHighlightStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final ruleColor = DetailLayout.ruleColor(scheme);
+    final ruleColor = DetailLayout.subtleRuleColor(scheme);
     final episodes = formatAnimeEpisodesValue(l10n, head);
     final nextEpisode = nextEpisodePassportEntry(l10n, head, loading: loading);
     final genresValue = animeGenresLineValue(l10n, head, loading: loading);
@@ -156,16 +156,12 @@ class _MetricTile extends StatelessWidget {
       fontWeight: FontWeight.w600,
     );
     final emphasizedSansStyle = theme.textTheme.headlineSmall?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontWeight: FontWeight.w500,
     );
 
     final sansStyle = entry.emphasize
         ? emphasizedSansStyle
-        : theme.textTheme.titleMedium?.copyWith(
-            fontFamily: DetailLayout.sansFont,
-            fontWeight: FontWeight.w400,
-          );
+        : theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w400);
     final monoStyle = entry.emphasize
         ? emphasizedMonoStyle
         : theme.textTheme.titleMedium?.copyWith(
@@ -238,12 +234,7 @@ class _MetricTile extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.start,
         children: [
           Skeleton.keep(
-            child: Text(
-              entry.label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontFamily: DetailLayout.sansFont,
-              ),
-            ),
+            child: Text(entry.label, style: theme.textTheme.bodySmall),
           ),
           const SizedBox(height: 4),
           if (topOffset > 0)
@@ -276,12 +267,7 @@ class _GenresLine extends StatelessWidget {
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
 
-    Widget text = Text(
-      value,
-      style: theme.textTheme.bodyMedium?.copyWith(
-        fontFamily: DetailLayout.sansFont,
-      ),
-    );
+    Widget text = Text(value, style: theme.textTheme.bodyMedium);
     text = AppSkeleton(
       enabled: loading,
       semanticLabel: l10n.animeDetailsLoading,
@@ -296,14 +282,7 @@ class _GenresLine extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Skeleton.keep(
-              child: Text(
-                label,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: DetailLayout.sansFont,
-                ),
-              ),
-            ),
+            Skeleton.keep(child: Text(label, style: theme.textTheme.bodySmall)),
             const SizedBox(width: 14),
             Expanded(child: text),
           ],

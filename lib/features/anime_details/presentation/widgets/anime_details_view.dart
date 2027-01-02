@@ -302,7 +302,6 @@ class _StackedLayout extends StatelessWidget {
             animeTitles: head.anime.titles,
             labelStyle: DetailLayout.sectionTitleStyle(Theme.of(context)),
             uppercase: false,
-            hairlineDivider: true,
           ),
           FriendsSection(totalEpisodes: head.anime.episodes),
         ],

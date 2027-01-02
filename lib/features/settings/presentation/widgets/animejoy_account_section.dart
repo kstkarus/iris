@@ -145,9 +145,7 @@ class _AnimejoySignInSheet extends StatelessWidget {
                 header: true,
                 child: Text(
                   l10n.settingsAnimejoySignInTitle,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(wordSpacing: -3.6),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               AnimejoySignInForm(onDone: () => Navigator.of(context).pop()),
@@ -215,12 +213,6 @@ class _AnimejoySignInFormState extends State<AnimejoySignInForm> {
     final signingIn =
         context.watch<AnimejoyAccountCubit>().state is AnimejoyAccountSigningIn;
     final labelStyle = SettingsRow.labelStyle(theme);
-    final fieldBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.zero,
-      borderSide: BorderSide(
-        color: Color.lerp(scheme.outline, scheme.onSurfaceVariant, 0.5)!,
-      ),
-    );
 
     Widget field(String label, TextFormField input) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -255,10 +247,7 @@ class _AnimejoySignInFormState extends State<AnimejoySignInForm> {
                     ? l10n.settingsAnimejoyLoginRequired
                     : null,
                 style: labelStyle,
-                decoration: InputDecoration(
-                  enabledBorder: fieldBorder,
-                  errorMaxLines: 3,
-                ),
+                decoration: const InputDecoration(errorMaxLines: 3),
               ),
             ),
             const SizedBox(height: 14),
@@ -279,7 +268,6 @@ class _AnimejoySignInFormState extends State<AnimejoySignInForm> {
                     : null,
                 style: labelStyle,
                 decoration: InputDecoration(
-                  enabledBorder: fieldBorder,
                   errorMaxLines: 3,
                   suffixIcon: IconButton(
                     tooltip: _obscurePassword
@@ -291,7 +279,7 @@ class _AnimejoySignInFormState extends State<AnimejoySignInForm> {
                             () => _obscurePassword = !_obscurePassword,
                           ),
                     icon: PixelIcon(
-                      PixelGlyph.eye,
+                      _obscurePassword ? PixelGlyph.eyeOff : PixelGlyph.eye,
                       size: 16,
                       color: _obscurePassword
                           ? scheme.onSurfaceVariant

@@ -295,16 +295,13 @@ class _EpisodeRowState extends State<_EpisodeRow> {
     final size = file.size > 0 ? file.size : download?.totalBytes ?? 0;
     final hasProgressDuration = partial && progress.duration > Duration.zero;
     final base = theme.textTheme.bodySmall;
-    final sans = base?.copyWith(
-      fontFamily: DetailLayout.sansFont,
-      color: scheme.onSurfaceVariant,
-    );
+    final sans = base?.copyWith(color: scheme.onSurfaceVariant);
     final mono = DetailLayout.monoTelemetryStyle(
       base,
       color: scheme.onSurfaceVariant,
     );
     final downloadColor = switch (download?.status) {
-      DownloadStatus.downloading => scheme.tertiary,
+      DownloadStatus.downloading => scheme.onSurface,
       DownloadStatus.failed => scheme.error,
       _ => scheme.onSurfaceVariant,
     };
@@ -329,9 +326,30 @@ class _EpisodeRowState extends State<_EpisodeRow> {
     final torrentSizeWithProgress = partial && duration == null && size > 0
         ? meta(formatByteSize(l10n, size))
         : null;
-    final downloadSpan = download != null
-        ? meta(releaseDownloadStatus(l10n, download), color: downloadColor)
-        : null;
+    final InlineSpan? downloadSpan = download == null
+        ? null
+        : download.status == DownloadStatus.downloading
+        ? TextSpan(
+            children: [
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: SizedBox.square(
+                    dimension: 6,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.tertiary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              meta(releaseDownloadStatus(l10n, download), color: downloadColor),
+            ],
+          )
+        : meta(releaseDownloadStatus(l10n, download), color: downloadColor);
 
     final anim = motionDuration(context, const Duration(milliseconds: 150));
     final numberStyle = DetailLayout.monoTelemetryStyle(
@@ -344,7 +362,6 @@ class _EpisodeRowState extends State<_EpisodeRow> {
           : scheme.onSurface.withValues(alpha: 0.72),
     )!;
     final titleStyle = theme.textTheme.bodyMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
       fontSize: 15,
       height: 1.32,
       fontWeight: muted ? FontWeight.w400 : FontWeight.w500,

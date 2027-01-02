@@ -43,7 +43,8 @@ Future<void> _loadFonts() async {
     ..addFont(rootBundle.load('assets/fonts/MedeoMono-SemiBold.ttf'));
   final sans = FontLoader('Medeo Sans')
     ..addFont(rootBundle.load('assets/fonts/MedeoSans-Regular.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/MedeoSans-Medium.ttf'));
+    ..addFont(rootBundle.load('assets/fonts/MedeoSans-Medium.ttf'))
+    ..addFont(rootBundle.load('assets/fonts/MedeoSans-SemiBold.ttf'));
   await Future.wait([mono.load(), sans.load()]);
 }
 

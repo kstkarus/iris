@@ -30,9 +30,12 @@ class MobileBottomTabs extends StatelessWidget {
         ? Duration.zero
         : const Duration(milliseconds: 220);
 
+    final dark = scheme.brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: scheme.surface,
+        color: dark
+            ? scheme.surfaceContainerLow
+            : scheme.surfaceContainerLowest,
         border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
       child: Material(

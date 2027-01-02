@@ -4,7 +4,7 @@ import 'package:iris/shared/utils/bayer_mask.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/dither_transition.dart';
 
-/// Places a quiet square signal dot in the top-end corner of [child] without
+/// Places a quiet circular signal dot in the top-end corner of [child] without
 /// altering [child]'s layout size or shifting surrounding elements.
 class SignalBadge extends StatelessWidget {
   const SignalBadge({
@@ -14,6 +14,7 @@ class SignalBadge extends StatelessWidget {
     this.top = 0,
     this.end = -8,
     this.cutout = false,
+    this.cutoutColor,
     this.color,
     this.dotKey,
     super.key,
@@ -28,9 +29,10 @@ class SignalBadge extends StatelessWidget {
   final double top;
   final double end;
 
-  /// Draws a surface-coloured border around the square so it separates cleanly
+  /// Draws a surface-coloured border around the dot so it separates cleanly
   /// from an underlying pixel icon.
   final bool cutout;
+  final Color? cutoutColor;
   final Color? color;
   final Key? dotKey;
 
@@ -39,27 +41,28 @@ class SignalBadge extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final anim = motionDuration(context, _duration);
     final dotColor = color ?? scheme.tertiary;
-    final Widget square = cutout
-        ? DecoratedBox(
-            decoration: BoxDecoration(
-              color: dotColor,
-              border: Border.all(
-                color: scheme.surface,
+    final Widget dotShape = DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: dotColor,
+        border: cutout
+            ? Border.all(
+                color: cutoutColor ?? scheme.surface,
                 width: _cutoutWidth,
                 strokeAlign: BorderSide.strokeAlignOutside,
-              ),
-            ),
-          )
-        : ColoredBox(color: dotColor);
+              )
+            : null,
+      ),
+    );
     final dot = SizedBox.square(
       dimension: size,
       child: anim == Duration.zero
-          ? (visible ? KeyedSubtree(key: dotKey, child: square) : null)
+          ? (visible ? KeyedSubtree(key: dotKey, child: dotShape) : null)
           : TweenAnimationBuilder<int>(
               tween: IntTween(end: visible ? BayerMask.steps : 0),
               duration: anim,
               curve: Curves.easeOutCubic,
-              child: square,
+              child: dotShape,
               builder: (_, open, child) => BayerMasked(
                 key: visible ? dotKey : null,
                 open: open,

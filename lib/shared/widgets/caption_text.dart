@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/pixel_separated_text.dart';
 
 /// A small upper-case caption: `labelSmall`, muted unless given a [color].
@@ -18,6 +19,7 @@ class CaptionText extends StatelessWidget {
     return PixelSeparatedText(
       text.toUpperCase(),
       style: theme.textTheme.labelSmall?.copyWith(
+        fontFamily: tabular ? DetailLayout.monoFont : null,
         color: color ?? theme.colorScheme.onSurfaceVariant,
         fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
       ),

@@ -62,6 +62,22 @@ void main() {
     expect(calls, hasLength(2));
   }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
+  testWidgets('blends translucent outlineVariant onto opaque surface', (
+    tester,
+  ) async {
+    final theme = WindowsTitleBarTheme();
+    final darkScheme = buildAppTheme(brightness: Brightness.dark).colorScheme;
+    theme.setAppTheme(darkScheme);
+    await tester.pump();
+
+    final blended = Color.alphaBlend(
+      darkScheme.outlineVariant,
+      darkScheme.surface,
+    ).toARGB32();
+    expect(blended >>> 24, 0xff);
+    expect(calls.single.arguments['borderColor'], blended);
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+
   testWidgets('app and system appearance follow Settings and player pop', (
     tester,
   ) async {
@@ -108,7 +124,7 @@ void main() {
       expect(calls.last.arguments['dark'], dark);
       expect(
         calls.last.arguments['captionColor'],
-        dark ? 0xff000000 : 0xfff1edeb,
+        dark ? 0xff0a0a0a : 0xfff3f0ec,
       );
     }
 

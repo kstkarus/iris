@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:iris/l10n/generated/app_localizations.dart';
-import 'package:iris/shared/widgets/segmented_bar.dart';
 import 'package:iris/shared/widgets/tap_row.dart';
 
 /// Shows or folds the rest of a list; a row of the list, so its label
@@ -80,7 +79,7 @@ class _FoldingListState<T> extends State<FoldingList<T>> {
         if (folds) ...[
           if (widget.gapBeforeToggle > 0)
             SizedBox(height: widget.gapBeforeToggle),
-          widget.divider ?? const SegmentedRule(),
+          widget.divider ?? const Divider(height: 1, thickness: 1),
           FoldRow(
             key: widget.toggleKey,
             label: _expanded

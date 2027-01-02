@@ -6,7 +6,6 @@ import 'package:iris/features/player/presentation/cubit/player_source_cubit.dart
 import 'package:iris/features/player/presentation/cubit/player_source_state.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 import 'package:iris/shared/haptics/app_haptics.dart';
-import 'package:iris/shared/theme/inverse_theme.dart';
 import 'package:iris/shared/utils/byte_size_formatter.dart';
 import 'package:iris/shared/utils/equality.dart';
 import 'package:iris/shared/widgets/busy_button_child.dart';
@@ -58,7 +57,6 @@ class ReleaseEnqueueError extends StatelessWidget {
         AppLocalizations.of(context).playerSourceQueueFailed,
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.error,
-          fontFamily: DetailLayout.sansFont,
         ),
       ),
     );
@@ -89,7 +87,7 @@ class DownloadPresetsMenu extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final presets = state.downloadPresets(progressByFile, listed);
     final available = !state.addingBatch && presets.all.isNotEmpty;
-    final inverseScheme = InverseTheme.of(Theme.of(context)).colorScheme;
+    final scheme = Theme.of(context).colorScheme;
     final nextCount = presets.next.isEmpty ? 5 : presets.next.length;
     Widget preset(String label, Set<int> files) => CheckedMenuItem(
       checked: files.isNotEmpty && sameSet(state.selected, files),
@@ -118,11 +116,7 @@ class DownloadPresetsMenu extends StatelessWidget {
         ),
         preset(l10n.playerSourceAllUnwatched, presets.unwatched),
         preset(l10n.downloadSelectAll, presets.all),
-        Divider(
-          height: 1,
-          thickness: 1,
-          color: DetailLayout.ruleColor(inverseScheme),
-        ),
+        Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
         CheckedMenuItem(
           checked: false,
           onPressed: state.selected.isEmpty || state.addingBatch
@@ -170,7 +164,6 @@ class DownloadQualityMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final inverse = InverseTheme.of(theme);
     final cubit = context.read<PlayerSourceCubit>();
     String label(int? height) => height == null
         ? l10n.onlineQualityAuto
@@ -182,9 +175,8 @@ class DownloadQualityMenu extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
           child: Text(
             l10n.playerSourceDownloadQuality,
-            style: inverse.textTheme.bodySmall?.copyWith(
-              color: inverse.colorScheme.onSurfaceVariant,
-              fontFamily: DetailLayout.sansFont,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ),
@@ -227,7 +219,7 @@ class _MenuLabel extends StatelessWidget {
         if (isQuality)
           MixedDataText(
             label,
-            sansStyle: style.copyWith(fontFamily: DetailLayout.sansFont),
+            sansStyle: style,
             monoStyle: DetailLayout.monoTelemetryStyle(
               style,
               color: style.color,

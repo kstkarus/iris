@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:iris/shared/widgets/adaptive/show_app_dialog.dart';
-import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
 
 /// Asks for a new name; resolves to null when cancelled or left blank.
@@ -43,14 +42,9 @@ class _RenameDialogState extends State<_RenameDialog> {
     final l10n = AppLocalizations.of(context);
     final materialL10n = MaterialLocalizations.of(context);
     final theme = Theme.of(context);
-    final sans = theme.textTheme.bodyMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
-    );
+    final sans = theme.textTheme.bodyMedium;
     return AlertDialog(
-      title: Text(
-        l10n.savedTorrentsRename,
-        style: theme.textTheme.titleLarge?.copyWith(wordSpacing: -3.6),
-      ),
+      title: Text(l10n.savedTorrentsRename, style: theme.textTheme.titleLarge),
       content: TextField(
         controller: _controller,
         autofocus: true,

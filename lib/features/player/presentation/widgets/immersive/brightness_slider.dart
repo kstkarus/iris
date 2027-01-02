@@ -165,6 +165,7 @@ class _BrightnessTrackPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    const r = Radius.circular(2);
     final centre = size.width / 2;
     final track = Rect.fromLTWH(
       centre - _trackWidth / 2,
@@ -172,15 +173,24 @@ class _BrightnessTrackPainter extends CustomPainter {
       _trackWidth,
       size.height,
     );
-    canvas.drawRect(track, Paint()..color = Colors.white30);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(track, r),
+      Paint()..color = Colors.white30,
+    );
     final level = thumbCenter(value, size.height);
-    canvas.drawRect(
-      Rect.fromLTRB(track.left, level, track.right, track.bottom),
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(track.left, level, track.right, track.bottom),
+        r,
+      ),
       Paint()..color = Colors.white,
     );
     final thumbTop = level - _thumb / 2;
-    canvas.drawRect(
-      Rect.fromLTWH(centre - _thumb / 2, thumbTop, _thumb, _thumb),
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(centre - _thumb / 2, thumbTop, _thumb, _thumb),
+        r,
+      ),
       Paint()..color = Colors.white,
     );
   }

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:iris/shared/widgets/detail_layout.dart';
-
 /// App bar title with an optional one-line subtitle (Material small top app
 /// bar): what the page is, then what it is about.
 class PageTitle extends StatelessWidget {
@@ -18,7 +16,7 @@ class PageTitle extends StatelessWidget {
       title,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.titleLarge?.copyWith(wordSpacing: -3.6),
+      style: theme.textTheme.titleLarge,
     );
     if (subtitle == null || subtitle.isEmpty) return titleText;
 
@@ -32,7 +30,6 @@ class PageTitle extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodySmall?.copyWith(
-            fontFamily: DetailLayout.sansFont,
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),

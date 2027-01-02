@@ -41,12 +41,7 @@ void main() {
   /// Where the fill of the chosen cell starts, from the control's left.
   double fillLeft(WidgetTester tester) {
     final control = tester.getRect(find.byType(SegmentedChoice<int>));
-    final fill = tester.getRect(
-      find.descendant(
-        of: find.byType(AnimatedPositioned),
-        matching: find.byType(ColoredBox),
-      ),
-    );
+    final fill = tester.getRect(find.byType(AnimatedPositioned));
     return fill.left - control.left;
   }
 
@@ -71,26 +66,30 @@ void main() {
   });
 
   testWidgets('slides the fill to a new choice', (tester) async {
+    const inset = 2.0;
+    const thirdLeft = inset + 2 * (300 - inset * 2) / 3;
     await pump(tester, selected: 0);
-    expect(fillLeft(tester), closeTo(0, 0.5));
+    expect(fillLeft(tester), closeTo(inset, 0.5));
 
     await pump(tester, selected: 2);
     await tester.pump(const Duration(milliseconds: 80));
     final midway = fillLeft(tester);
-    expect(midway, greaterThan(1));
-    expect(midway, lessThan(199));
+    expect(midway, greaterThan(inset + 1));
+    expect(midway, lessThan(thirdLeft - 1));
 
     await tester.pumpAndSettle();
-    expect(fillLeft(tester), closeTo(200, 0.5));
+    expect(fillLeft(tester), closeTo(thirdLeft, 0.5));
   });
 
   testWidgets('moves at once when motion is reduced', (tester) async {
+    const inset = 2.0;
+    const thirdLeft = inset + 2 * (300 - inset * 2) / 3;
     await pump(tester, selected: 0, disableAnimations: true);
 
     await pump(tester, selected: 2, disableAnimations: true);
     await tester.pump();
 
-    expect(fillLeft(tester), closeTo(200, 0.5));
+    expect(fillLeft(tester), closeTo(thirdLeft, 0.5));
     expect(tester.hasRunningAnimations, isFalse);
   });
 

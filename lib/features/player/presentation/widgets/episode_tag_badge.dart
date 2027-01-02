@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:iris/features/player/domain/entities/episode_metadata.dart';
 import 'package:iris/features/player/presentation/widgets/player_colors.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
-import 'package:iris/shared/widgets/detail_layout.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 
 enum EpisodeTagKind { filler, recap }
 
@@ -76,18 +76,17 @@ class EpisodeTagBadge extends StatelessWidget {
         (overVideo
                 ? const TextStyle(fontSize: 10.5, height: 1.2)
                 : theme.textTheme.labelSmall)
-            ?.copyWith(
-              color: color,
-              fontFamily: DetailLayout.sansFont,
-              letterSpacing: 0,
-            );
+            ?.copyWith(color: color, letterSpacing: 0);
     return Semantics(
       label: label,
       excludeSemantics: true,
       child: DecoratedBox(
-        decoration: BoxDecoration(border: Border.all(color: borderColor)),
+        decoration: BoxDecoration(
+          borderRadius: AppRadius.xsBorder,
+          border: Border.all(color: borderColor),
+        ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
           child: Text(label, maxLines: 1, style: style),
         ),
       ),

@@ -10,6 +10,7 @@ import 'package:iris/features/player/presentation/widgets/episode_tag_badge.dart
 import 'package:iris/features/player/presentation/widgets/player_source_download_status.dart';
 import 'package:iris/features/player/presentation/widgets/release_episode_tap_row.dart';
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/adaptive/adaptive_grid_row.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
@@ -226,8 +227,10 @@ class _EpisodeTile extends StatelessWidget {
     return AnimatedContainer(
       duration: anim,
       curve: Curves.easeOutCubic,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: background,
+        borderRadius: AppRadius.xsBorder,
         border: unavailable
             ? null
             : Border.all(

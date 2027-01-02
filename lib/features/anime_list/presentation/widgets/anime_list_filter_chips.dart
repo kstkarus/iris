@@ -151,9 +151,6 @@ class AnimeListFilterChips extends StatelessWidget {
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 44),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,

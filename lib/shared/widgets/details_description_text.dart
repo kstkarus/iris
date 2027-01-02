@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:iris/shared/navigation/branch_navigation.dart';
 
 import 'package:iris/shared/models/details_description.dart';
-import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/tap_row.dart';
 
 class DetailsDescriptionText extends StatelessWidget {
@@ -13,9 +12,7 @@ class DetailsDescriptionText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final DetailsDescription(:text, :characterLinks) = description;
-    final style = Theme.of(
-      context,
-    ).textTheme.bodyLarge?.copyWith(fontFamily: DetailLayout.sansFont);
+    final style = Theme.of(context).textTheme.bodyLarge;
     if (characterLinks.isEmpty) return Text(text.trim(), style: style);
 
     final children = <InlineSpan>[];

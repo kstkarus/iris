@@ -5,6 +5,7 @@ import 'package:iris/shared/widgets/pixel_icon.dart';
 
 const _allGlyphs = <String, PixelGlyph>{
   'eye': PixelGlyph.eye,
+  'eyeOff': PixelGlyph.eyeOff,
   'shikimori': PixelGlyph.shikimori,
   'catalog': PixelGlyph.catalog,
   'profile': PixelGlyph.profile,

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:iris/l10n/generated/app_localizations.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
-import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
 
@@ -35,13 +35,11 @@ class SearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final rule = DetailLayout.ruleColor(scheme);
-    final sans = theme.textTheme.bodyMedium?.copyWith(
-      fontFamily: DetailLayout.sansFont,
-    );
+    final dark = scheme.brightness == Brightness.dark;
+    final sans = theme.textTheme.bodyMedium;
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.zero,
-      borderSide: BorderSide(color: rule),
+      borderRadius: AppRadius.smBorder,
+      borderSide: BorderSide(color: scheme.outlineVariant),
     );
     final anim = motionDuration(context, const Duration(milliseconds: 160));
     Widget switchIcon(Widget child) => anim == Duration.zero
@@ -60,14 +58,17 @@ class SearchField extends StatelessWidget {
         onChanged: onChanged,
         onSubmitted: onSubmitted,
         textInputAction: TextInputAction.search,
+        textAlignVertical: TextAlignVertical.center,
         style: sans,
         decoration: InputDecoration(
           filled: true,
-          fillColor: scheme.surfaceContainerLow,
+          fillColor: dark
+              ? scheme.surfaceContainerLow
+              : scheme.surfaceContainerLowest,
           border: border,
           enabledBorder: border,
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.zero,
+            borderRadius: AppRadius.smBorder,
             borderSide: BorderSide(color: scheme.onSurface),
           ),
           hintText: hintText,
@@ -102,8 +103,8 @@ class SearchField extends StatelessWidget {
                   ),
           ),
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          constraints: const BoxConstraints.tightFor(height: height),
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+          constraints: const BoxConstraints(minHeight: height),
         ),
       ),
     );

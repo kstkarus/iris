@@ -202,6 +202,7 @@ class PlayerCountdownBar extends StatelessWidget {
     required this.color,
     required this.child,
     this.inset = EdgeInsets.zero,
+    this.borderRadius,
     super.key,
   });
 
@@ -211,6 +212,7 @@ class PlayerCountdownBar extends StatelessWidget {
 
   /// Keeps the bar inside the plate's border.
   final EdgeInsets inset;
+  final BorderRadius? borderRadius;
   final Widget child;
 
   @override
@@ -218,6 +220,29 @@ class PlayerCountdownBar extends StatelessWidget {
     final scope = context.dependOnInheritedWidgetOfExactType<_CountdownScope>();
     final remaining = scope?.remaining;
     if (scope == null) return child;
+    final Widget content = Stack(
+      children: [
+        child,
+        if (remaining != null)
+          Positioned(
+            left: inset.left,
+            right: inset.right,
+            bottom: inset.bottom,
+            height: thickness,
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: remaining,
+                builder: (context, _) => FractionallySizedBox(
+                  key: const Key('player_countdown_bar'),
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: remaining.value,
+                  child: ColoredBox(color: color),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
     return MouseRegion(
       onEnter: (_) => scope.hold(#pointer, true),
       onExit: (_) => scope.hold(#pointer, false),
@@ -225,29 +250,13 @@ class PlayerCountdownBar extends StatelessWidget {
         canRequestFocus: false,
         skipTraversal: true,
         onFocusChange: (focused) => scope.hold(#focus, focused),
-        child: Stack(
-          children: [
-            child,
-            if (remaining != null)
-              Positioned(
-                left: inset.left,
-                right: inset.right,
-                bottom: inset.bottom,
-                height: thickness,
-                child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: remaining,
-                    builder: (context, _) => FractionallySizedBox(
-                      key: const Key('player_countdown_bar'),
-                      alignment: AlignmentDirectional.centerStart,
-                      widthFactor: remaining.value,
-                      child: ColoredBox(color: color),
-                    ),
-                  ),
-                ),
+        child: borderRadius == null
+            ? content
+            : ClipRRect(
+                borderRadius: borderRadius!,
+                clipBehavior: Clip.antiAlias,
+                child: content,
               ),
-          ],
-        ),
       ),
     );
   }

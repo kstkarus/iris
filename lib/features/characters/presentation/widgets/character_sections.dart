@@ -12,6 +12,7 @@ import 'package:iris/shared/utils/anime_metadata_formatter.dart';
 import 'package:iris/shared/utils/incomplete_date.dart';
 import 'package:iris/shared/widgets/adaptive/adaptive_content_width.dart';
 import 'package:iris/shared/widgets/app_skeleton.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/details_description_text.dart';
 import 'package:iris/shared/widgets/dither_switcher.dart';
@@ -126,17 +127,11 @@ class _NameCell extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontFamily: DetailLayout.sansFont,
-            ),
-          ),
+          Text(label, style: theme.textTheme.bodySmall),
           const SizedBox(height: 3),
           Text(
             value,
             style: theme.textTheme.bodyMedium?.copyWith(
-              fontFamily: DetailLayout.sansFont,
               fontFamilyFallback: cjkFontFallback,
             ),
           ),
@@ -216,7 +211,7 @@ class CharacterAppearancesSection extends StatelessWidget {
     } else {
       final l10n = AppLocalizations.of(context);
       final scheme = Theme.of(context).colorScheme;
-      final ruleColor = DetailLayout.ruleColor(scheme);
+      final ruleColor = DetailLayout.subtleRuleColor(scheme);
       child = Padding(
         key: const ValueKey('content'),
         padding: const EdgeInsets.only(top: 32),
@@ -229,7 +224,11 @@ class CharacterAppearancesSection extends StatelessWidget {
                 maxWidth: AdaptiveContentWidth.reading,
               ),
               child: Container(
-                color: scheme.surfaceContainerLow,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: AppRadius.mdBorder,
+                ),
                 foregroundDecoration: DetailLayout.cardDecoration(
                   scheme,
                   background: Colors.transparent,
@@ -301,7 +300,14 @@ class _AppearanceRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
-            SizedBox(width: 40, child: PosterImage(url: anime.posterUrl)),
+            SizedBox(
+              width: 40,
+              child: PosterImage(
+                url: anime.posterUrl,
+                borderColor: DetailLayout.subtleRuleColor(theme.colorScheme),
+                borderRadius: AppRadius.xsBorder,
+              ),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -312,7 +318,6 @@ class _AppearanceRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     sansStyle: theme.textTheme.bodySmall?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
                       color: muted,
                     ),
                     monoStyle: theme.textTheme.bodySmall?.copyWith(
@@ -326,9 +331,7 @@ class _AppearanceRow extends StatelessWidget {
                     titles.primary,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontFamily: DetailLayout.sansFont,
-                    ),
+                    style: theme.textTheme.titleSmall,
                   ),
                   if (titles.secondary case final secondary?) ...[
                     const SizedBox(height: 2),
@@ -336,10 +339,7 @@ class _AppearanceRow extends StatelessWidget {
                       secondary,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontFamily: DetailLayout.sansFont,
-                        color: muted,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
                     ),
                   ],
                 ],

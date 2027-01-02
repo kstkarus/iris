@@ -217,7 +217,6 @@ class _TitleBlock extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleMedium?.copyWith(
-              fontFamily: DetailLayout.sansFont,
               color: Colors.white70,
               fontWeight: FontWeight.w500,
             ),
@@ -232,7 +231,6 @@ class _TitleBlock extends StatelessWidget {
                 TextSpan(
                   text: ' $titleDetail',
                   style: TextStyle(
-                    fontFamily: DetailLayout.sansFont,
                     color: Colors.white54,
                     fontWeight: FontWeight.w400,
                     fontSize: detailStyle?.fontSize,
@@ -254,7 +252,6 @@ class _TitleBlock extends StatelessWidget {
               : null,
           overflow: TextOverflow.ellipsis,
           style: titleStyle?.copyWith(
-            fontFamily: DetailLayout.sansFont,
             color: Colors.white,
             fontWeight: FontWeight.w600,
             height: 1.1,
@@ -266,10 +263,7 @@ class _TitleBlock extends StatelessWidget {
             details,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontFamily: DetailLayout.sansFont,
-              color: Colors.white60,
-            ),
+            style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white60),
           ),
         ],
       ],
@@ -604,11 +598,12 @@ class _NextHint extends StatelessWidget {
                 color: floating
                     ? playerPlateBackground
                     : active
-                    ? accent.withValues(alpha: .13 + .27 * wave * value)
+                    ? accent.withValues(alpha: .08 + .14 * wave * value)
                     : Colors.transparent,
+                borderRadius: AppRadius.smBorder,
                 border: Border.all(
                   color: active
-                      ? accent.withValues(alpha: .9)
+                      ? accent.withValues(alpha: .72)
                       : floating
                       ? playerPlateBorder
                       : Colors.transparent,
@@ -710,7 +705,6 @@ class _VolumeControlState extends State<_VolumeControl> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final accent = playerAccentColor(Theme.of(context).colorScheme);
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -735,7 +729,7 @@ class _VolumeControlState extends State<_VolumeControl> {
                         key: const Key('player_volume_slider'),
                         value: volume.clamp(0.0, 100.0),
                         barHeight: widget.metrics.barButton.height,
-                        color: accent,
+                        color: playerPlateText,
                         onChanged: widget.onVolume,
                         onDragChanged: _setDragging,
                       )
@@ -885,16 +879,19 @@ class _SquareVolumeSliderState extends State<_SquareVolumeSlider> {
                   right: _SquareVolumeSlider._horizontalInset,
                   top: centerY - trackHeight / 2,
                   height: trackHeight,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      const ColoredBox(color: Colors.white30),
-                      FractionallySizedBox(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: fraction,
-                        child: ColoredBox(color: widget.color),
-                      ),
-                    ],
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.all(Radius.circular(2)),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        const ColoredBox(color: Colors.white30),
+                        FractionallySizedBox(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: fraction,
+                          child: ColoredBox(color: widget.color),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 Positioned(
@@ -906,6 +903,7 @@ class _SquareVolumeSliderState extends State<_SquareVolumeSlider> {
                     height: thumbSize,
                     decoration: BoxDecoration(
                       color: widget.color,
+                      borderRadius: const BorderRadius.all(Radius.circular(2)),
                       boxShadow: const [
                         BoxShadow(color: Colors.black45, blurRadius: 6),
                       ],

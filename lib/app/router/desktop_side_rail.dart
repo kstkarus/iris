@@ -8,9 +8,11 @@ import 'package:iris/features/anime_details/domain/repositories/anime_details_re
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_rail.dart';
 import 'package:iris/features/anime_list/presentation/widgets/continue_watching_row.dart';
 import 'package:iris/features/settings/presentation/widgets/settings_icon_button.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
 import 'package:iris/shared/widgets/active_layer.dart';
 import 'package:iris/shared/widgets/adaptive/window_size_class.dart';
+import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/dither_transition.dart';
 import 'package:iris/shared/widgets/pixel_icon.dart';
 import 'package:iris/shared/widgets/rail_tooltip.dart';
@@ -96,11 +98,7 @@ class DesktopSideRail extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final pageTop = WindowSizeClass.of(context).pageTop;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
-    final railSurface = Color.lerp(
-      scheme.surface,
-      scheme.surfaceContainerLow,
-      0.4,
-    )!;
+    final railSurface = scheme.surfaceDim;
     final indicatorTop =
         selectedIndex * (_sectionHeight + _sectionGap) +
         (_sectionHeight - _indicatorHeight) / 2;
@@ -354,7 +352,7 @@ class _RailDivider extends StatelessWidget {
       child: SizedBox(
         width: 24,
         height: 1,
-        child: ColoredBox(color: scheme.outline.withValues(alpha: 0.55)),
+        child: ColoredBox(color: DetailLayout.subtleRuleColor(scheme)),
       ),
     );
   }
@@ -382,6 +380,9 @@ class _RailBrand extends StatelessWidget {
             ),
             fixedSize: const WidgetStatePropertyAll(
               Size(42, SearchField.height),
+            ),
+            shape: const WidgetStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: AppRadius.xsBorder),
             ),
             foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
             overlayColor: WidgetStatePropertyAll(
@@ -473,6 +474,7 @@ class _RailSectionButtonState extends State<_RailSectionButton> {
               child: Material(
                 type: MaterialType.transparency,
                 child: InkWell(
+                  borderRadius: AppRadius.xsBorder,
                   mouseCursor: SystemMouseCursors.click,
                   onTap: widget.onTap,
                   onHover: (hovered) {
@@ -494,6 +496,7 @@ class _RailSectionButtonState extends State<_RailSectionButton> {
                     curve: Curves.easeOutCubic,
                     decoration: BoxDecoration(
                       color: background,
+                      borderRadius: AppRadius.xsBorder,
                       border: focusBorder,
                     ),
                     alignment: Alignment.center,

@@ -81,7 +81,7 @@ class _PlayerWaitLabelState extends State<PlayerWaitLabel> {
           child: Text(
             widget.label,
             key: ValueKey(widget.label),
-            style: widget.style?.copyWith(fontFamily: DetailLayout.sansFont),
+            style: widget.style,
           ),
         ),
         if (stats != null &&
@@ -129,7 +129,6 @@ class _PlayerWaitLabelState extends State<PlayerWaitLabel> {
           key: const Key('player_wait_slow_hint'),
           textAlign: TextAlign.center,
           style: widget.style?.copyWith(
-            fontFamily: DetailLayout.sansFont,
             color: widget.style?.color?.withValues(alpha: 0.72),
             fontSize: (widget.style?.fontSize ?? 14) * 0.82,
           ),

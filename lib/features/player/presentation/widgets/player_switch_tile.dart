@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:iris/shared/haptics/app_haptics.dart';
+import 'package:iris/shared/theme/app_radius.dart';
 import 'package:iris/shared/utils/motion_duration.dart';
-import 'package:iris/shared/widgets/detail_layout.dart';
 import 'package:iris/shared/widgets/focusable_list_row.dart';
 
 /// A square toggle row matching the app's monochrome editorial geometry.
@@ -62,7 +62,6 @@ class PlayerSwitchTile extends StatelessWidget {
                         Text(
                           title,
                           style: theme.textTheme.bodyLarge?.copyWith(
-                            fontFamily: DetailLayout.sansFont,
                             fontSize: 15,
                           ),
                         ),
@@ -70,7 +69,6 @@ class PlayerSwitchTile extends StatelessWidget {
                         Text(
                           subtitle,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            fontFamily: DetailLayout.sansFont,
                             fontSize: 12.5,
                             color: scheme.onSurfaceVariant,
                           ),
@@ -87,6 +85,7 @@ class PlayerSwitchTile extends StatelessWidget {
                     padding: const EdgeInsets.all(_trackPadding),
                     decoration: BoxDecoration(
                       color: value ? scheme.onSurface : Colors.transparent,
+                      borderRadius: AppRadius.fullBorder,
                       border: Border.all(
                         color: value ? scheme.onSurface : scheme.outline,
                       ),
@@ -102,7 +101,12 @@ class PlayerSwitchTile extends StatelessWidget {
                         curve: Curves.easeOutCubic,
                         width: _thumbSize,
                         height: _thumbSize,
-                        color: value ? scheme.surface : scheme.onSurfaceVariant,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: value
+                              ? scheme.onPrimary
+                              : scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
