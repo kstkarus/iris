@@ -4,6 +4,8 @@ Notable changes to iris, newest first. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.6.10] - 2027-01-02
+
 ### Оформление
 
 - Обновили внешний вид приложения: основной интерфейс перевели на гротескный шрифт (моноширинный остался для цифр, таймкодов и счётчиков), смягчили углы у кнопок, карточек, постеров и контролов плеера, а аватарки стали круглыми.
@@ -530,7 +532,8 @@ First published release.
 - Update notice on Android and Windows when a newer release is published.
 - App icon.
 
-[Unreleased]: https://github.com/kstkarus/iris/compare/v1.6.9...HEAD
+[Unreleased]: https://github.com/kstkarus/iris/compare/v1.6.10...HEAD
+[1.6.10]: https://github.com/kstkarus/iris/compare/v1.6.9...v1.6.10
 [1.6.9]: https://github.com/kstkarus/iris/compare/v1.6.8...v1.6.9
 [1.6.8]: https://github.com/kstkarus/iris/compare/v1.6.7...v1.6.8
 [1.6.7]: https://github.com/kstkarus/iris/compare/v1.6.6...v1.6.7
